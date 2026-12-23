@@ -125,3 +125,38 @@ test "replies without a body keep their status" {
         assert stream is .Err(.UnexpectedContent)
     }
 }
+
+/// Sends part of a good reply, then loses the connection.
+priv layer CutOff: openrouter.Transport {
+    fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let _ = receive(json_head(200), std.bytes.of_str("{\"data\":["))
+        fail .Transport(56)
+    }
+}
+
+test "a paid call is not repeated once its reply has started" {
+    provide { std.sys.Clock.Test, CutOff } {
+        let c = openrouter.Client { max_retries: 1 }
+        assert (try c.chat(openrouter.Chat.prompt("test/model", QUESTION))) is .Err(.Transport(56))
+        // Only a retry waits.
+        assert std.sys.Clock.Test.reading() == 0
+        assert (try c.list_models(openrouter.Filters {})) is .Err(.Transport(56))
+        assert std.sys.Clock.Test.reading() > 0
+    }
+}
+
+/// HTTP 400 with a body whose 8192nd byte is inside a character.
+priv layer LongProblem: openrouter.Transport {
+    fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let head = json_head(400)
+        let _ = receive(head, std.bytes.of_str("x${"\u{e9}".repeat(5000)}"))
+        head
+    }
+}
+
+test "a cut error body keeps its text" {
+    provide { std.sys.Clock.Test, LongProblem } {
+        let result = try openrouter.Client {}.list_models(openrouter.Filters {})
+        assert result is .Err(.Api { body, .. }) && body.starts_with("x\u{e9}\u{e9}") && body.len() > 8000
+    }
+}

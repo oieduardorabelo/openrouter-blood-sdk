@@ -140,6 +140,8 @@ priv fn attempt(req: Request, expect: Expect, mut started: bool,
                 } else if expect is .Json {
                     if data.len() + part.len() > 134217728 { fail Error.TooLarge }
                     data.push_bytes(part)
+                    // The work is done and billed. Sending it again would repeat it.
+                    if req.method is .Post { started = true }
                     true
                 } else {
                     started = true
@@ -154,7 +156,7 @@ priv fn attempt(req: Request, expect: Expect, mut started: bool,
         }
     }?
     if failure is .Some(e) { fail e.clone() }
-    if !success(head) { fail .Api { status: head.status, body: data.to_str() ?? "", headers: head.headers.clone() } }
+    if !success(head) { fail .Api { status: head.status, body: std.text.from_utf8_lossy(data.view_of()), headers: head.headers.clone() } }
     check_type(head, expect)?
     if expect is .Events && !stopped { fail .Interrupted }
     let text = try { data.to_str()? } catch { std.Malformed { .. } => fail .Decode }

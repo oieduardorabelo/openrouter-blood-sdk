@@ -20,25 +20,25 @@ test "create_api_key_tag" {
 
 test "delete_api_key_tag" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("DELETE api-key-tags/a%2Fb%20c", "", false, "{\"deleted\":true,\"removed_from_key_count\":3}") } {
-        let reply = c.delete_api_key_tag("a/b c")?
+    provide { std.sys.Clock.Test, Checked("DELETE api-key-tags/a%2Fb%20key", "", false, "{\"deleted\":true,\"removed_from_key_count\":3}") } {
+        let reply = c.delete_api_key_tag("a/b key")?
         assert same_json(std.json.encode(reply), "{\"deleted\":true,\"removed_from_key_count\":3}", false)
     }
 }
 
 test "get_api_key_tag" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET api-key-tags/a%2Fb%20c", "", false, "{\"data\":{\"allowed_values\":[\"ads\",\"infra\",\"search\"],\"is_values_locked\":true,\"key\":\"team\"}}") } {
-        let reply = c.get_api_key_tag("a/b c")?
+    provide { std.sys.Clock.Test, Checked("GET api-key-tags/a%2Fb%20key", "", false, "{\"data\":{\"allowed_values\":[\"ads\",\"infra\",\"search\"],\"is_values_locked\":true,\"key\":\"team\"}}") } {
+        let reply = c.get_api_key_tag("a/b key")?
         assert same_json(std.json.encode(reply), "{\"allowed_values\":[\"ads\",\"infra\",\"search\"],\"is_values_locked\":true,\"key\":\"team\"}", false)
     }
 }
 
 test "update_api_key_tag" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("PATCH api-key-tags/a%2Fb%20c", "{\"allowed_values\":[\"ads\",\"infra\",\"search\",\"billing\"]}", true, "{\"data\":{\"allowed_values\":[\"ads\",\"infra\",\"search\"],\"is_values_locked\":true,\"key\":\"team\"}}") } {
+    provide { std.sys.Clock.Test, Checked("PATCH api-key-tags/a%2Fb%20key", "{\"allowed_values\":[\"ads\",\"infra\",\"search\",\"billing\"]}", true, "{\"data\":{\"allowed_values\":[\"ads\",\"infra\",\"search\"],\"is_values_locked\":true,\"key\":\"team\"}}") } {
         let request = openrouter.UpdateApiKeyTagRequest { allowed_values: .Some(std.json.decode<Vec<str>>("[\"ads\",\"infra\",\"search\",\"billing\"]")?) }
-        let reply = c.update_api_key_tag("a/b c", request)?
+        let reply = c.update_api_key_tag("a/b key", request)?
         assert same_json(std.json.encode(reply), "{\"allowed_values\":[\"ads\",\"infra\",\"search\"],\"is_values_locked\":true,\"key\":\"team\"}", false)
     }
 }

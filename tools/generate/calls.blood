@@ -98,11 +98,12 @@ priv fn is_flag(schema: std.json.Value) -> bool {
 }
 
 /// Blood for a sample value, and the same value in a URL.
-priv fn param_sample(g: Gen, kind: str, schema: std.json.Value) -> (str, str) {
+priv fn param_sample(g: Gen, json: str, kind: str, schema: std.json.Value) -> (str, str) {
     if kind == "str" {
         if constant(g, schema) is .Some(word) { return (quote(word), word) }
         if text(resolve(g, schema), "format") == "date-time" { return ("\"2026-01-02T03:04:05Z\"", "2026-01-02T03%3A04%3A05Z") }
-        return ("\"a/b c\"", "a%2Fb%20c")
+        // Its name is in the sample, so swapped arguments show.
+        return (quote("a/b $json"), "a%2Fb%20$json")
     }
     if kind == "u64" || kind == "i64" { return ("7", "7") }
     if kind == "bool" { return ("true", "true") }
@@ -146,13 +147,14 @@ priv fn operation(mut g: Gen, path: str, method: str, op: std.json.Value) -> Wri
     let docs = Vec.new<str>()
     let literal = Vec.new<str>()
     let extra = ""
+    let header = ""
     for raw in list(op, "parameters") {
         let p = resolve(g, raw)
         let schema = get(p, "schema") ?? std.json.Value.Null
         let json = text(p, "name")
         let place = text(p, "in")
         let kind = if place == "path" { "str" } else if is_flag(schema) { "bool" } else if json == "limit" || json == "offset" { "u64" } else { shape(mut g, schema, "${pascal(id)}${pascal(json)}", .Request).name.clone() }
-        let (value, encoded) = param_sample(g, kind, schema)
+        let (value, encoded) = param_sample(g, json, kind, schema)
         let arg = ident(json)
         if place == "path" {
             args.push(", $arg: str")
@@ -162,6 +164,7 @@ priv fn operation(mut g: Gen, path: str, method: str, op: std.json.Value) -> Wri
         } else if place == "header" {
             args.push(", $arg: str")
             extra.push(", ${snake(json)}: $arg.clone()")
+            header = " a/b $json"
             call_args.push(value)
         } else if is_true(p, "required") {
             args.push(", $arg: $kind")
@@ -267,7 +270,7 @@ priv fn operation(mut g: Gen, path: str, method: str, op: std.json.Value) -> Wri
     else { g.code.push("    let ${if finish.is_empty() { "_" } else { "received" }} = perform($who, $how)?\n$finish") }
     g.code.push("}\n\n")
 
-    let target = "${std.text.ascii_upper_str(method)} $url${if query.is_empty() { "" } else { "?" }}${joined(query, "&")}"
+    let target = "${std.text.ascii_upper_str(method)} $url${if query.is_empty() { "" } else { "?" }}${joined(query, "&")}$header"
     let layer_name = if binary { "Binary(\"application/octet-stream\")" }
         else { "Checked(${quote(target)}, ${quote(sent)}, ${if method == "patch" { "true" } else { "false" }}, ${quote(if mime.is_empty() { "" } else { reply })})" }
     let test_code = "test \"$name\" {\n    let c = openrouter.Client {}\n    provide { std.sys.Clock.Test, $layer_name } {\n$setup"

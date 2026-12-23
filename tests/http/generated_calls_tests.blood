@@ -41,3 +41,22 @@ test "download path and idempotency key" {
         assert (try c.create_private_endpoint("k1", request)) is .Err(.Failed { message }) && message == "key sent"
     }
 }
+
+test "nested settings can be kept, cleared and set" {
+    let settings = openrouter.UpdatePrivateEndpointSettingsRequest {
+        max_prompt_tokens: .Clear, context_length: .Set { value: 9 }
+        completions: .Some(openrouter.UpdatePrivateEndpointSettingsRequestCompletions { chat: .Clear })
+    }
+    let sent = r#"{"completions":{"chat":null},"context_length":9,"max_prompt_tokens":null}"#
+    assert same_json(std.json.encode(settings), sent, true)
+    let again = std.json.decode<openrouter.UpdatePrivateEndpointSettingsRequest>(sent)?
+    assert same_json(std.json.encode(again), sent, true)
+    assert (try std.json.decode<openrouter.UpdatePrivateEndpointSettingsRequest>("7")).is_err()
+    assert (try std.json.decode<openrouter.UpdatePrivateEndpointSettingsRequest>(r#"{"context_length":"a"}"#)).is_err()
+}
+
+test "a moderation policy keeps unknown classifier rules" {
+    let armor = r#"{"classifier_context":{"v":1,"custom_rules":["deny"]},"mode":"audit"}"#
+    let read = try std.json.decode<openrouter.GuardrailModerationPolicyConfigArmor>(armor)
+    assert read is .Ok(config) && std.json.encode(config).contains("custom_rules")
+}

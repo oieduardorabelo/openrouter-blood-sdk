@@ -20,82 +20,82 @@ test "create_workspace" {
 
 test "delete_workspace" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("DELETE workspaces/a%2Fb%20c?confirm_default_workspace_deletion=true", "", false, "{\"deleted\":true}") } {
-        c.delete_workspace("a/b c", openrouter.DeleteWorkspaceFilters { confirm_default_workspace_deletion: .Some(true) })?
+    provide { std.sys.Clock.Test, Checked("DELETE workspaces/a%2Fb%20id?confirm_default_workspace_deletion=true", "", false, "{\"deleted\":true}") } {
+        c.delete_workspace("a/b id", openrouter.DeleteWorkspaceFilters { confirm_default_workspace_deletion: .Some(true) })?
     }
 }
 
 test "get_workspace" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET workspaces/a%2Fb%20c", "", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00Z\",\"created_by\":\"user_abc123\",\"default_guardrail_id\":\"595d5849-7e86-51fd-a7c0-705c34e4afff\",\"default_image_model\":\"openai/dall-e-3\",\"default_provider_sort\":\"price\",\"default_text_model\":\"openai/gpt-4o\",\"description\":\"Production environment workspace\",\"disabled_server_tools\":null,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"include_byok_in_budgets\":false,\"io_logging_api_key_ids\":null,\"io_logging_sampling_rate\":1,\"is_data_discount_logging_enabled\":true,\"is_observability_broadcast_enabled\":false,\"is_observability_io_logging_enabled\":false,\"name\":\"Production\",\"slug\":\"production\",\"updated_at\":\"2025-08-24T15:45:00Z\"}}") } {
-        let reply = c.get_workspace("a/b c")?
+    provide { std.sys.Clock.Test, Checked("GET workspaces/a%2Fb%20id", "", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00Z\",\"created_by\":\"user_abc123\",\"default_guardrail_id\":\"595d5849-7e86-51fd-a7c0-705c34e4afff\",\"default_image_model\":\"openai/dall-e-3\",\"default_provider_sort\":\"price\",\"default_text_model\":\"openai/gpt-4o\",\"description\":\"Production environment workspace\",\"disabled_server_tools\":null,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"include_byok_in_budgets\":false,\"io_logging_api_key_ids\":null,\"io_logging_sampling_rate\":1,\"is_data_discount_logging_enabled\":true,\"is_observability_broadcast_enabled\":false,\"is_observability_io_logging_enabled\":false,\"name\":\"Production\",\"slug\":\"production\",\"updated_at\":\"2025-08-24T15:45:00Z\"}}") } {
+        let reply = c.get_workspace("a/b id")?
         assert same_json(std.json.encode(reply), "{\"created_at\":\"2025-08-24T10:30:00Z\",\"created_by\":\"user_abc123\",\"default_guardrail_id\":\"595d5849-7e86-51fd-a7c0-705c34e4afff\",\"default_image_model\":\"openai/dall-e-3\",\"default_provider_sort\":\"price\",\"default_text_model\":\"openai/gpt-4o\",\"description\":\"Production environment workspace\",\"disabled_server_tools\":null,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"include_byok_in_budgets\":false,\"io_logging_api_key_ids\":null,\"io_logging_sampling_rate\":1,\"is_data_discount_logging_enabled\":true,\"is_observability_broadcast_enabled\":false,\"is_observability_io_logging_enabled\":false,\"name\":\"Production\",\"slug\":\"production\",\"updated_at\":\"2025-08-24T15:45:00Z\"}", false)
     }
 }
 
 test "update_workspace" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("PATCH workspaces/a%2Fb%20c", "{\"name\":\"Updated Workspace\",\"slug\":\"updated-workspace\"}", true, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00Z\",\"created_by\":\"user_abc123\",\"default_guardrail_id\":\"595d5849-7e86-51fd-a7c0-705c34e4afff\",\"default_image_model\":\"openai/dall-e-3\",\"default_provider_sort\":\"price\",\"default_text_model\":\"openai/gpt-4o\",\"description\":\"Production environment workspace\",\"disabled_server_tools\":null,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"include_byok_in_budgets\":false,\"io_logging_api_key_ids\":null,\"io_logging_sampling_rate\":1,\"is_data_discount_logging_enabled\":true,\"is_observability_broadcast_enabled\":false,\"is_observability_io_logging_enabled\":false,\"name\":\"Updated Workspace\",\"slug\":\"updated-workspace\",\"updated_at\":\"2025-08-25T10:00:00Z\"}}") } {
+    provide { std.sys.Clock.Test, Checked("PATCH workspaces/a%2Fb%20id", "{\"name\":\"Updated Workspace\",\"slug\":\"updated-workspace\"}", true, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00Z\",\"created_by\":\"user_abc123\",\"default_guardrail_id\":\"595d5849-7e86-51fd-a7c0-705c34e4afff\",\"default_image_model\":\"openai/dall-e-3\",\"default_provider_sort\":\"price\",\"default_text_model\":\"openai/gpt-4o\",\"description\":\"Production environment workspace\",\"disabled_server_tools\":null,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"include_byok_in_budgets\":false,\"io_logging_api_key_ids\":null,\"io_logging_sampling_rate\":1,\"is_data_discount_logging_enabled\":true,\"is_observability_broadcast_enabled\":false,\"is_observability_io_logging_enabled\":false,\"name\":\"Updated Workspace\",\"slug\":\"updated-workspace\",\"updated_at\":\"2025-08-25T10:00:00Z\"}}") } {
         let request = openrouter.UpdateWorkspaceRequest { name: .Some(std.json.decode<str>("\"Updated Workspace\"")?), slug: .Some(std.json.decode<str>("\"updated-workspace\"")?) }
-        let reply = c.update_workspace("a/b c", request)?
+        let reply = c.update_workspace("a/b id", request)?
         assert same_json(std.json.encode(reply), "{\"created_at\":\"2025-08-24T10:30:00Z\",\"created_by\":\"user_abc123\",\"default_guardrail_id\":\"595d5849-7e86-51fd-a7c0-705c34e4afff\",\"default_image_model\":\"openai/dall-e-3\",\"default_provider_sort\":\"price\",\"default_text_model\":\"openai/gpt-4o\",\"description\":\"Production environment workspace\",\"disabled_server_tools\":null,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"include_byok_in_budgets\":false,\"io_logging_api_key_ids\":null,\"io_logging_sampling_rate\":1,\"is_data_discount_logging_enabled\":true,\"is_observability_broadcast_enabled\":false,\"is_observability_io_logging_enabled\":false,\"name\":\"Updated Workspace\",\"slug\":\"updated-workspace\",\"updated_at\":\"2025-08-25T10:00:00Z\"}", false)
     }
 }
 
 test "list_workspace_members" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET workspaces/a%2Fb%20c/members?offset=7&limit=7", "", false, "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"660e8400-e29b-41d4-a716-446655440000\",\"role\":\"member\",\"user_id\":\"user_abc123\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}],\"total_count\":1}") } {
-        let reply = c.list_workspace_members("a/b c", openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?
+    provide { std.sys.Clock.Test, Checked("GET workspaces/a%2Fb%20id/members?offset=7&limit=7", "", false, "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"660e8400-e29b-41d4-a716-446655440000\",\"role\":\"member\",\"user_id\":\"user_abc123\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}],\"total_count\":1}") } {
+        let reply = c.list_workspace_members("a/b id", openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"660e8400-e29b-41d4-a716-446655440000\",\"role\":\"member\",\"user_id\":\"user_abc123\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}],\"total_count\":1}", false)
     }
 }
 
 test "bulk_add_workspace_members" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("POST workspaces/a%2Fb%20c/members/add", "{\"user_ids\":[\"user_abc123\",\"user_def456\"]}", false, "{\"added_count\":1,\"data\":[{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"660e8400-e29b-41d4-a716-446655440000\",\"role\":\"member\",\"user_id\":\"user_abc123\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}]}") } {
+    provide { std.sys.Clock.Test, Checked("POST workspaces/a%2Fb%20id/members/add", "{\"user_ids\":[\"user_abc123\",\"user_def456\"]}", false, "{\"added_count\":1,\"data\":[{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"660e8400-e29b-41d4-a716-446655440000\",\"role\":\"member\",\"user_id\":\"user_abc123\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}]}") } {
         let request = std.json.decode<openrouter.BulkAddWorkspaceMembersRequest>("{\"user_ids\":[\"user_abc123\",\"user_def456\"]}")?
-        let reply = c.bulk_add_workspace_members("a/b c", request)?
+        let reply = c.bulk_add_workspace_members("a/b id", request)?
         assert same_json(std.json.encode(reply), "{\"added_count\":1,\"data\":[{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"660e8400-e29b-41d4-a716-446655440000\",\"role\":\"member\",\"user_id\":\"user_abc123\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}]}", false)
     }
 }
 
 test "bulk_remove_workspace_members" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("POST workspaces/a%2Fb%20c/members/remove", "{\"user_ids\":[\"user_abc123\",\"user_def456\"]}", false, "{\"removed_count\":2}") } {
+    provide { std.sys.Clock.Test, Checked("POST workspaces/a%2Fb%20id/members/remove", "{\"user_ids\":[\"user_abc123\",\"user_def456\"]}", false, "{\"removed_count\":2}") } {
         let request = std.json.decode<openrouter.BulkRemoveWorkspaceMembersRequest>("{\"user_ids\":[\"user_abc123\",\"user_def456\"]}")?
-        let reply = c.bulk_remove_workspace_members("a/b c", request)?
+        let reply = c.bulk_remove_workspace_members("a/b id", request)?
         assert same_json(std.json.encode(reply), "{\"removed_count\":2}", false)
     }
 }
 
 test "list_workspace_budgets" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET workspaces/a%2Fb%20c/budgets", "", false, "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"limit_usd\":100,\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}],\"include_byok_in_budgets\":false}") } {
-        let reply = c.list_workspace_budgets("a/b c")?
+    provide { std.sys.Clock.Test, Checked("GET workspaces/a%2Fb%20workspace_ref/budgets", "", false, "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"limit_usd\":100,\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}],\"include_byok_in_budgets\":false}") } {
+        let reply = c.list_workspace_budgets("a/b workspace_ref")?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"limit_usd\":100,\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}],\"include_byok_in_budgets\":false}", false)
     }
 }
 
 test "delete_workspace_budget" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("DELETE workspaces/a%2Fb%20c/budgets/a%2Fb%20c", "", false, "{\"deleted\":true}") } {
-        c.delete_workspace_budget("a/b c", "a/b c")?
+    provide { std.sys.Clock.Test, Checked("DELETE workspaces/a%2Fb%20workspace_ref/budgets/a%2Fb%20interval", "", false, "{\"deleted\":true}") } {
+        c.delete_workspace_budget("a/b workspace_ref", "a/b interval")?
     }
 }
 
 test "get_workspace_budget" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET workspaces/a%2Fb%20c/budgets/a%2Fb%20c", "", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"limit_usd\":100,\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"},\"include_byok_in_budgets\":true}") } {
-        let reply = c.get_workspace_budget("a/b c", "a/b c")?
+    provide { std.sys.Clock.Test, Checked("GET workspaces/a%2Fb%20workspace_ref/budgets/a%2Fb%20interval", "", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"limit_usd\":100,\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"},\"include_byok_in_budgets\":true}") } {
+        let reply = c.get_workspace_budget("a/b workspace_ref", "a/b interval")?
         assert same_json(std.json.encode(reply), "{\"data\":{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"limit_usd\":100,\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"},\"include_byok_in_budgets\":true}", false)
     }
 }
 
 test "upsert_workspace_budget" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("PUT workspaces/a%2Fb%20c/budgets/a%2Fb%20c", "{\"include_byok_in_budgets\":true,\"limit_usd\":100}", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"limit_usd\":100,\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"},\"include_byok_in_budgets\":true}") } {
+    provide { std.sys.Clock.Test, Checked("PUT workspaces/a%2Fb%20workspace_ref/budgets/a%2Fb%20interval", "{\"include_byok_in_budgets\":true,\"limit_usd\":100}", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"limit_usd\":100,\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"},\"include_byok_in_budgets\":true}") } {
         let request = std.json.decode<openrouter.UpsertWorkspaceBudgetRequest>("{\"include_byok_in_budgets\":true,\"limit_usd\":100}")?
-        let reply = c.upsert_workspace_budget("a/b c", "a/b c", request)?
+        let reply = c.upsert_workspace_budget("a/b workspace_ref", "a/b interval", request)?
         assert same_json(std.json.encode(reply), "{\"data\":{\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"limit_usd\":100,\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"},\"include_byok_in_budgets\":true}", false)
     }
 }

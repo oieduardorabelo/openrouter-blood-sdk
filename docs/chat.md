@@ -62,6 +62,8 @@ chat.user_parts([
 
 Keep parts in the order the model should receive them. Use a URL or image data URI for `image_url`. Other parts include `.Video(openrouter.MediaURL { url: video_url })`, `.Audio(openrouter.AudioInput { data: base64_audio, format: "wav" })` and `.File(openrouter.FileInput { filename: "report.pdf", file_data: pdf_data_uri })`. A file can also use `file_id`.
 
+Replies keep text only. If a reply has other parts, such as images, the SDK drops them.
+
 ## Reasoning and routing
 
 ```blood

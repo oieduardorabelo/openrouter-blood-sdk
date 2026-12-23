@@ -3,8 +3,8 @@ namespace http_tests
 
 test "list_guardrails" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET guardrails?offset=7&limit=7&workspace_id=a%2Fb%20c", "", false, "{\"data\":[{\"allowed_models\":null,\"allowed_providers\":[\"openai\",\"anthropic\",\"google\"],\"created_at\":\"2025-08-24T10:30:00Z\",\"description\":\"Guardrail for production environment\",\"enforce_zdr\":false,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"ignored_models\":null,\"ignored_providers\":null,\"include_byok_in_budgets\":false,\"limit_usd\":100,\"name\":\"Production Guardrail\",\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}],\"total_count\":1}") } {
-        let reply = c.list_guardrails(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?
+    provide { std.sys.Clock.Test, Checked("GET guardrails?offset=7&limit=7&workspace_id=a%2Fb%20workspace_id", "", false, "{\"data\":[{\"allowed_models\":null,\"allowed_providers\":[\"openai\",\"anthropic\",\"google\"],\"created_at\":\"2025-08-24T10:30:00Z\",\"description\":\"Guardrail for production environment\",\"enforce_zdr\":false,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"ignored_models\":null,\"ignored_providers\":null,\"include_byok_in_budgets\":false,\"limit_usd\":100,\"name\":\"Production Guardrail\",\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}],\"total_count\":1}") } {
+        let reply = c.list_guardrails(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b workspace_id" })?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"allowed_models\":null,\"allowed_providers\":[\"openai\",\"anthropic\",\"google\"],\"created_at\":\"2025-08-24T10:30:00Z\",\"description\":\"Guardrail for production environment\",\"enforce_zdr\":false,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"ignored_models\":null,\"ignored_providers\":null,\"include_byok_in_budgets\":false,\"limit_usd\":100,\"name\":\"Production Guardrail\",\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}],\"total_count\":1}", false)
     }
 }
@@ -20,92 +20,92 @@ test "create_guardrail" {
 
 test "delete_guardrail" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("DELETE guardrails/a%2Fb%20c", "", false, "{\"deleted\":true}") } {
-        c.delete_guardrail("a/b c")?
+    provide { std.sys.Clock.Test, Checked("DELETE guardrails/a%2Fb%20id", "", false, "{\"deleted\":true}") } {
+        c.delete_guardrail("a/b id")?
     }
 }
 
 test "get_guardrail" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET guardrails/a%2Fb%20c", "", false, "{\"data\":{\"allowed_models\":null,\"allowed_providers\":[\"openai\",\"anthropic\",\"google\"],\"created_at\":\"2025-08-24T10:30:00Z\",\"description\":\"Guardrail for production environment\",\"enforce_zdr\":false,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"ignored_models\":null,\"ignored_providers\":null,\"include_byok_in_budgets\":false,\"limit_usd\":100,\"name\":\"Production Guardrail\",\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}}") } {
-        let reply = c.get_guardrail("a/b c")?
+    provide { std.sys.Clock.Test, Checked("GET guardrails/a%2Fb%20id", "", false, "{\"data\":{\"allowed_models\":null,\"allowed_providers\":[\"openai\",\"anthropic\",\"google\"],\"created_at\":\"2025-08-24T10:30:00Z\",\"description\":\"Guardrail for production environment\",\"enforce_zdr\":false,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"ignored_models\":null,\"ignored_providers\":null,\"include_byok_in_budgets\":false,\"limit_usd\":100,\"name\":\"Production Guardrail\",\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}}") } {
+        let reply = c.get_guardrail("a/b id")?
         assert same_json(std.json.encode(reply), "{\"allowed_models\":null,\"allowed_providers\":[\"openai\",\"anthropic\",\"google\"],\"created_at\":\"2025-08-24T10:30:00Z\",\"description\":\"Guardrail for production environment\",\"enforce_zdr\":false,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"ignored_models\":null,\"ignored_providers\":null,\"include_byok_in_budgets\":false,\"limit_usd\":100,\"name\":\"Production Guardrail\",\"reset_interval\":\"monthly\",\"updated_at\":\"2025-08-24T15:45:00Z\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false)
     }
 }
 
 test "update_guardrail" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("PATCH guardrails/a%2Fb%20c", "{\"description\":\"Updated description\",\"limit_usd\":75,\"name\":\"Updated Guardrail Name\",\"reset_interval\":\"weekly\"}", true, "{\"data\":{\"allowed_models\":null,\"allowed_providers\":[\"openai\"],\"created_at\":\"2025-08-24T10:30:00Z\",\"description\":\"Updated description\",\"enforce_zdr\":null,\"enforce_zdr_anthropic\":true,\"enforce_zdr_google\":true,\"enforce_zdr_openai\":true,\"enforce_zdr_other\":true,\"enforce_zdr_xai\":true,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"ignored_models\":null,\"ignored_providers\":null,\"include_byok_in_budgets\":true,\"limit_usd\":75,\"name\":\"Updated Guardrail Name\",\"reset_interval\":\"weekly\",\"updated_at\":\"2025-08-24T16:00:00Z\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}}") } {
+    provide { std.sys.Clock.Test, Checked("PATCH guardrails/a%2Fb%20id", "{\"description\":\"Updated description\",\"limit_usd\":75,\"name\":\"Updated Guardrail Name\",\"reset_interval\":\"weekly\"}", true, "{\"data\":{\"allowed_models\":null,\"allowed_providers\":[\"openai\"],\"created_at\":\"2025-08-24T10:30:00Z\",\"description\":\"Updated description\",\"enforce_zdr\":null,\"enforce_zdr_anthropic\":true,\"enforce_zdr_google\":true,\"enforce_zdr_openai\":true,\"enforce_zdr_other\":true,\"enforce_zdr_xai\":true,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"ignored_models\":null,\"ignored_providers\":null,\"include_byok_in_budgets\":true,\"limit_usd\":75,\"name\":\"Updated Guardrail Name\",\"reset_interval\":\"weekly\",\"updated_at\":\"2025-08-24T16:00:00Z\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}}") } {
         let request = openrouter.UpdateGuardrailRequest { description: .Set { value: std.json.decode<str>("\"Updated description\"")? }, limit_usd: .Set { value: std.json.decode<f64>("75")? }, name: .Some(std.json.decode<str>("\"Updated Guardrail Name\"")?), reset_interval: .Set { value: std.json.decode<openrouter.GuardrailInterval>("\"weekly\"")? } }
-        let reply = c.update_guardrail("a/b c", request)?
+        let reply = c.update_guardrail("a/b id", request)?
         assert same_json(std.json.encode(reply), "{\"allowed_models\":null,\"allowed_providers\":[\"openai\"],\"created_at\":\"2025-08-24T10:30:00Z\",\"description\":\"Updated description\",\"enforce_zdr\":null,\"enforce_zdr_anthropic\":true,\"enforce_zdr_google\":true,\"enforce_zdr_openai\":true,\"enforce_zdr_other\":true,\"enforce_zdr_xai\":true,\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"ignored_models\":null,\"ignored_providers\":null,\"include_byok_in_budgets\":true,\"limit_usd\":75,\"name\":\"Updated Guardrail Name\",\"reset_interval\":\"weekly\",\"updated_at\":\"2025-08-24T16:00:00Z\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false)
     }
 }
 
 test "list_guardrail_key_assignments" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET guardrails/a%2Fb%20c/assignments/keys?offset=7&limit=7", "", false, "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"key_hash\":\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\",\"key_label\":\"prod-key\",\"key_name\":\"Production Key\"}],\"total_count\":1}") } {
-        let reply = c.list_guardrail_key_assignments("a/b c", openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?
+    provide { std.sys.Clock.Test, Checked("GET guardrails/a%2Fb%20id/assignments/keys?offset=7&limit=7", "", false, "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"key_hash\":\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\",\"key_label\":\"prod-key\",\"key_name\":\"Production Key\"}],\"total_count\":1}") } {
+        let reply = c.list_guardrail_key_assignments("a/b id", openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"key_hash\":\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\",\"key_label\":\"prod-key\",\"key_name\":\"Production Key\"}],\"total_count\":1}", false)
     }
 }
 
 test "bulk_assign_keys_to_guardrail" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("POST guardrails/a%2Fb%20c/assignments/keys", "{\"key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"]}", false, "{\"assigned_count\":3}") } {
+    provide { std.sys.Clock.Test, Checked("POST guardrails/a%2Fb%20id/assignments/keys", "{\"key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"]}", false, "{\"assigned_count\":3}") } {
         let request = std.json.decode<openrouter.BulkAssignKeysRequest>("{\"key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"]}")?
-        let reply = c.bulk_assign_keys_to_guardrail("a/b c", request)?
+        let reply = c.bulk_assign_keys_to_guardrail("a/b id", request)?
         assert same_json(std.json.encode(reply), "{\"assigned_count\":3}", false)
     }
 }
 
 test "bulk_unassign_keys_from_guardrail" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("POST guardrails/a%2Fb%20c/assignments/keys/remove", "{\"key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"]}", false, "{\"unassigned_count\":3}") } {
+    provide { std.sys.Clock.Test, Checked("POST guardrails/a%2Fb%20id/assignments/keys/remove", "{\"key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"]}", false, "{\"unassigned_count\":3}") } {
         let request = std.json.decode<openrouter.BulkUnassignKeysRequest>("{\"key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"]}")?
-        let reply = c.bulk_unassign_keys_from_guardrail("a/b c", request)?
+        let reply = c.bulk_unassign_keys_from_guardrail("a/b id", request)?
         assert same_json(std.json.encode(reply), "{\"unassigned_count\":3}", false)
     }
 }
 
 test "list_guardrail_member_assignments" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET guardrails/a%2Fb%20c/assignments/members?offset=7&limit=7", "", false, "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_xyz789\",\"user_id\":\"user_abc123\"}],\"total_count\":1}") } {
-        let reply = c.list_guardrail_member_assignments("a/b c", openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?
+    provide { std.sys.Clock.Test, Checked("GET guardrails/a%2Fb%20id/assignments/members?offset=7&limit=7", "", false, "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_xyz789\",\"user_id\":\"user_abc123\"}],\"total_count\":1}") } {
+        let reply = c.list_guardrail_member_assignments("a/b id", openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_xyz789\",\"user_id\":\"user_abc123\"}],\"total_count\":1}", false)
     }
 }
 
 test "bulk_assign_members_to_guardrail" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("POST guardrails/a%2Fb%20c/assignments/members", "{\"member_user_ids\":[\"user_abc123\",\"user_def456\"]}", false, "{\"assigned_count\":2}") } {
+    provide { std.sys.Clock.Test, Checked("POST guardrails/a%2Fb%20id/assignments/members", "{\"member_user_ids\":[\"user_abc123\",\"user_def456\"]}", false, "{\"assigned_count\":2}") } {
         let request = std.json.decode<openrouter.BulkAssignMembersRequest>("{\"member_user_ids\":[\"user_abc123\",\"user_def456\"]}")?
-        let reply = c.bulk_assign_members_to_guardrail("a/b c", request)?
+        let reply = c.bulk_assign_members_to_guardrail("a/b id", request)?
         assert same_json(std.json.encode(reply), "{\"assigned_count\":2}", false)
     }
 }
 
 test "bulk_unassign_members_from_guardrail" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("POST guardrails/a%2Fb%20c/assignments/members/remove", "{\"member_user_ids\":[\"user_abc123\",\"user_def456\"]}", false, "{\"unassigned_count\":2}") } {
+    provide { std.sys.Clock.Test, Checked("POST guardrails/a%2Fb%20id/assignments/members/remove", "{\"member_user_ids\":[\"user_abc123\",\"user_def456\"]}", false, "{\"unassigned_count\":2}") } {
         let request = std.json.decode<openrouter.BulkUnassignMembersRequest>("{\"member_user_ids\":[\"user_abc123\",\"user_def456\"]}")?
-        let reply = c.bulk_unassign_members_from_guardrail("a/b c", request)?
+        let reply = c.bulk_unassign_members_from_guardrail("a/b id", request)?
         assert same_json(std.json.encode(reply), "{\"unassigned_count\":2}", false)
     }
 }
 
 test "list_key_assignments" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET guardrails/assignments/keys?offset=7&limit=7&workspace_id=a%2Fb%20c", "", false, "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"key_hash\":\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\",\"key_label\":\"prod-key\",\"key_name\":\"Production Key\"}],\"total_count\":1}") } {
-        let reply = c.list_key_assignments(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?
+    provide { std.sys.Clock.Test, Checked("GET guardrails/assignments/keys?offset=7&limit=7&workspace_id=a%2Fb%20workspace_id", "", false, "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"key_hash\":\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\",\"key_label\":\"prod-key\",\"key_name\":\"Production Key\"}],\"total_count\":1}") } {
+        let reply = c.list_key_assignments(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b workspace_id" })?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"key_hash\":\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\",\"key_label\":\"prod-key\",\"key_name\":\"Production Key\"}],\"total_count\":1}", false)
     }
 }
 
 test "list_member_assignments" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET guardrails/assignments/members?offset=7&limit=7&workspace_id=a%2Fb%20c", "", false, "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_xyz789\",\"user_id\":\"user_abc123\"}],\"total_count\":1}") } {
-        let reply = c.list_member_assignments(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?
+    provide { std.sys.Clock.Test, Checked("GET guardrails/assignments/members?offset=7&limit=7&workspace_id=a%2Fb%20workspace_id", "", false, "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_xyz789\",\"user_id\":\"user_abc123\"}],\"total_count\":1}") } {
+        let reply = c.list_member_assignments(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b workspace_id" })?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"assigned_by\":\"user_abc123\",\"created_at\":\"2025-08-24T10:30:00Z\",\"guardrail_id\":\"550e8400-e29b-41d4-a716-446655440001\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_xyz789\",\"user_id\":\"user_abc123\"}],\"total_count\":1}", false)
     }
 }

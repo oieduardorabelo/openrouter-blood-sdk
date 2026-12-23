@@ -885,20 +885,6 @@ pub fn Client.update_model_availability_policy(c: Client, id: str, request: Upda
     parse<Data<ModelAvailabilityGuardrailPolicy>>(received.text)?.data.clone()
 }
 
-@derive(std.Json)
-pub struct ArmorAutoMode {
-    @std.Json(omit_empty) allow: Option<Vec<std.json.Value>> = .None
-    @std.Json(omit_empty) environment: Option<Vec<std.json.Value>> = .None
-    @std.Json(omit_empty) hard_deny: Option<Vec<std.json.Value>> = .None
-    @std.Json(omit_empty) soft_deny: Option<Vec<std.json.Value>> = .None
-}
-
-@derive(std.Json)
-pub struct ArmorContext {
-    @std.Json(omit_empty) auto_mode: Option<ArmorAutoMode> = .None
-    v: f64
-}
-
 pub enum GuardrailModerationPolicyConfigArmorMode {
     Enforce
     Audit
@@ -961,7 +947,7 @@ impl std.Json for GuardrailModerationPolicyConfigArmorOnError {
 
 @derive(std.Json)
 pub struct GuardrailModerationPolicyConfigArmor {
-    @std.Json(omit_empty) classifier_context: Option<ArmorContext> = .None
+    @std.Json(omit_empty) classifier_context: Option<std.json.Value> = .None
     /// `enforce` withholds blocked calls; `audit` evaluates and reports the same verdicts without withholding any calls, regardless of `on_error`.
     @std.Json(omit_empty) mode: Option<GuardrailModerationPolicyConfigArmorMode> = .None
     /// When the classifier cannot answer (timeout, upstream error, context too long) the call is reported `unavailable`; `block` rejects it and `log` releases it.

@@ -30,6 +30,28 @@ priv fn change_field<T: std.Json>(mut out: str, name: str, change: Change<T>) {
     }
 }
 
+/// Fails unless `json` is an object.
+priv fn object_value(json: str) -> std.json.Value fails { std.json.Bad } {
+    let value = std.json.decode<std.json.Value>(json)?
+    if !(value is .Object { .. }) { let _ = json_missing()? }
+    value
+}
+
+priv fn read_change<T: std.Json>(from: std.json.Value, name: str) -> Change<T> fails { std.json.Bad } {
+    match (try from.get(name)) {
+        .Err(_) => .Keep,
+        .Ok(.Null) => .Clear,
+        .Ok(value) => .Set { value: std.json.decode<T>(std.json.encode(value))? }
+    }
+}
+
+priv fn read_some<T: std.Json>(from: std.json.Value, name: str) -> Option<T> fails { std.json.Bad } {
+    match (try from.get(name)) {
+        .Err(_) | .Ok(.Null) => .None,
+        .Ok(value) => .Some(std.json.decode<T>(std.json.encode(value))?)
+    }
+}
+
 test "object members" {
     let out = ""
     some_field<u64>(mut out, "a", .None)

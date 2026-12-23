@@ -3,49 +3,49 @@ namespace http_tests
 
 test "list_intern_connections" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET vault/interns/a%2Fb%20c/connections", "", false, "{\"data\":[{\"key\":\"github\"},{\"key\":\"linear\"}],\"routing\":{\"agent_id\":\"intern_123\",\"custom_origins\":[],\"github\":{\"apps\":[{\"app_id\":\"71000003\",\"app_slug\":\"openrouter-interns\",\"installations\":[{\"account\":\"OpenRouterTeam\",\"account_type\":\"organization\",\"coverage\":{\"checked_at\":\"2026-10-27T19:30:00.000Z\",\"repository_count\":42,\"selection\":\"all\"},\"credential_id\":\"cred_1\",\"holds_token\":true,\"is_enabled\":true,\"is_off_for_intern\":false,\"shadowed_by\":\"installation\"}],\"member_links\":[{\"holds_token\":true,\"login\":\"gfadlallah\",\"via\":\"app_link\"}],\"scope\":\"workspace\"}],\"tokens\":[]},\"google\":{\"accounts\":[]},\"host_rules\":[{\"holds_secret\":false,\"host\":\"api.openai.com\",\"secret_name\":\"openai_api_key\"}],\"mcp_origins\":[{\"account_key\":null,\"host\":\"mcp.linear.app\",\"is_personal\":false,\"routes\":[{\"host\":\"mcp.linear.app\",\"path_prefix\":null}],\"status\":{\"failure\":\"text\",\"state\":\"usable\"}}],\"read_at\":\"2026-10-27T20:00:00.000Z\",\"secrets\":[{\"created_at\":\"2026-09-15T10:00:00.000Z\",\"hosts\":[\"api.linear.app\"],\"name\":\"linear_api_key\",\"scope\":\"workspace\"}],\"slack\":{\"member_links\":[]}},\"routing_text\":\"## Connections\\n\\n...\"}") } {
-        let reply = c.list_intern_connections("a/b c")?
+    provide { std.sys.Clock.Test, Checked("GET vault/interns/a%2Fb%20internId/connections", "", false, "{\"data\":[{\"key\":\"github\"},{\"key\":\"linear\"}],\"routing\":{\"agent_id\":\"intern_123\",\"custom_origins\":[],\"github\":{\"apps\":[{\"app_id\":\"71000003\",\"app_slug\":\"openrouter-interns\",\"installations\":[{\"account\":\"OpenRouterTeam\",\"account_type\":\"organization\",\"coverage\":{\"checked_at\":\"2026-10-27T19:30:00.000Z\",\"repository_count\":42,\"selection\":\"all\"},\"credential_id\":\"cred_1\",\"holds_token\":true,\"is_enabled\":true,\"is_off_for_intern\":false,\"shadowed_by\":\"installation\"}],\"member_links\":[{\"holds_token\":true,\"login\":\"gfadlallah\",\"via\":\"app_link\"}],\"scope\":\"workspace\"}],\"tokens\":[]},\"google\":{\"accounts\":[]},\"host_rules\":[{\"holds_secret\":false,\"host\":\"api.openai.com\",\"secret_name\":\"openai_api_key\"}],\"mcp_origins\":[{\"account_key\":null,\"host\":\"mcp.linear.app\",\"is_personal\":false,\"routes\":[{\"host\":\"mcp.linear.app\",\"path_prefix\":null}],\"status\":{\"failure\":\"text\",\"state\":\"usable\"}}],\"read_at\":\"2026-10-27T20:00:00.000Z\",\"secrets\":[{\"created_at\":\"2026-09-15T10:00:00.000Z\",\"hosts\":[\"api.linear.app\"],\"name\":\"linear_api_key\",\"scope\":\"workspace\"}],\"slack\":{\"member_links\":[]}},\"routing_text\":\"## Connections\\n\\n...\"}") } {
+        let reply = c.list_intern_connections("a/b internId")?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"key\":\"github\"},{\"key\":\"linear\"}],\"routing\":{\"agent_id\":\"intern_123\",\"custom_origins\":[],\"github\":{\"apps\":[{\"app_id\":\"71000003\",\"app_slug\":\"openrouter-interns\",\"installations\":[{\"account\":\"OpenRouterTeam\",\"account_type\":\"organization\",\"coverage\":{\"checked_at\":\"2026-10-27T19:30:00.000Z\",\"repository_count\":42,\"selection\":\"all\"},\"credential_id\":\"cred_1\",\"holds_token\":true,\"is_enabled\":true,\"is_off_for_intern\":false,\"shadowed_by\":\"installation\"}],\"member_links\":[{\"holds_token\":true,\"login\":\"gfadlallah\",\"via\":\"app_link\"}],\"scope\":\"workspace\"}],\"tokens\":[]},\"google\":{\"accounts\":[]},\"host_rules\":[{\"holds_secret\":false,\"host\":\"api.openai.com\",\"secret_name\":\"openai_api_key\"}],\"mcp_origins\":[{\"account_key\":null,\"host\":\"mcp.linear.app\",\"is_personal\":false,\"routes\":[{\"host\":\"mcp.linear.app\",\"path_prefix\":null}],\"status\":{\"failure\":\"text\",\"state\":\"usable\"}}],\"read_at\":\"2026-10-27T20:00:00.000Z\",\"secrets\":[{\"created_at\":\"2026-09-15T10:00:00.000Z\",\"hosts\":[\"api.linear.app\"],\"name\":\"linear_api_key\",\"scope\":\"workspace\"}],\"slack\":{\"member_links\":[]}},\"routing_text\":\"## Connections\\n\\n...\"}", false)
     }
 }
 
 test "list_intern_effective_vault_secrets" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET vault/interns/a%2Fb%20c/effective-secrets?limit=7&offset=7", "", false, "{\"data\":[{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\",\"scope\":\"intern\"},{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"hosts\":[\"api.linear.app\"],\"name\":\"linear_api_key\",\"scope\":\"workspace\"},{\"created_at\":\"2026-08-01T09:30:00.000Z\",\"fingerprint\":null,\"hosts\":null,\"name\":\"legacy_token\",\"scope\":\"workspace\"}],\"has_more\":false}") } {
-        let reply = c.list_intern_effective_vault_secrets("a/b c", openrouter.ListInternEffectiveVaultSecretsFilters { limit: .Some(7), offset: .Some(7) })?
+    provide { std.sys.Clock.Test, Checked("GET vault/interns/a%2Fb%20internId/effective-secrets?limit=7&offset=7", "", false, "{\"data\":[{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\",\"scope\":\"intern\"},{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"hosts\":[\"api.linear.app\"],\"name\":\"linear_api_key\",\"scope\":\"workspace\"},{\"created_at\":\"2026-08-01T09:30:00.000Z\",\"fingerprint\":null,\"hosts\":null,\"name\":\"legacy_token\",\"scope\":\"workspace\"}],\"has_more\":false}") } {
+        let reply = c.list_intern_effective_vault_secrets("a/b internId", openrouter.ListInternEffectiveVaultSecretsFilters { limit: .Some(7), offset: .Some(7) })?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\",\"scope\":\"intern\"},{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"hosts\":[\"api.linear.app\"],\"name\":\"linear_api_key\",\"scope\":\"workspace\"},{\"created_at\":\"2026-08-01T09:30:00.000Z\",\"fingerprint\":null,\"hosts\":null,\"name\":\"legacy_token\",\"scope\":\"workspace\"}],\"has_more\":false}", false)
     }
 }
 
 test "list_intern_vault_secrets" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET vault/interns/a%2Fb%20c/secrets?limit=7&offset=7", "", false, "{\"data\":[{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"},{\"created_at\":\"2026-08-01T09:30:00.000Z\",\"fingerprint\":null,\"hosts\":null,\"name\":\"legacy_token\"}],\"has_more\":false}") } {
-        let reply = c.list_intern_vault_secrets("a/b c", openrouter.ListInternEffectiveVaultSecretsFilters { limit: .Some(7), offset: .Some(7) })?
+    provide { std.sys.Clock.Test, Checked("GET vault/interns/a%2Fb%20internId/secrets?limit=7&offset=7", "", false, "{\"data\":[{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"},{\"created_at\":\"2026-08-01T09:30:00.000Z\",\"fingerprint\":null,\"hosts\":null,\"name\":\"legacy_token\"}],\"has_more\":false}") } {
+        let reply = c.list_intern_vault_secrets("a/b internId", openrouter.ListInternEffectiveVaultSecretsFilters { limit: .Some(7), offset: .Some(7) })?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"},{\"created_at\":\"2026-08-01T09:30:00.000Z\",\"fingerprint\":null,\"hosts\":null,\"name\":\"legacy_token\"}],\"has_more\":false}", false)
     }
 }
 
 test "delete_intern_vault_secret" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("DELETE vault/interns/a%2Fb%20c/secrets/a%2Fb%20c", "", false, "") } {
-        c.delete_intern_vault_secret("a/b c", "a/b c")?
+    provide { std.sys.Clock.Test, Checked("DELETE vault/interns/a%2Fb%20internId/secrets/a%2Fb%20name", "", false, "") } {
+        c.delete_intern_vault_secret("a/b internId", "a/b name")?
     }
 }
 
 test "store_intern_vault_secret" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("PUT vault/interns/a%2Fb%20c/secrets/a%2Fb%20c", "{\"hosts\":[\"api.github.com\"],\"value\":\"ghp_exampleTokenValue\"}", false, "{\"data\":{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"}}") } {
+    provide { std.sys.Clock.Test, Checked("PUT vault/interns/a%2Fb%20internId/secrets/a%2Fb%20name", "{\"hosts\":[\"api.github.com\"],\"value\":\"ghp_exampleTokenValue\"}", false, "{\"data\":{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"}}") } {
         let request = std.json.decode<openrouter.VaultSecretWriteRequest>("{\"hosts\":[\"api.github.com\"],\"value\":\"ghp_exampleTokenValue\"}")?
-        let reply = c.store_intern_vault_secret("a/b c", "a/b c", request)?
+        let reply = c.store_intern_vault_secret("a/b internId", "a/b name", request)?
         assert same_json(std.json.encode(reply), "{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"}", false)
     }
 }
 
 test "copy_vault_secrets_to_intern" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("POST vault/interns/a%2Fb%20c/secrets/copy", "{\"names\":[\"github_token\"]}", false, "{\"data\":[{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"}]}") } {
+    provide { std.sys.Clock.Test, Checked("POST vault/interns/a%2Fb%20internId/secrets/copy", "{\"names\":[\"github_token\"]}", false, "{\"data\":[{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"}]}") } {
         let request = std.json.decode<openrouter.VaultSecretCopyRequest>("{\"names\":[\"github_token\"]}")?
-        let reply = c.copy_vault_secrets_to_intern("a/b c", request)?
+        let reply = c.copy_vault_secrets_to_intern("a/b internId", request)?
         assert same_json(std.json.encode(reply), "[{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"}]", false)
     }
 }
@@ -60,16 +60,16 @@ test "list_vault_secrets" {
 
 test "delete_vault_secret" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("DELETE vault/secrets/a%2Fb%20c", "", false, "") } {
-        c.delete_vault_secret("a/b c")?
+    provide { std.sys.Clock.Test, Checked("DELETE vault/secrets/a%2Fb%20name", "", false, "") } {
+        c.delete_vault_secret("a/b name")?
     }
 }
 
 test "store_vault_secret" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("PUT vault/secrets/a%2Fb%20c", "{\"hosts\":[\"api.github.com\"],\"value\":\"ghp_exampleTokenValue\"}", false, "{\"data\":{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"}}") } {
+    provide { std.sys.Clock.Test, Checked("PUT vault/secrets/a%2Fb%20name", "{\"hosts\":[\"api.github.com\"],\"value\":\"ghp_exampleTokenValue\"}", false, "{\"data\":{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"}}") } {
         let request = std.json.decode<openrouter.VaultSecretWriteRequest>("{\"hosts\":[\"api.github.com\"],\"value\":\"ghp_exampleTokenValue\"}")?
-        let reply = c.store_vault_secret("a/b c", request)?
+        let reply = c.store_vault_secret("a/b name", request)?
         assert same_json(std.json.encode(reply), "{\"created_at\":\"2026-09-15T17:44:00.000Z\",\"fingerprint\":\"sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"hosts\":[\"api.github.com\"],\"name\":\"github_token\"}", false)
     }
 }

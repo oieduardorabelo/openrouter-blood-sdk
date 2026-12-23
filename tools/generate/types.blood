@@ -7,7 +7,12 @@ priv enum Role {
     Request
     /// The body of a PATCH, where null clears a field.
     Patch
+    /// An object inside a request where null means something else than a missing field.
+    Nested
 }
+
+/// Requests share these, and OpenRouter tells null from a missing field in them.
+const NESTED: str = " UpdatePrivateEndpointSettingsRequest "
 
 priv struct Shape { name: str, nullable: bool }
 
@@ -118,7 +123,7 @@ priv fn shape(mut g: Gen, schema: std.json.Value, hint: str, role: Role) -> Shap
         }
         g.open.push(name.clone())
         let target = g.schemas.get(name) ?? std.json.Value.Null
-        let found = shape(mut g, target, pascal(name), role)
+        let found = shape(mut g, target, pascal(name), if role != .Reply && NESTED.contains(" $name ") { .Nested } else { role })
         let _ = g.open.pop() ?? ""
         return found
     }
@@ -145,6 +150,11 @@ priv fn shape(mut g: Gen, schema: std.json.Value, hint: str, role: Role) -> Shap
                 let inner = shape(mut g, rest, "${hint}Value", role)
                 return Shape { name: "Map<str, ${wrap(inner)}>", nullable: null }
             }
+            return Shape { name: "std.json.Value", nullable: null }
+        }
+        if get(schema, "additionalProperties") is .Some(.Object { .. }) {
+            // A struct would drop the members it does not know.
+            g.raw.push(hint.clone())
             return Shape { name: "std.json.Value", nullable: null }
         }
         return Shape { name: structure(mut g, props, required, hint, role), nullable: null }
@@ -178,7 +188,7 @@ priv fn singular(name: str) -> str {
 }
 
 priv fn copies(g: Gen, kind: str) -> bool {
-    if kind.starts_with("Option<") { return copies(g, kind[7..kind.len() - 1]) }
+    if kind.starts_with("Option<") || kind.starts_with("Change<") { return copies(g, kind[7..kind.len() - 1]) }
     kind == "u64" || kind == "i64" || kind == "f64" || kind == "bool" || g.copies.contains(kind)
 }
 
@@ -192,11 +202,14 @@ priv fn structure(mut g: Gen, props: Vec<(str, std.json.Value)>, required: Vec<s
     let fields = Vec.new<Field>()
     let copy = true
     let fixed = false
+    // Derived JSON cannot leave out a `Change`.
+    let custom = role == .Patch
+    if role == .Nested { for (json, value) in props { if nullable(g, value) && !required.contains(json) { custom = true } } }
     for (json, value) in props {
         let name = ident(json)
         let kind = shape(mut g, value, "$hint${pascal(json)}", if role == .Patch { .Request } else { role })
         let needed = required.contains(json)
-        let changes = role == .Patch && kind.nullable && !needed
+        let changes = custom && kind.nullable && !needed
         let full = if changes { "Change<${kind.name}>" }
             else if needed { wrap(kind) }
             else { "Option<${kind.name}>" }
@@ -206,7 +219,7 @@ priv fn structure(mut g: Gen, props: Vec<(str, std.json.Value)>, required: Vec<s
         if !needed { attr = if attr.is_empty() { "omit_empty" } else { "$attr, omit_empty" } }
         body.push(doc(value))
         body.push("    ")
-        if role != .Patch && !attr.is_empty() { body.push("@std.Json($attr) ") }
+        if !custom && !attr.is_empty() { body.push("@std.Json($attr) ") }
         if only is .Some(word) {
             // A fixed value is not a choice, so callers cannot set it.
             fixed = true
@@ -224,8 +237,8 @@ priv fn structure(mut g: Gen, props: Vec<(str, std.json.Value)>, required: Vec<s
     let name = claim(mut g, hint)
     let _ = g.known.insert(key, name.clone())
     if copy { let _ = g.copies.insert(name.clone()) }
-    if role == .Patch {
-        let _ = g.patches.insert(name.clone(), fields.clone())
+    if custom {
+        if role == .Patch { let _ = g.patches.insert(name.clone(), fields.clone()) }
         g.code.push("${if copy { "@derive(Copy)\n" } else { "" }}pub struct $name {\n$body}\n\n")
         g.code.push("priv fn ${snake(name)}_body(x: $name) -> str {\n    let out = \"\"\n")
         for f in fields {
@@ -233,10 +246,26 @@ priv fn structure(mut g: Gen, props: Vec<(str, std.json.Value)>, required: Vec<s
             g.code.push("    $call(mut out, ${quote(f.json)}, x.${f.name})\n")
         }
         g.code.push("    \"{$$out}\"\n}\n\n")
+        if role == .Nested { codec(mut g, name, fields, required) }
     } else {
         g.code.push("@derive(std.Json${if copy { ", Copy" } else { "" }})\npub struct $name {\n$body}\n\n")
     }
     name
+}
+
+/// `std.Json` for a struct with `Change` fields.
+priv fn codec(mut g: Gen, name: str, fields: Vec<Field>, required: Vec<str>) {
+    let read = "read_${snake(name)}"
+    g.code.push("priv fn $read(json: str) -> $name fails { std.json.Bad } {\n    let from = object_value(json)?\n    $name {\n")
+    for f in fields {
+        let call = if f.kind.starts_with("Change<") { "read_change" } else if required.contains(f.json) { "read_field" } else { "read_some" }
+        g.code.push("        ${f.name}: $call(from, ${quote(f.json)})?\n")
+    }
+    g.code.push("    }\n}\n\nimpl std.Json for $name {\n")
+    g.code.push("    fn to_json(x: $name, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, ${snake(name)}_body(x)) }\n")
+    g.code.push("    fn from_json(bytes: [u8], mut at: u64) -> $name fails { std.json.Bad } { $read(std.json.raw_value_at(bytes, mut at, 0)?)? }\n")
+    g.code.push("    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> $name fails { std.json.Bad } { $read(std.json.raw_value_at(bytes, mut at, depth)?)? }\n")
+    g.code.push("    fn absent() -> $name fails { std.json.Bad } { $read(\"null\")? }\n}\n\n")
 }
 
 priv fn enumeration(mut g: Gen, values: Vec<str>, hint: str) -> str {

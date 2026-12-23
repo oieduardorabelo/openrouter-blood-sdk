@@ -36,7 +36,7 @@ pub fn Error.message(e: Error) -> str {
         .TooLarge => "The response is too large",
         .Decode => "Could not decode the response",
         .Interrupted => "The stream ended early",
-        .Failed { message } => "OpenRouter reported a failure: $message"
+        .Failed { message } => "OpenRouter reported a failure: ${one_line(message)}"
     }
 }
 
@@ -54,9 +54,11 @@ priv fn transport_message(code: i64) -> str {
     }
 }
 
+priv fn one_line(text: str) -> str { text.replace("\r", " ").replace("\n", " ") }
+
 priv fn api_message(body: str) -> str {
     let reply = try std.json.decode<ApiReply>(body)
-    if reply is .Ok(found) && found.error is .Some(problem) { return problem.message.clone() ?? "" }
+    if reply is .Ok(found) && found.error is .Some(problem) { return one_line(problem.message ?? "") }
     ""
 }
 
@@ -68,6 +70,7 @@ test "messages are readable and hide raw bodies and headers" {
     for body in ["<html>secret</html>", "{\"error\":null}", "{}", ""] {
         assert Error.Api { status: 502, body: body.clone(), headers: headers.clone() }.message() == "OpenRouter returned HTTP 502"
     }
+    assert Error.Failed { message: "a\nb" }.message() == "OpenRouter reported a failure: a b"
     assert Error.Transport { code: 7 }.message() == "Could not connect"
     assert Error.Transport { code: 35 }.message().contains("35")
 }

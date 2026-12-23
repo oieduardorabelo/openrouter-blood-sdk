@@ -20,32 +20,32 @@ test "create_scim_group_mapping" {
 
 test "delete_scim_group_mapping" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("DELETE scim/group-mappings/a%2Fb%20c?keep_members=true", "", false, "{\"deleted\":true}") } {
-        c.delete_scim_group_mapping("a/b c", true)?
+    provide { std.sys.Clock.Test, Checked("DELETE scim/group-mappings/a%2Fb%20id?keep_members=true", "", false, "{\"deleted\":true}") } {
+        c.delete_scim_group_mapping("a/b id", true)?
     }
 }
 
 test "get_scim_group_mapping" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET scim/group-mappings/a%2Fb%20c", "", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}}") } {
-        let reply = c.get_scim_group_mapping("a/b c")?
+    provide { std.sys.Clock.Test, Checked("GET scim/group-mappings/a%2Fb%20id", "", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}}") } {
+        let reply = c.get_scim_group_mapping("a/b id")?
         assert same_json(std.json.encode(reply), "{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}", false)
     }
 }
 
 test "update_scim_group_mapping" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("PATCH scim/group-mappings/a%2Fb%20c", "{\"role\":\"admin\"}", true, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}}") } {
+    provide { std.sys.Clock.Test, Checked("PATCH scim/group-mappings/a%2Fb%20id", "{\"role\":\"admin\"}", true, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}}") } {
         let request = openrouter.UpdateScimGroupMappingRequest { role: std.json.decode<openrouter.WorkspaceRole>("\"admin\"")? }
-        let reply = c.update_scim_group_mapping("a/b c", request)?
+        let reply = c.update_scim_group_mapping("a/b id", request)?
         assert same_json(std.json.encode(reply), "{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}", false)
     }
 }
 
 test "list_scim_groups" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET scim/groups?offset=7&limit=7&display_name=a%2Fb%20c&external_id=a%2Fb%20c", "", false, "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"display_name\":\"Engineering\",\"external_id\":\"group-external-id\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"updated_at\":\"2025-08-24T10:30:00.000Z\"}],\"total_count\":1}") } {
-        let reply = c.list_scim_groups(openrouter.ListScimGroupsFilters { offset: .Some(7), limit: .Some(7), display_name: "a/b c", external_id: "a/b c" })?
+    provide { std.sys.Clock.Test, Checked("GET scim/groups?offset=7&limit=7&display_name=a%2Fb%20display_name&external_id=a%2Fb%20external_id", "", false, "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"display_name\":\"Engineering\",\"external_id\":\"group-external-id\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"updated_at\":\"2025-08-24T10:30:00.000Z\"}],\"total_count\":1}") } {
+        let reply = c.list_scim_groups(openrouter.ListScimGroupsFilters { offset: .Some(7), limit: .Some(7), display_name: "a/b display_name", external_id: "a/b external_id" })?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"display_name\":\"Engineering\",\"external_id\":\"group-external-id\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"updated_at\":\"2025-08-24T10:30:00.000Z\"}],\"total_count\":1}", false)
     }
 }
@@ -69,8 +69,8 @@ test "create_scim_organization_role_mapping" {
 
 test "delete_scim_organization_role_mapping" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("DELETE scim/organization-role-mappings/a%2Fb%20c", "", false, "{\"deleted\":true}") } {
-        c.delete_scim_organization_role_mapping("a/b c")?
+    provide { std.sys.Clock.Test, Checked("DELETE scim/organization-role-mappings/a%2Fb%20id", "", false, "{\"deleted\":true}") } {
+        c.delete_scim_organization_role_mapping("a/b id")?
     }
 }
 
@@ -84,8 +84,8 @@ test "create_scim_sync_job" {
 
 test "get_scim_sync_job" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET scim/sync-jobs/a%2Fb%20c", "", false, "{\"data\":{\"created_at\":\"text\",\"deleted_groups\":1,\"error_message\":\"text\",\"finished_at\":\"text\",\"id\":\"text\",\"started_at\":\"text\",\"status\":\"queued\",\"synced_groups\":1}}") } {
-        let reply = c.get_scim_sync_job("a/b c")?
+    provide { std.sys.Clock.Test, Checked("GET scim/sync-jobs/a%2Fb%20id", "", false, "{\"data\":{\"created_at\":\"text\",\"deleted_groups\":1,\"error_message\":\"text\",\"finished_at\":\"text\",\"id\":\"text\",\"started_at\":\"text\",\"status\":\"queued\",\"synced_groups\":1}}") } {
+        let reply = c.get_scim_sync_job("a/b id")?
         assert same_json(std.json.encode(reply), "{\"created_at\":\"text\",\"deleted_groups\":1,\"error_message\":\"text\",\"finished_at\":\"text\",\"id\":\"text\",\"started_at\":\"text\",\"status\":\"queued\",\"synced_groups\":1}", false)
     }
 }

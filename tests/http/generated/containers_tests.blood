@@ -3,16 +3,16 @@ namespace http_tests
 
 test "list_container_files" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET containers/a%2Fb%20c/files?limit=7&after=a%2Fb%20c", "", false, "{\"data\":[{\"bytes\":123,\"container_id\":\"sess_abc123\",\"created_at\":1755640000,\"id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"object\":\"container.file\",\"path\":\"out/report.csv\",\"source\":\"assistant\"}],\"first_id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"has_more\":false,\"last_id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"object\":\"list\"}") } {
-        let reply = c.list_container_files("a/b c", openrouter.ListContainerFilesFilters { limit: .Some(7), after: "a/b c" })?
+    provide { std.sys.Clock.Test, Checked("GET containers/a%2Fb%20container_id/files?limit=7&after=a%2Fb%20after", "", false, "{\"data\":[{\"bytes\":123,\"container_id\":\"sess_abc123\",\"created_at\":1755640000,\"id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"object\":\"container.file\",\"path\":\"out/report.csv\",\"source\":\"assistant\"}],\"first_id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"has_more\":false,\"last_id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"object\":\"list\"}") } {
+        let reply = c.list_container_files("a/b container_id", openrouter.ListContainerFilesFilters { limit: .Some(7), after: "a/b after" })?
         assert same_json(std.json.encode(reply), "{\"data\":[{\"bytes\":123,\"container_id\":\"sess_abc123\",\"created_at\":1755640000,\"id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"object\":\"container.file\",\"path\":\"out/report.csv\",\"source\":\"assistant\"}],\"first_id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"has_more\":false,\"last_id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"object\":\"list\"}", false)
     }
 }
 
 test "get_container_file" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET containers/a%2Fb%20c/files/a%2Fb%20c", "", false, "{\"bytes\":123,\"container_id\":\"sess_abc123\",\"created_at\":1755640000,\"id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"object\":\"container.file\",\"path\":\"out/report.csv\",\"source\":\"assistant\"}") } {
-        let reply = c.get_container_file("a/b c", "a/b c")?
+    provide { std.sys.Clock.Test, Checked("GET containers/a%2Fb%20container_id/files/a%2Fb%20file_id", "", false, "{\"bytes\":123,\"container_id\":\"sess_abc123\",\"created_at\":1755640000,\"id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"object\":\"container.file\",\"path\":\"out/report.csv\",\"source\":\"assistant\"}") } {
+        let reply = c.get_container_file("a/b container_id", "a/b file_id")?
         assert same_json(std.json.encode(reply), "{\"bytes\":123,\"container_id\":\"sess_abc123\",\"created_at\":1755640000,\"id\":\"cfile_b3V0L3JlcG9ydC5jc3Y\",\"object\":\"container.file\",\"path\":\"out/report.csv\",\"source\":\"assistant\"}", false)
     }
 }
@@ -21,15 +21,15 @@ test "download_container_file_content" {
     let c = openrouter.Client {}
     provide { std.sys.Clock.Test, Binary("application/octet-stream") } {
         let size: u64 = 0
-        let _ = c.download_container_file_content("a/b c", "a/b c") { part => size = size + part.len(); true }?
+        let _ = c.download_container_file_content("a/b container_id", "a/b file_id") { part => size = size + part.len(); true }?
         assert size == 4
     }
 }
 
 test "promote_container_file" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("POST containers/a%2Fb%20c/files/a%2Fb%20c/promote", "", false, "{\"_shape\":\"openrouter\",\"created_at\":\"2026-08-23T00:00:00Z\",\"downloadable\":true,\"filename\":\"out/report.csv\",\"id\":\"or_file_011CNha8iCJcU1wXNR6q4V8w\",\"mime_type\":\"text/csv\",\"size_bytes\":123,\"type\":\"file\"}") } {
-        let reply = c.promote_container_file("a/b c", "a/b c")?
+    provide { std.sys.Clock.Test, Checked("POST containers/a%2Fb%20container_id/files/a%2Fb%20file_id/promote", "", false, "{\"_shape\":\"openrouter\",\"created_at\":\"2026-08-23T00:00:00Z\",\"downloadable\":true,\"filename\":\"out/report.csv\",\"id\":\"or_file_011CNha8iCJcU1wXNR6q4V8w\",\"mime_type\":\"text/csv\",\"size_bytes\":123,\"type\":\"file\"}") } {
+        let reply = c.promote_container_file("a/b container_id", "a/b file_id")?
         assert same_json(std.json.encode(reply), "{\"_shape\":\"openrouter\",\"created_at\":\"2026-08-23T00:00:00Z\",\"downloadable\":true,\"filename\":\"out/report.csv\",\"id\":\"or_file_011CNha8iCJcU1wXNR6q4V8w\",\"mime_type\":\"text/csv\",\"size_bytes\":123,\"type\":\"file\"}", false)
     }
 }

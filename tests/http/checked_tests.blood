@@ -1,9 +1,10 @@
 namespace http_tests
 
-/// Answers with `reply` when the target and the JSON body match. An empty `reply` is HTTP 204.
+/// Answers with `reply` when the target and the JSON body match. An idempotency key goes after the target. An empty `reply` is HTTP 204.
 priv layer Checked(target: str, body: str, strict: bool, reply: str): openrouter.Transport {
     fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
         let got = "${request.method.name()} ${request.url.replace(API, "")}"
+        if request.headers.get("idempotency-key") is .Some(key) { got.push(" $key") }
         if got != target { fail .Failed("sent $got") }
         let sent = std.text.from_utf8_lossy(request.body)
         if body.is_empty() != sent.is_empty() || (!sent.is_empty() && !same_json(sent, body, strict)) { fail .Failed("sent $sent") }

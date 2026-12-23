@@ -179,12 +179,34 @@ pub struct PrivateEndpointPricing {
     prompt: str
 }
 
-@derive(std.Json, Copy)
+@derive(Copy)
 pub struct UpdatePrivateEndpointSettingsRequestCompletions {
     /// Serves `/chat/completions`; `null` uses the provider default.
-    @std.Json(omit_empty) chat: Option<bool> = .None
+    chat: Change<bool> = .Keep
     /// Serves `/completions`; `null` uses the provider default.
-    @std.Json(omit_empty) text: Option<bool> = .None
+    text: Change<bool> = .Keep
+}
+
+priv fn update_private_endpoint_settings_request_completions_body(x: UpdatePrivateEndpointSettingsRequestCompletions) -> str {
+    let out = ""
+    change_field(mut out, "chat", x.chat)
+    change_field(mut out, "text", x.text)
+    "{$out}"
+}
+
+priv fn read_update_private_endpoint_settings_request_completions(json: str) -> UpdatePrivateEndpointSettingsRequestCompletions fails { std.json.Bad } {
+    let from = object_value(json)?
+    UpdatePrivateEndpointSettingsRequestCompletions {
+        chat: read_change(from, "chat")?
+        text: read_change(from, "text")?
+    }
+}
+
+impl std.Json for UpdatePrivateEndpointSettingsRequestCompletions {
+    fn to_json(x: UpdatePrivateEndpointSettingsRequestCompletions, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, update_private_endpoint_settings_request_completions_body(x)) }
+    fn from_json(bytes: [u8], mut at: u64) -> UpdatePrivateEndpointSettingsRequestCompletions fails { std.json.Bad } { read_update_private_endpoint_settings_request_completions(std.json.raw_value_at(bytes, mut at, 0)?)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> UpdatePrivateEndpointSettingsRequestCompletions fails { std.json.Bad } { read_update_private_endpoint_settings_request_completions(std.json.raw_value_at(bytes, mut at, depth)?)? }
+    fn absent() -> UpdatePrivateEndpointSettingsRequestCompletions fails { std.json.Bad } { read_update_private_endpoint_settings_request_completions("null")? }
 }
 
 pub enum UpdatePrivateEndpointSettingsRequestExcludedParameter {
@@ -292,18 +314,46 @@ impl std.Json for UpdatePrivateEndpointSettingsRequestExcludedParameter {
     fn absent() -> UpdatePrivateEndpointSettingsRequestExcludedParameter fails { std.json.Bad } { UpdatePrivateEndpointSettingsRequestExcludedParameter.parse(json_missing()?) }
 }
 
-@derive(std.Json, Copy)
+@derive(Copy)
 pub struct UpdatePrivateEndpointSettingsRequestInputs {
     /// Accepts audio input. `null` keeps the provider default.
-    @std.Json(omit_empty) audio: Option<bool> = .None
+    audio: Change<bool> = .Keep
     /// Accepts base64 file data. `null` keeps the provider default.
-    @std.Json(omit_empty) base64_files: Option<bool> = .None
+    base64_files: Change<bool> = .Keep
     /// Accepts base64 image data. `null` keeps the provider default.
-    @std.Json(omit_empty) base64_images: Option<bool> = .None
+    base64_images: Change<bool> = .Keep
     /// Accepts file URLs. `null` keeps the provider default.
-    @std.Json(omit_empty) file_urls: Option<bool> = .None
+    file_urls: Change<bool> = .Keep
     /// Accepts image URLs. `null` keeps the provider default.
-    @std.Json(omit_empty) image_urls: Option<bool> = .None
+    image_urls: Change<bool> = .Keep
+}
+
+priv fn update_private_endpoint_settings_request_inputs_body(x: UpdatePrivateEndpointSettingsRequestInputs) -> str {
+    let out = ""
+    change_field(mut out, "audio", x.audio)
+    change_field(mut out, "base64_files", x.base64_files)
+    change_field(mut out, "base64_images", x.base64_images)
+    change_field(mut out, "file_urls", x.file_urls)
+    change_field(mut out, "image_urls", x.image_urls)
+    "{$out}"
+}
+
+priv fn read_update_private_endpoint_settings_request_inputs(json: str) -> UpdatePrivateEndpointSettingsRequestInputs fails { std.json.Bad } {
+    let from = object_value(json)?
+    UpdatePrivateEndpointSettingsRequestInputs {
+        audio: read_change(from, "audio")?
+        base64_files: read_change(from, "base64_files")?
+        base64_images: read_change(from, "base64_images")?
+        file_urls: read_change(from, "file_urls")?
+        image_urls: read_change(from, "image_urls")?
+    }
+}
+
+impl std.Json for UpdatePrivateEndpointSettingsRequestInputs {
+    fn to_json(x: UpdatePrivateEndpointSettingsRequestInputs, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, update_private_endpoint_settings_request_inputs_body(x)) }
+    fn from_json(bytes: [u8], mut at: u64) -> UpdatePrivateEndpointSettingsRequestInputs fails { std.json.Bad } { read_update_private_endpoint_settings_request_inputs(std.json.raw_value_at(bytes, mut at, 0)?)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> UpdatePrivateEndpointSettingsRequestInputs fails { std.json.Bad } { read_update_private_endpoint_settings_request_inputs(std.json.raw_value_at(bytes, mut at, depth)?)? }
+    fn absent() -> UpdatePrivateEndpointSettingsRequestInputs fails { std.json.Bad } { read_update_private_endpoint_settings_request_inputs("null")? }
 }
 
 @derive(std.Json, Copy)
@@ -410,11 +460,32 @@ impl std.Json for PrivateEndpointReasoningReturnMechanism {
     fn absent() -> PrivateEndpointReasoningReturnMechanism fails { std.json.Bad } { PrivateEndpointReasoningReturnMechanism.parse(json_missing()?) }
 }
 
-@derive(std.Json)
 pub struct UpdatePrivateEndpointSettingsRequestReasoning {
-    @std.Json(omit_empty) return_mechanism: Option<PrivateEndpointReasoningReturnMechanism> = .None
+    return_mechanism: Change<PrivateEndpointReasoningReturnMechanism> = .Keep
     /// Whether requests with `reasoning` route to this endpoint.
-    @std.Json(omit_empty) supported: Option<bool> = .None
+    supported: Option<bool> = .None
+}
+
+priv fn update_private_endpoint_settings_request_reasoning_body(x: UpdatePrivateEndpointSettingsRequestReasoning) -> str {
+    let out = ""
+    change_field(mut out, "return_mechanism", x.return_mechanism)
+    some_field(mut out, "supported", x.supported)
+    "{$out}"
+}
+
+priv fn read_update_private_endpoint_settings_request_reasoning(json: str) -> UpdatePrivateEndpointSettingsRequestReasoning fails { std.json.Bad } {
+    let from = object_value(json)?
+    UpdatePrivateEndpointSettingsRequestReasoning {
+        return_mechanism: read_change(from, "return_mechanism")?
+        supported: read_some(from, "supported")?
+    }
+}
+
+impl std.Json for UpdatePrivateEndpointSettingsRequestReasoning {
+    fn to_json(x: UpdatePrivateEndpointSettingsRequestReasoning, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, update_private_endpoint_settings_request_reasoning_body(x)) }
+    fn from_json(bytes: [u8], mut at: u64) -> UpdatePrivateEndpointSettingsRequestReasoning fails { std.json.Bad } { read_update_private_endpoint_settings_request_reasoning(std.json.raw_value_at(bytes, mut at, 0)?)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> UpdatePrivateEndpointSettingsRequestReasoning fails { std.json.Bad } { read_update_private_endpoint_settings_request_reasoning(std.json.raw_value_at(bytes, mut at, depth)?)? }
+    fn absent() -> UpdatePrivateEndpointSettingsRequestReasoning fails { std.json.Bad } { read_update_private_endpoint_settings_request_reasoning("null")? }
 }
 
 @derive(std.Json, Copy)
@@ -429,22 +500,59 @@ pub struct UpdatePrivateEndpointSettingsRequestToolChoice {
     @std.Json(omit_empty) required: Option<bool> = .None
 }
 
-@derive(std.Json)
 pub struct UpdatePrivateEndpointSettingsRequest {
-    @std.Json(omit_empty) completions: Option<UpdatePrivateEndpointSettingsRequestCompletions> = .None
+    completions: Option<UpdatePrivateEndpointSettingsRequestCompletions> = .None
     /// Longest prompt plus completion, in tokens, or `null` to keep the model default.
-    @std.Json(omit_empty) context_length: Option<u64> = .None
+    context_length: Change<u64> = .Keep
     /// Request parameters the upstream rejects even though the model supports them; requests using one do not route here.
-    @std.Json(omit_empty) excluded_parameters: Option<Vec<UpdatePrivateEndpointSettingsRequestExcludedParameter>> = .None
-    @std.Json(omit_empty) inputs: Option<UpdatePrivateEndpointSettingsRequestInputs> = .None
+    excluded_parameters: Option<Vec<UpdatePrivateEndpointSettingsRequestExcludedParameter>> = .None
+    inputs: Option<UpdatePrivateEndpointSettingsRequestInputs> = .None
     /// Longest completion the upstream returns, in tokens, or `null` to keep the model default.
-    @std.Json(omit_empty) max_completion_tokens: Option<u64> = .None
+    max_completion_tokens: Change<u64> = .Keep
     /// Longest prompt, in tokens, or `null` for no cap below the context length.
-    @std.Json(omit_empty) max_prompt_tokens: Option<u64> = .None
-    @std.Json(omit_empty) prompt_caching: Option<UpdatePrivateEndpointPromptCaching> = .None
-    @std.Json(omit_empty) quantization: Option<PrivateEndpointQuantization> = .None
-    @std.Json(omit_empty) reasoning: Option<UpdatePrivateEndpointSettingsRequestReasoning> = .None
-    @std.Json(omit_empty) tool_choice: Option<UpdatePrivateEndpointSettingsRequestToolChoice> = .None
+    max_prompt_tokens: Change<u64> = .Keep
+    prompt_caching: Option<UpdatePrivateEndpointPromptCaching> = .None
+    quantization: Option<PrivateEndpointQuantization> = .None
+    reasoning: Option<UpdatePrivateEndpointSettingsRequestReasoning> = .None
+    tool_choice: Option<UpdatePrivateEndpointSettingsRequestToolChoice> = .None
+}
+
+priv fn update_private_endpoint_settings_request_body(x: UpdatePrivateEndpointSettingsRequest) -> str {
+    let out = ""
+    some_field(mut out, "completions", x.completions)
+    change_field(mut out, "context_length", x.context_length)
+    some_field(mut out, "excluded_parameters", x.excluded_parameters)
+    some_field(mut out, "inputs", x.inputs)
+    change_field(mut out, "max_completion_tokens", x.max_completion_tokens)
+    change_field(mut out, "max_prompt_tokens", x.max_prompt_tokens)
+    some_field(mut out, "prompt_caching", x.prompt_caching)
+    some_field(mut out, "quantization", x.quantization)
+    some_field(mut out, "reasoning", x.reasoning)
+    some_field(mut out, "tool_choice", x.tool_choice)
+    "{$out}"
+}
+
+priv fn read_update_private_endpoint_settings_request(json: str) -> UpdatePrivateEndpointSettingsRequest fails { std.json.Bad } {
+    let from = object_value(json)?
+    UpdatePrivateEndpointSettingsRequest {
+        completions: read_some(from, "completions")?
+        context_length: read_change(from, "context_length")?
+        excluded_parameters: read_some(from, "excluded_parameters")?
+        inputs: read_some(from, "inputs")?
+        max_completion_tokens: read_change(from, "max_completion_tokens")?
+        max_prompt_tokens: read_change(from, "max_prompt_tokens")?
+        prompt_caching: read_some(from, "prompt_caching")?
+        quantization: read_some(from, "quantization")?
+        reasoning: read_some(from, "reasoning")?
+        tool_choice: read_some(from, "tool_choice")?
+    }
+}
+
+impl std.Json for UpdatePrivateEndpointSettingsRequest {
+    fn to_json(x: UpdatePrivateEndpointSettingsRequest, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, update_private_endpoint_settings_request_body(x)) }
+    fn from_json(bytes: [u8], mut at: u64) -> UpdatePrivateEndpointSettingsRequest fails { std.json.Bad } { read_update_private_endpoint_settings_request(std.json.raw_value_at(bytes, mut at, 0)?)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> UpdatePrivateEndpointSettingsRequest fails { std.json.Bad } { read_update_private_endpoint_settings_request(std.json.raw_value_at(bytes, mut at, depth)?)? }
+    fn absent() -> UpdatePrivateEndpointSettingsRequest fails { std.json.Bad } { read_update_private_endpoint_settings_request("null")? }
 }
 
 @derive(std.Json)
@@ -657,6 +765,53 @@ pub fn Client.get_private_endpoint(c: Client, id: str) -> PrivateEndpoint
     parse<Data<PrivateEndpoint>>(received.text)?.data.clone()
 }
 
+@derive(std.Json, Copy)
+pub struct UpdatePrivateEndpointRequestSettingsCompletions {
+    /// Serves `/chat/completions`; `null` uses the provider default.
+    @std.Json(omit_empty) chat: Option<bool> = .None
+    /// Serves `/completions`; `null` uses the provider default.
+    @std.Json(omit_empty) text: Option<bool> = .None
+}
+
+@derive(std.Json, Copy)
+pub struct UpdatePrivateEndpointRequestSettingsInputs {
+    /// Accepts audio input. `null` keeps the provider default.
+    @std.Json(omit_empty) audio: Option<bool> = .None
+    /// Accepts base64 file data. `null` keeps the provider default.
+    @std.Json(omit_empty) base64_files: Option<bool> = .None
+    /// Accepts base64 image data. `null` keeps the provider default.
+    @std.Json(omit_empty) base64_images: Option<bool> = .None
+    /// Accepts file URLs. `null` keeps the provider default.
+    @std.Json(omit_empty) file_urls: Option<bool> = .None
+    /// Accepts image URLs. `null` keeps the provider default.
+    @std.Json(omit_empty) image_urls: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct UpdatePrivateEndpointRequestSettingsReasoning {
+    @std.Json(omit_empty) return_mechanism: Option<PrivateEndpointReasoningReturnMechanism> = .None
+    /// Whether requests with `reasoning` route to this endpoint.
+    @std.Json(omit_empty) supported: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct UpdatePrivateEndpointRequestSettings {
+    @std.Json(omit_empty) completions: Option<UpdatePrivateEndpointRequestSettingsCompletions> = .None
+    /// Longest prompt plus completion, in tokens, or `null` to keep the model default.
+    @std.Json(omit_empty) context_length: Option<u64> = .None
+    /// Request parameters the upstream rejects even though the model supports them; requests using one do not route here.
+    @std.Json(omit_empty) excluded_parameters: Option<Vec<UpdatePrivateEndpointSettingsRequestExcludedParameter>> = .None
+    @std.Json(omit_empty) inputs: Option<UpdatePrivateEndpointRequestSettingsInputs> = .None
+    /// Longest completion the upstream returns, in tokens, or `null` to keep the model default.
+    @std.Json(omit_empty) max_completion_tokens: Option<u64> = .None
+    /// Longest prompt, in tokens, or `null` for no cap below the context length.
+    @std.Json(omit_empty) max_prompt_tokens: Option<u64> = .None
+    @std.Json(omit_empty) prompt_caching: Option<UpdatePrivateEndpointPromptCaching> = .None
+    @std.Json(omit_empty) quantization: Option<PrivateEndpointQuantization> = .None
+    @std.Json(omit_empty) reasoning: Option<UpdatePrivateEndpointRequestSettingsReasoning> = .None
+    @std.Json(omit_empty) tool_choice: Option<UpdatePrivateEndpointSettingsRequestToolChoice> = .None
+}
+
 pub struct UpdatePrivateEndpointRequest {
     /// HTTPS base URL of your deployment.
     base_url: Option<str> = .None
@@ -667,7 +822,7 @@ pub struct UpdatePrivateEndpointRequest {
     /// Attest that this deployment retains no prompt or completion data.
     declared_zdr: Change<bool> = .Keep
     pricing: Option<PrivateEndpointPricing> = .None
-    settings: Option<UpdatePrivateEndpointSettingsRequest> = .None
+    settings: Option<UpdatePrivateEndpointRequestSettings> = .None
     /// Model or deployment identifier sent to the upstream provider.
     upstream_model_id: Option<str> = .None
 }

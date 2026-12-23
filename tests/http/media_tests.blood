@@ -130,6 +130,9 @@ test "batches" {
             assert (try c.create_batch(bad)) is .Err(.InvalidConfig)
         }
         assert (try c.create_batch(openrouter.BatchRequest { model: "m" })) is .Err(.InvalidConfig)
+        let other = openrouter.Chat.prompt("m", "Hi")
+        other.fallbacks = ["n"]
+        assert (try batch.chat("z", other)) is .Err(.InvalidConfig)
     }
     provide { std.sys.Clock.Test, Canned("GET batches/b1", BATCH) } { assert c.get_batch("b1")?.id == "b1" }
     provide { std.sys.Clock.Test, Canned("GET batches?after=b0", "{\"data\":[$BATCH],\"has_more\":false,\"last_id\":\"b1\"}") } {

@@ -32,9 +32,9 @@ pub struct BatchRequest {
     requests: Vec<BatchItem> = []
 }
 
-/// Add a chat to a `Chat` batch. The chat must use the same model as the batch.
+/// Add a chat to a `Chat` batch. The chat must use the same model as the batch and no fallbacks.
 pub fn BatchRequest.chat(mut batch: BatchRequest, custom_id: str, chat: Chat) fails { Error } {
-    if !(batch.endpoint is .Chat) || chat.model != batch.model { fail .InvalidConfig }
+    if !(batch.endpoint is .Chat) || chat.model != batch.model || !chat.fallbacks.is_empty() { fail .InvalidConfig }
     batch.requests.push(BatchItem { custom_id: custom_id.clone(), body: payload(chat, false)? })
 }
 
