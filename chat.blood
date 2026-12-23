@@ -4,6 +4,7 @@ namespace openrouter
 pub struct Message {
     role: str
     content: str
+    @std.Json(omit_empty) parts: Option<Vec<Part>> = .None
     @std.Json(omit_empty) tool_calls: Vec<ToolCall> = []
     @std.Json(omit_empty) tool_call_id: str = ""
 }
@@ -61,7 +62,7 @@ priv struct Payload {
     @std.Json(omit_empty) models: Vec<str>
     @std.Json(omit_empty) provider: Option<Provider>
     @std.Json(omit_empty) reasoning: Option<Reasoning>
-    messages: Vec<Message>
+    messages: Vec<WireMessage>
     stream: bool
     @std.Json(omit_empty) tools: Vec<Tool>
     @std.Json(omit_empty) tool_choice: Option<str>
@@ -86,7 +87,7 @@ priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
         models
         provider: chat.provider.clone()
         reasoning: chat.reasoning.clone()
-        messages: chat.messages.clone()
+        messages: wire_messages(chat)?
         stream
         tools: chat.tools.clone()
         tool_choice: chat.tool_choice.clone()
@@ -135,7 +136,7 @@ pub fn Client.chat(c: Client, chat: Chat) -> Completion needs { Native } fails {
 test "text messages round trip" {
     let chat = Chat.prompt("test", "Earth 🌍\n\"hello\"")
     let parsed = std.json.decode<Payload>(payload(chat, false)?)?
-    assert parsed.messages[0].content == chat.messages[0].content
+    assert std.json.decode<str>(parsed.messages[0].content)? == chat.messages[0].content
     assert !parsed.stream
 }
 
@@ -187,13 +188,13 @@ test "system prompt stays first across turns and both chat modes" {
         let parsed = std.json.decode<Payload>(payload(chat, stream)?)?
         assert parsed.messages.len() == 4
         assert parsed.messages[0].role == "system"
-        assert parsed.messages[0].content == "Use one word."
+        assert std.json.decode<str>(parsed.messages[0].content)? == "Use one word."
         assert parsed.messages[1].role == "user"
-        assert parsed.messages[1].content == "Name a planet."
+        assert std.json.decode<str>(parsed.messages[1].content)? == "Name a planet."
         assert parsed.messages[2].role == "assistant"
-        assert parsed.messages[2].content == "Earth"
+        assert std.json.decode<str>(parsed.messages[2].content)? == "Earth"
         assert parsed.messages[3].role == "user"
-        assert parsed.messages[3].content == "Name its satellite."
+        assert std.json.decode<str>(parsed.messages[3].content)? == "Name its satellite."
     }
 }
 

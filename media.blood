@@ -1,0 +1,69 @@
+namespace openrouter
+
+@derive(std.Json)
+pub struct MediaURL { url: str, @std.Json(omit_empty) detail: Option<str> = .None }
+
+@derive(std.Json)
+pub struct AudioInput { data: str, format: str }
+
+@derive(std.Json)
+pub struct FileInput {
+    @std.Json(omit_empty) filename: str = ""
+    @std.Json(omit_empty) file_data: str = ""
+    @std.Json(omit_empty) file_id: str = ""
+}
+
+@derive(std.Json)
+@std.Json(tag: "type")
+pub enum Part {
+    @std.Json(rename: "text") Text { text: str }
+    @std.Json(rename: "image_url") Image { image_url: MediaURL }
+    @std.Json(rename: "video_url") Video { video_url: MediaURL }
+    @std.Json(rename: "input_audio") Audio { input_audio: AudioInput }
+    @std.Json(rename: "file") File { file: FileInput }
+}
+
+pub fn Chat.user_parts(mut chat: Chat, parts: Vec<Part>) {
+    chat.messages.push(Message { role: "user", content: "", parts: .Some(parts.clone()) })
+}
+
+@derive(std.Json)
+priv struct WireMessage {
+    role: str
+    @std.Json(raw) content: str
+    @std.Json(omit_empty) tool_calls: Vec<ToolCall>
+    @std.Json(omit_empty) tool_call_id: str
+}
+
+priv fn wire_messages(chat: Chat) -> Vec<WireMessage> fails { Error } {
+    let result = Vec.new<WireMessage>()
+    for m in chat.messages {
+        let content = if m.parts is .Some(parts) {
+            if parts.is_empty() || !m.content.is_empty() || m.role != "user" { fail .InvalidConfig }
+            std.json.encode(parts)
+        } else { std.json.encode(m.content) }
+        result.push(WireMessage {
+            role: m.role.clone(), content, tool_calls: m.tool_calls.clone(), tool_call_id: m.tool_call_id.clone()
+        })
+    }
+    result
+}
+
+test "multimodal inputs preserve type tags and nested data" {
+    let chat = Chat.new("test")
+    chat.user_parts([
+        .Text("Describe"),
+        .Image(MediaURL { url: "https://example.org/photo.png" }),
+        .Video(MediaURL { url: "https://example.org/clip.mp4" }),
+        .Audio(AudioInput { data: "AAAA", format: "wav" }),
+        .File(FileInput { filename: "test.pdf", file_id: "file-1" })
+    ])
+    for stream in [false, true] {
+        let body = payload(chat, stream)?
+        assert body.contains("\"content\":[{\"type\":\"text\",\"text\":\"Describe\"}")
+        assert body.contains("\"image_url\":{\"url\":\"https://example.org/photo.png\"}")
+        assert body.contains("\"video_url\":{\"url\":\"https://example.org/clip.mp4\"}")
+        assert body.contains("\"input_audio\":{\"data\":\"AAAA\",\"format\":\"wav\"}")
+        assert body.contains("\"file\":{\"filename\":\"test.pdf\",\"file_id\":\"file-1\"}")
+    }
+}
