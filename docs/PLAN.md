@@ -6,7 +6,7 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 ## Roadmap
 
-**Next up** — structured JSON outputs.
+**Next up** — replace Python integration tests with Blood tests.
 
 The SDK supports 2 of 216 upstream operations, `Models.List` and `Chat.Send`. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
@@ -28,13 +28,15 @@ The SDK supports 2 of 216 upstream operations, `Models.List` and `Chat.Send`. Bo
 - [x] Temperature, max tokens, top-p and stop sequences
 - [x] System prompts
 - [x] Multi-turn conversations
-- [ ] Structured JSON outputs
-- [ ] Tool calling
-- [ ] Multimodal input
-- [ ] Reasoning controls
-- [ ] Provider routing
-- [ ] Model fallback
-- [ ] Usage and cost tracking across requests
+- [x] Structured JSON outputs
+- [x] Tool calling
+- [x] Multimodal input
+- [x] Reasoning controls
+- [x] Provider routing
+- [x] Model fallback
+- [x] Usage and cost tracking across requests
+
+See the [chat guide](chat.md) for examples and limits. Local tests cover all five input types. Live checks passed for schemas, tools and streaming. Free image providers returned HTTP 429 or 503.
 
 ### Phase 3 — Developer experience
 

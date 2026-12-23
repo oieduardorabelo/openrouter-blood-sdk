@@ -1,0 +1,94 @@
+# Chat features
+
+Use the same Chat with `client.chat(chat)?` or `client.stream(chat) { chunk => ... }?`. Choose a model that supports the requested inputs and parameters. The [live tests](../tests/live/main.blood) show complete calls.
+
+## Structured JSON
+
+Define the result type at module scope.
+
+```blood
+@derive(std.Json)
+struct Planet { name: str }
+```
+
+Request an object with `chat.json_object()` or provide a strict schema.
+
+```blood
+let chat = openrouter.Chat.prompt("liquid/lfm-3-1.7b:free", "Return Earth as JSON.")
+let schema = "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}},\"required\":[\"name\"],\"additionalProperties\":false}"
+chat.json_schema("planet", schema)
+let response = client.chat(chat)?
+let planet = response.decode<Planet>()?
+```
+
+The SDK checks that the schema is a JSON object. The provider handles schema enforcement. Decoding reads the first choice and fails with `Error.Decode` for missing or incompatible text. For a stream, concatenate the text deltas for one choice before calling `std.json.decode<Planet>`.
+
+## Function calls
+
+Use the same schema to describe arguments. A tool choice can be `auto`, `none` or `required`. You can also set `chat.parallel_tool_calls`.
+
+```blood
+let chat = openrouter.Chat.prompt("liquid/lfm-3-1.7b:free", "Look up Earth.")
+chat.tool("lookup", "Look up a planet by name", schema)
+chat.tool_choice = .Some("required")
+let response = client.chat(chat)?
+if !response.choices.is_empty() {
+    let calls = response.choices[0].message.tool_calls ?? []
+    if !calls.is_empty() {
+        chat.assistant_calls(calls)
+        for call in calls {
+            let planet = call.decode<Planet>()?
+            if call.function.name == "lookup" && planet.name == "Earth" {
+                chat.tool_result(call.id, "Earth has one moon.")
+            } else {
+                chat.tool_result(call.id, "Unknown request")
+            }
+        }
+        chat.tool_choice = .Some("none")
+        let answer = client.chat(chat)?
+    }
+}
+```
+
+The application decides which functions to execute. Validate the name and arguments before taking action. For streamed calls, create one `openrouter.ToolCalls.new()` per choice. Push each item in `choice.delta.tool_calls` in arrival order. Handle errors inside the callback and call `finish()?` after the stream. The [test driver](../tests/driver/main.blood) shows this pattern.
+
+## Multimodal input
+
+```blood
+let chat = openrouter.Chat.new("openrouter/free")
+chat.user_parts([
+    .Text("Describe the image."),
+    .Image(openrouter.MediaURL { url: image_url })
+])
+```
+
+Keep parts in the order the model should receive them. Use a URL or image data URI for `image_url`. Other parts include `.Video(openrouter.MediaURL { url: video_url })`, `.Audio(openrouter.AudioInput { data: base64_audio, format: "wav" })` and `.File(openrouter.FileInput { filename: "report.pdf", file_data: pdf_data_uri })`. A file can also use `file_id`.
+
+## Reasoning and routing
+
+```blood
+chat.reasoning = .Some(openrouter.Reasoning { effort: .Some("low"), exclude: .Some(true) })
+chat.provider = .Some(openrouter.Provider {
+    require_parameters: .Some(true)
+    allow_fallbacks: .Some(false)
+})
+chat.fallbacks = ["another/model"]
+```
+
+Use either reasoning effort or a reasoning token budget (`max_tokens`). Set `enabled` to explicitly request or disable reasoning. Read returned reasoning from `message.reasoning` or `delta.reasoning`.
+
+Provider options include `order`, `only`, `ignore`, `sort`, `zdr` and `max_price`. Provider fallback controls alternate providers for one model. Model fallback sends the primary model first in `models`, followed by your ordered alternatives. Each model can have different prices and capabilities. The server handles selection within a single request.
+
+## Usage across requests
+
+```blood
+let totals = openrouter.UsageTotals {}
+totals.record(response.usage)
+let usage = client.stream_usage(chat) { chunk =>
+    // Process this chunk.
+    true
+}?
+totals.record(usage)
+```
+
+Record each request once. `stream_usage` requests usage and returns the last available snapshot. Early cancellation can leave it missing or incomplete. `reported_cost` sums known costs. Check `missing_cost` and `missing_usage` before treating totals as complete. Use provider billing records for reconciliation.

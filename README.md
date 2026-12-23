@@ -1,6 +1,6 @@
 # OpenRouter for Blood
 
-A partial Blood SDK based on [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270). It lists models, sends text chats and reads chat streams. No Go runtime required.
+A partial Blood SDK based on [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270). It lists models, sends multimodal chats and reads chat streams. No Go runtime required.
 
 Tested on macOS with Blood 0.0.19 (54f5e63e) and libcurl 8.7.1. Building requires Clang and libcurl headers. The native adapter uses POSIX APIs.
 
@@ -61,6 +61,8 @@ Each request sends the full history. Add the reply you want to keep with `chat.a
 
 `chat.system(text)` sets or replaces the first system message, even after `Chat.prompt`. `reply.text()` returns the first choice's text or `.None` when unavailable.
 
+See the [chat guide](docs/chat.md) for structured JSON, function calls, multimodal input, reasoning controls, provider and model fallback, and usage totals.
+
 ### Chat options
 
 The same options work with `client.chat` and `client.stream`. Unset options stay out of the request.
@@ -82,7 +84,7 @@ Streaming is synchronous. Return false from the callback to close the connection
 
 The default timeout is 60 seconds for the entire operation. Retries are off by default. Setting `Client.max_retries` above zero enables backoff for HTTP 5xx and selected connection failures, including on billable POSTs. A retry may duplicate a charge. No retries occur after the first stream bytes. This differs from Go's default retry policy.
 
-JSON responses are limited to 32 MiB and SSE events to 1 MiB. HTTP failures expose the status and up to 8 KiB of response text in `Error.Api`. Treat this text as sensitive. Successful calls return typed data only. Raw response headers, tool calls, multimodal input and other resources are outside this release.
+JSON responses are limited to 32 MiB and SSE events to 1 MiB. HTTP failures expose the status and up to 8 KiB of response text in `Error.Api`. Treat this text as sensitive. Successful calls return typed data only. Raw response headers and other resources are outside this release.
 
 ## Test
 
@@ -94,4 +96,16 @@ Run from the repository root. Integration tests need Python 3 and OpenSSL. They 
 "$B" lint
 "$B" build driver.main -o .blood/driver
 python3 tests/http_test.py
+```
+
+### Optional live checks
+
+Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The [live driver](tests/live/main.blood) restricts model IDs to free options and sets zero price limits. Availability and rate limits vary.
+
+```sh
+"$B" build live.main -o .blood/live
+.blood/live schema
+.blood/live tools
+.blood/live stream
+.blood/live image
 ```
