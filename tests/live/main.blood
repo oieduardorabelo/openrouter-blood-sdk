@@ -12,6 +12,13 @@ pub fn main() fails { openrouter.Error, dotenv.Error } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else { fail openrouter.Error.InvalidConfig }
         let client = openrouter.Client { key }
         let mode = std.sys.Env.arg(0) ?? "schema"
+        if mode == "api" || mode == "generation" {
+            let result = if mode == "api" { try check_api(client) } else { try check_generation(client, std.sys.Env.arg(1) ?? "") }
+            match result {
+                .Ok(_) => return,
+                .Err(e) => { std.sys.Stdio.eprintln(e.message()); fail openrouter.Error.Decode }
+            }
+        }
         let default_model = if mode == "image" { "openrouter/free" } else { "liquid/lfm-3-1.7b:free" }
         let model = std.sys.Env.arg(1) ?? default_model
         let allowed: Vec<str> = ["openrouter/free", "liquid/lfm-3-1.7b:free", "prime-intellect/intellect-4:free",

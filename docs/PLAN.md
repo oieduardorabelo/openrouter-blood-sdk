@@ -6,9 +6,9 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 ## Roadmap
 
-**Next up** — model details and count.
+**Next up** — Responses API.
 
-The SDK supports 2 of 216 upstream operations, `Models.List` and `Chat.Send`. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
+The SDK supports 16 of 216 upstream operations. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
 ### Phase 1 — Foundation
 
@@ -49,13 +49,14 @@ See the [chat guide](chat.md) for examples and limits. Local tests cover all fiv
 
 ### Phase 4 — Core API coverage
 
-- [ ] Model details and count
-- [ ] Providers
-- [ ] Endpoints
-- [ ] Credits
-- [ ] Generations
-- [ ] Embeddings
-- [ ] Rerank
+- [x] Model details and count
+- [x] Providers
+- [x] Endpoints
+- [x] Credits balance
+- [ ] Credit purchases, which spend real money
+- [x] Generations
+- [x] Embeddings for text
+- [x] Rerank for text
 - [ ] Responses API
 
 ### Phase 5 — Media and files

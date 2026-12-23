@@ -1,0 +1,58 @@
+namespace openrouter
+
+/// A company that serves models. `Provider` holds routing preferences for a request.
+@derive(std.Json)
+pub struct ProviderInfo {
+    name: str
+    slug: str
+    headquarters: Option<str>
+    datacenters: Option<Vec<str>>
+    privacy_policy_url: Option<str>
+    terms_of_service_url: Option<str>
+    status_page_url: Option<str>
+}
+
+pub fn Client.list_providers(c: Client) -> Vec<ProviderInfo> needs { Transport, std.sys.Clock } fails { Error } {
+    fetch<Vec<ProviderInfo>>(c, "providers", "")?
+}
+
+@derive(std.Json, Copy)
+pub struct Percentiles { p50: f64, p75: f64, p90: f64, p99: f64 }
+
+/// One provider's offer of one model.
+@derive(std.Json)
+pub struct Endpoint {
+    name: str
+    model_id: Option<str>
+    provider_name: str
+    /// Use this value in `Provider.only`, `Provider.order` or `Provider.ignore`.
+    tag: Option<str>
+    context_length: Option<u64>
+    max_completion_tokens: Option<u64>
+    max_prompt_tokens: Option<u64>
+    quantization: Option<str>
+    service_tier: Option<str>
+    /// 0 is healthy. Negative values mean degraded or unavailable.
+    status: Option<i64>
+    supported_parameters: Option<Vec<str>>
+    supports_implicit_caching: Option<bool>
+    pricing: Option<Pricing>
+    uptime_last_5m: Option<f64>
+    uptime_last_30m: Option<f64>
+    uptime_last_1d: Option<f64>
+    latency_last_30m: Option<Percentiles>
+    throughput_last_30m: Option<Percentiles>
+}
+
+@derive(std.Json)
+pub struct ModelEndpoints { id: str, name: str, endpoints: Vec<Endpoint> }
+
+/// Every provider that serves a model.
+pub fn Client.list_endpoints(c: Client, model: str) -> ModelEndpoints needs { Transport, std.sys.Clock } fails { Error } {
+    fetch<ModelEndpoints>(c, "models/${model_path(model)?}/endpoints", "")?
+}
+
+/// Endpoints available with zero data retention.
+pub fn Client.list_zdr_endpoints(c: Client) -> Vec<Endpoint> needs { Transport, std.sys.Clock } fails { Error } {
+    fetch<Vec<Endpoint>>(c, "endpoints/zdr", "")?
+}

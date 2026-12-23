@@ -1,0 +1,95 @@
+namespace openrouter
+
+/// Totals in US dollars.
+@derive(std.Json, Copy)
+pub struct Credits {
+    total_credits: f64
+    total_usage: f64
+    grant_credits: Option<f64>
+    grant_usage: Option<f64>
+}
+
+pub fn Client.get_credits(c: Client) -> Credits needs { Transport, std.sys.Clock } fails { Error } {
+    fetch<Credits>(c, "credits", "")?
+}
+
+/// Final cost and usage of one request. Times are in milliseconds.
+@derive(std.Json)
+pub struct Generation {
+    id: str
+    model: str
+    created_at: str
+    total_cost: f64
+    provider_name: Option<str>
+    api_type: Option<str>
+    data_region: Option<str>
+    is_byok: Option<bool>
+    streamed: Option<bool>
+    cancelled: Option<bool>
+    finish_reason: Option<str>
+    native_finish_reason: Option<str>
+    latency: Option<f64>
+    generation_time: Option<f64>
+    tokens_prompt: Option<u64>
+    tokens_completion: Option<u64>
+    native_tokens_prompt: Option<u64>
+    native_tokens_completion: Option<u64>
+    native_tokens_reasoning: Option<u64>
+    native_tokens_cached: Option<u64>
+    cache_discount: Option<f64>
+    upstream_inference_cost: Option<f64>
+}
+
+priv fn generation_path(route: str, id: str) -> str fails { Error } {
+    if id.is_empty() { fail .InvalidConfig }
+    let path = route.clone()
+    param(mut path, "id", id)
+    path
+}
+
+/// Use `Completion.id` or the `X-Generation-Id` header. A new generation can take a few minutes to appear.
+pub fn Client.get_generation(c: Client, id: str) -> Generation needs { Transport, std.sys.Clock } fails { Error } {
+    fetch<Generation>(c, generation_path("generation", id)?, "")?
+}
+
+/// `prompt` for text completions, `messages` for chats.
+@derive(std.Json)
+pub struct GenerationInput { prompt: Option<str>, messages: Option<Vec<std.json.Value>> }
+
+@derive(std.Json)
+pub struct GenerationOutput { completion: Option<str>, reasoning: Option<str> }
+
+@derive(std.Json)
+pub struct GenerationError { message: Option<str>, status: Option<u64>, provider_name: Option<str> }
+
+@derive(std.Json)
+pub struct GenerationContent {
+    input: Option<GenerationInput>
+    output: Option<GenerationOutput>
+    error: Option<GenerationError>
+}
+
+/// Stored prompt and reply. Only available when the account keeps them.
+pub fn Client.get_generation_content(c: Client, id: str) -> GenerationContent needs { Transport, std.sys.Clock } fails { Error } {
+    fetch<GenerationContent>(c, generation_path("generation/content", id)?, "")?
+}
+
+@std.Json(rename_all: "snake_case")
+@derive(std.Json, Copy)
+pub enum FeedbackCategory { Latency, Incoherence, IncorrectResponse, Formatting, Billing, ApiError, Other }
+
+@derive(std.Json)
+pub struct Feedback {
+    generation_id: str
+    category: FeedbackCategory
+    @std.Json(omit_empty) comment: str = ""
+}
+
+@derive(std.Json, Copy)
+priv struct Accepted { success: bool }
+
+/// Needs a management key. Returns whether OpenRouter accepted the feedback.
+pub fn Client.send_feedback(c: Client, feedback: Feedback) -> bool needs { Transport, std.sys.Clock } fails { Error } {
+    if feedback.generation_id.is_empty() { fail .InvalidConfig }
+    fetch<Accepted>(c, "generation/feedback", std.json.encode(feedback))?.success
+}

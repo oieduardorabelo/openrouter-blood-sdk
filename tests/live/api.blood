@@ -1,0 +1,66 @@
+namespace live
+
+/// Catalog calls plus one tiny paid chat, embedding and rerank. Prints no account data.
+priv fn check_api(settings: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let client = settings.clone()
+    let model = "liquid/lfm-3-1.7b:free"
+    let count = client.count_models("")?
+    let listed = client.list_user_models(openrouter.UserFilters { limit: .Some(3) })?
+    let found = client.get_model(model)?
+    let endpoints = client.list_endpoints(model)?
+    let providers = client.list_providers()?
+    let zdr = client.list_zdr_endpoints()?
+    if count == 0 || listed.data.is_empty() || found.id != model || endpoints.endpoints.is_empty() { fail .Decode }
+    if providers.is_empty() || zdr.is_empty() { fail .Decode }
+    std.sys.Stdio.eprintln("catalog passed, $count models, ${providers.len()} providers, ${zdr.len()} ZDR endpoints")
+
+    let _ = client.get_credits()?
+    std.sys.Stdio.eprintln("credits passed")
+
+    // An outage at one provider does not stop the other checks.
+    client.timeout_ms = 20000
+    let embedded = try client.embed(openrouter.EmbeddingRequest { model: "perplexity/pplx-embed-v1-0.6b", input: ["Earth", "Mars"] })
+    match embedded {
+        .Ok(result) => {
+            if result.data.len() != 2 || result.data[0].embedding.is_empty() { fail .Decode }
+            std.sys.Stdio.eprintln("embeddings passed, ${result.data[0].embedding.len()} dimensions")
+        },
+        .Err(e) => skip("embeddings", e)?
+    }
+    let ranked = try client.rerank(openrouter.RerankRequest {
+        model: "cohere/rerank-5-fast"
+        query: "Which planet is known as the red planet?"
+        documents: ["Jupiter is a gas giant.", "Mars looks red because of iron oxide."]
+    })
+    match ranked {
+        .Ok(result) => {
+            if result.results.is_empty() || result.results[0].index != 1 { fail .Decode }
+            std.sys.Stdio.eprintln("rerank passed")
+        },
+        .Err(e) => skip("rerank", e)?
+    }
+    start_generation(client)?
+}
+
+priv fn skip(name: str, e: openrouter.Error) needs { std.sys.Stdio } fails { openrouter.Error } {
+    if !(e is .Api { .. }) && !(e is .Timeout) { fail e.clone() }
+    std.sys.Stdio.eprintln("$name NOT verified. ${e.message()}")
+}
+
+/// OpenRouter lists a new generation after some minutes, so looking it up is a separate mode.
+priv fn start_generation(client: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let chat = openrouter.Chat.prompt("deepseek/deepseek-v4.1-flash-1214", "Say hello.")
+    chat.max_tokens = .Some(64)
+    chat.reasoning = .Some(openrouter.Reasoning { enabled: .Some(false) })
+    // US dollars per million tokens.
+    chat.provider = .Some(openrouter.Provider { max_price: .Some(openrouter.MaxPrice { prompt: "0.1", completion: "0.3" }) })
+    let reply = client.chat(chat)?
+    let .Some(usage) = reply.usage else { fail .Decode }
+    std.sys.Stdio.eprintln("chat passed, cost ${usage.cost ?? 0.0}. In a few minutes run: .blood/live generation ${reply.id}")
+}
+
+priv fn check_generation(client: openrouter.Client, id: str) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let generation = client.get_generation(id)?
+    if generation.id != id || generation.total_cost <= 0.0 || generation.tokens_prompt.is_none() { fail .Decode }
+    std.sys.Stdio.eprintln("generation passed, cost ${generation.total_cost}")
+}

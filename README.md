@@ -1,6 +1,6 @@
 # OpenRouter for Blood
 
-A partial Blood SDK based on [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270). It lists models, sends multimodal chats and reads chat streams. No Go runtime required.
+A partial Blood SDK based on [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270). It covers chat, streaming, models, providers, credits, generations, embeddings and rerank. No Go runtime required.
 
 Tested on macOS with Blood 0.0.19 (54f5e63e) and libcurl 8.7.1. Building requires Clang and libcurl 7.84 or newer with its headers. The native adapter uses POSIX APIs.
 
@@ -49,6 +49,8 @@ See the [example package](examples/chat/package.blood) for a workspace dependenc
 | `client.list_models(filters)?` | `Filters` with optional search, pagination, category, sort, modalities and supported parameters | `Models.data` with IDs, names, context lengths, pricing and other common fields |
 | `client.chat(chat)?` | `Chat` with a model and a list of text messages | `Completion` with choices, optional text, reasoning, finish reasons and usage |
 | `client.stream(chat) { chunk => true }?` | Same chat plus a callback | Calls the callback for each JSON event, including usage-only events. Returns the response `Headers` |
+
+See [other endpoints](docs/api.md) for models, providers, credits, generations, embeddings and rerank.
 
 Set `limit` and `offset` to `.None` to omit pagination, for example with category filters. Defaults are 500 and 0. Set `Client.title`, `Client.referer` and `Chat.metadata` for optional OpenRouter headers.
 
@@ -130,10 +132,11 @@ Run from the repository root. The [HTTP tests](tests/http/tests.blood) need Open
 
 ### Optional live checks
 
-Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The [live driver](tests/live/main.blood) restricts model IDs to free options and sets zero price limits. Availability and rate limits vary.
+Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The [live driver](tests/live/main.blood) restricts model IDs to free options and sets zero price limits. The exception is `api`, which sends one short chat, embedding and rerank to cheap paid models for under $0.0001 in total. Availability and rate limits vary.
 
 ```sh
 "$B" build live.main -o .blood/live
+.blood/live api
 .blood/live schema
 .blood/live tools
 .blood/live stream

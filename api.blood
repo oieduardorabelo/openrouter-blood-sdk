@@ -1,0 +1,63 @@
+namespace openrouter
+
+/// Most endpoints wrap their result in `data`.
+@derive(std.Json, Copy)
+priv struct Data<T> { data: T }
+
+priv fn parse<T: std.Json>(text: str) -> T fails { Error } {
+    try { std.json.decode<T>(text)? } catch { std.json.Bad { .. } => fail .Decode }
+}
+
+/// GET when `body` is empty, otherwise POST.
+priv fn send(c: Client, path: str, body: str) -> Received needs { Transport, std.sys.Clock } fails { Error } {
+    request(c, path, body, "", false, { _ => .Ok(true) })?
+}
+
+priv fn fetch<T: std.Json + std.Clone>(c: Client, path: str, body: str) -> T needs { Transport, std.sys.Clock } fails { Error } {
+    let wrapped = parse<Data<T>>(send(c, path, body)?.text)?
+    wrapped.data.clone()
+}
+
+priv fn encode(mut out: str, value: str) {
+    let hex = "0123456789ABCDEF"
+    for i in 0..value.len() {
+        let b = value.byte(i).to_u64()
+        if (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 45 || b == 46 || b == 95 || b == 126 {
+            out.push(value[i..i+1])
+        } else {
+            let hi = b / 16
+            let lo = b % 16
+            out.push("%")
+            out.push(hex[hi..hi+1])
+            out.push(hex[lo..lo+1])
+        }
+    }
+}
+
+priv fn param(mut path: str, name: str, value: str) {
+    if value.is_empty() { return }
+    path.push(if path.contains("?") { "&" } else { "?" })
+    path.push("$name=")
+    encode(mut path, value)
+}
+
+/// "author/slug" as two encoded path segments. Dots alone would change the route.
+priv fn model_path(id: str) -> str fails { Error } {
+    let parts = id.split("/")
+    if parts.len() != 2 { fail .InvalidConfig }
+    let path = ""
+    for part in parts {
+        if part.is_empty() || part == "." || part == ".." { fail .InvalidConfig }
+        if !path.is_empty() { path.push("/") }
+        encode(mut path, part)
+    }
+    path
+}
+
+test "model ids become safe paths" {
+    assert model_path("openai/gpt-4o:free")? == "openai/gpt-4o%3Afree"
+    assert model_path("a/b?x=1#y")? == "a/b%3Fx%3D1%23y"
+    for bad in ["", "gpt-4o", "a/", "/b", "a/b/c", "../credits", "a/.."] {
+        assert (try model_path(bad)) is .Err(.InvalidConfig)
+    }
+}

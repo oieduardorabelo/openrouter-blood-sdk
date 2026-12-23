@@ -1,0 +1,123 @@
+namespace http_tests
+
+const API: str = "https://openrouter.ai/api/v1/"
+
+/// Answers with `body` when the request matches `expected`. Otherwise reports what it got.
+priv layer Canned(expected: str, body: str): openrouter.Transport {
+    fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let method = if request.method is .Get { "GET" } else { "POST" }
+        let got = "$method ${request.url.replace(API, "")}"
+        if !request.body.is_empty() { got.push(" ${request.body}") }
+        if got != expected { fail .Stream(got) }
+        let head = json_head(200)
+        let _ = receive(head, std.bytes.of_str(body))
+        head
+    }
+}
+
+test "get, count and filter models" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET model/openai/gpt-4o%3Afree", r#"{"data":{"id":"openai/gpt-4o:free","name":"G","context_length":8192,"top_provider":{"context_length":4096,"is_moderated":true,"max_completion_tokens":null},"knowledge_cutoff":null,"links":{}}}"#) } {
+        let model = c.get_model("openai/gpt-4o:free")?
+        assert model.context_length == .Some(8192)
+        let .Some(top) = model.top_provider else { fail openrouter.Error.Decode }
+        assert top.context_length == .Some(4096)
+        assert top.max_completion_tokens.is_none()
+        assert (try c.get_model("gpt-4o")) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET models/count?output_modalities=text%2Cimage", r#"{"data":{"count":482}}"#) } {
+        assert c.count_models("text,image")? == 482
+    }
+    provide { std.sys.Clock.Test, Canned("GET models/user?limit=2&offset=4&output_modalities=text&sort=newest", r#"{"data":[{"id":"a/b","name":"B"}],"links":{"next":null},"total_count":9}"#) } {
+        let models = c.list_user_models(openrouter.UserFilters { limit: .Some(2), offset: .Some(4), output_modalities: "text", sort: "newest" })?
+        assert models.data[0].id == "a/b"
+    }
+}
+
+test "providers and endpoints" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET providers", r#"{"data":[{"name":"P","slug":"p","headquarters":null,"datacenters":["US"],"privacy_policy_url":null}]}"#) } {
+        let providers = c.list_providers()?
+        assert providers[0].slug == "p"
+        assert providers[0].datacenters == .Some(["US"])
+    }
+    let endpoint = r#"{"name":"P | a/b","model_id":"a/b","provider_name":"P","tag":"p/fp8","status":-2,"context_length":10,"quantization":null,"pricing":{"prompt":"0.1","completion":"0.2"},"latency_last_30m":{"p50":1,"p75":2.5,"p90":3,"p99":4},"throughput_last_30m":null,"uptime_last_1d":99.5}"#
+    provide { std.sys.Clock.Test, Canned("GET models/a/b/endpoints", "{\"data\":{\"id\":\"a/b\",\"name\":\"B\",\"endpoints\":[$endpoint]}}") } {
+        let found = c.list_endpoints("a/b")?
+        assert found.id == "a/b"
+        assert found.endpoints[0].status == .Some(-2)
+        let .Some(latency) = found.endpoints[0].latency_last_30m else { fail openrouter.Error.Decode }
+        assert latency.p75 == 2.5
+        assert found.endpoints[0].throughput_last_30m.is_none()
+    }
+    provide { std.sys.Clock.Test, Canned("GET endpoints/zdr", "{\"data\":[$endpoint]}") } {
+        assert c.list_zdr_endpoints()?[0].tag == .Some("p/fp8")
+    }
+}
+
+test "credits, generations and feedback" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET credits", r#"{"data":{"total_credits":10,"total_usage":2.5}}"#) } {
+        let credits = c.get_credits()?
+        assert credits.total_credits == 10.0 && credits.total_usage == 2.5
+        assert credits.grant_credits.is_none()
+    }
+    provide { std.sys.Clock.Test, Canned("GET generation?id=gen%201", r#"{"data":{"id":"gen 1","model":"m","created_at":"2026-12-23","total_cost":0,"latency":12.5,"tokens_prompt":3,"cancelled":null}}"#) } {
+        let generation = c.get_generation("gen 1")?
+        assert generation.total_cost == 0.0
+        assert generation.latency == .Some(12.5)
+        assert generation.tokens_prompt == .Some(3)
+        assert generation.cancelled.is_none()
+        assert (try c.get_generation("")) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET generation/content?id=g", r#"{"data":{"input":{"messages":[{"role":"user","content":"Hi"}]},"output":{"completion":"Hello","reasoning":null},"error":null}}"#) } {
+        let content = c.get_generation_content("g")?
+        let .Some(input) = content.input else { fail openrouter.Error.Decode }
+        assert (input.messages ?? []).len() == 1
+        let .Some(output) = content.output else { fail openrouter.Error.Decode }
+        assert output.completion == .Some("Hello")
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST generation/feedback {"generation_id":"g","category":"incorrect_response","comment":"Wrong"}"#, r#"{"data":{"success":true}}"#) } {
+        assert c.send_feedback(openrouter.Feedback { generation_id: "g", category: .IncorrectResponse, comment: "Wrong" })?
+    }
+}
+
+test "embed texts" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned(r#"POST embeddings {"model":"m","input":["one","two"],"encoding_format":"float","dimensions":2}"#, r#"{"object":"list","model":"m","data":[{"object":"embedding","index":0,"embedding":[1,-0.5]},{"object":"embedding","index":1,"embedding":[0,2e-3]}],"usage":{"prompt_tokens":2,"total_tokens":2,"cost":0}}"#) } {
+        let result = c.embed(openrouter.EmbeddingRequest { model: "m", input: ["one", "two"], dimensions: .Some(2) })?
+        assert result.data.len() == 2
+        assert result.data[0].embedding == [1.0, -0.5]
+        assert result.data[1].index == .Some(1)
+        assert result.headers.get("content-type").is_some()
+        let .Some(usage) = result.usage else { fail openrouter.Error.Decode }
+        assert usage.total_tokens == 2 && usage.cost == .Some(0.0)
+        assert (try c.embed(openrouter.EmbeddingRequest { model: "m", input: [] })) is .Err(.InvalidConfig)
+        assert (try c.embed(openrouter.EmbeddingRequest { model: "m", input: ["a"], dimensions: .Some(0) })) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET embeddings/models", r#"{"data":[]}"#) } {
+        assert c.list_embedding_models()?.data.is_empty()
+    }
+}
+
+test "rerank documents" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned(r#"POST rerank {"model":"m","query":"q","documents":["a","b"],"top_n":1,"provider":{"only":["p"]}}"#, r#"{"model":"m","results":[{"index":1,"relevance_score":0.9,"document":{"text":"b"}}],"usage":{"search_units":1}}"#) } {
+        let request = openrouter.RerankRequest {
+            model: "m", query: "q", documents: ["a", "b"], top_n: .Some(1)
+            provider: .Some(openrouter.Provider { only: ["p"] })
+        }
+        let result = c.rerank(request)?
+        assert result.results[0].index == 1
+        assert result.results[0].relevance_score == 0.9
+        assert result.headers.get("content-type").is_some()
+        request.top_n = .Some(0)
+        assert (try c.rerank(request)) is .Err(.InvalidConfig)
+        request.top_n = .None
+        request.documents = []
+        assert (try c.rerank(request)) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET rerank/models", r#"{"data":[]}"#) } {
+        assert c.list_rerank_models()?.data.is_empty()
+    }
+}

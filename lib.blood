@@ -7,6 +7,17 @@ pub struct Pricing {
     request: Option<str>
     input_cache_read: Option<str>
     input_cache_write: Option<str>
+    internal_reasoning: Option<str>
+    image: Option<str>
+    audio: Option<str>
+    web_search: Option<str>
+}
+
+@derive(std.Json, Copy)
+pub struct TopProvider {
+    context_length: Option<u64>
+    max_completion_tokens: Option<u64>
+    is_moderated: Option<bool>
 }
 
 @derive(std.Json)
@@ -27,6 +38,11 @@ pub struct Model {
     supported_parameters: Option<Vec<str>>
     pricing: Option<Pricing>
     architecture: Option<Architecture>
+    top_provider: Option<TopProvider>
+    knowledge_cutoff: Option<str>
+    expiration_date: Option<str>
+    hugging_face_id: Option<str>
+    is_open_weight: Option<bool>
 }
 
 @derive(std.Json)
@@ -48,25 +64,6 @@ pub struct Filters {
     category: str = ""
 }
 
-priv fn param(mut path: str, name: str, value: str) {
-    if value.is_empty() { return }
-    path.push(if path.contains("?") { "&" } else { "?" })
-    path.push("$name=")
-    let hex = "0123456789ABCDEF"
-    for i in 0..value.len() {
-        let b = value.byte(i).to_u64()
-        if (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 45 || b == 46 || b == 95 || b == 126 {
-            path.push(value[i..i+1])
-        } else {
-            let hi = b / 16
-            let lo = b % 16
-            path.push("%")
-            path.push(hex[hi..hi+1])
-            path.push(hex[lo..lo+1])
-        }
-    }
-}
-
 priv fn catalog_path(f: Filters) -> str {
     let p = "models"
     param(mut p, "q", f.q)
@@ -80,11 +77,48 @@ priv fn catalog_path(f: Filters) -> str {
     p
 }
 
-pub fn Client.list_models(c: Client, filters: Filters) -> Models needs { Transport, std.sys.Clock } fails { Error } {
-    let received = request(c, catalog_path(filters), "", "", false, { _ => .Ok(true) })?
-    let models = try { std.json.decode<Models>(received.text)? } catch { std.json.Bad { .. } => fail .Decode }
+priv fn fetch_models(c: Client, path: str) -> Models needs { Transport, std.sys.Clock } fails { Error } {
+    let received = send(c, path, "")?
+    let models = parse<Models>(received.text)?
     models.headers = received.headers.clone()
     models
+}
+
+pub fn Client.list_models(c: Client, filters: Filters) -> Models needs { Transport, std.sys.Clock } fails { Error } {
+    fetch_models(c, catalog_path(filters))?
+}
+
+/// Unset fields use the server defaults.
+pub struct UserFilters {
+    limit: Option<u64> = .None
+    offset: Option<u64> = .None
+    output_modalities: str = ""
+    sort: str = ""
+}
+
+/// Models this key can use after provider preferences, privacy settings and guardrails.
+pub fn Client.list_user_models(c: Client, filters: UserFilters) -> Models needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "models/user"
+    if filters.limit is .Some(n) { param(mut path, "limit", "$n") }
+    if filters.offset is .Some(n) { param(mut path, "offset", "$n") }
+    param(mut path, "output_modalities", filters.output_modalities)
+    param(mut path, "sort", filters.sort)
+    fetch_models(c, path)?
+}
+
+/// One model by id, such as "openai/gpt-4o" or "openai/gpt-4o:free".
+pub fn Client.get_model(c: Client, id: str) -> Model needs { Transport, std.sys.Clock } fails { Error } {
+    fetch<Model>(c, "model/${model_path(id)?}", "")?
+}
+
+@derive(std.Json, Copy)
+priv struct Count { count: u64 }
+
+/// Pass "" to use the server's default output modalities.
+pub fn Client.count_models(c: Client, output_modalities: str) -> u64 needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "models/count"
+    param(mut path, "output_modalities", output_modalities)
+    fetch<Count>(c, path, "")?.count
 }
 
 test "escape query" {

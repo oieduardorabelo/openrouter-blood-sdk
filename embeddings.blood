@@ -1,0 +1,56 @@
+namespace openrouter
+
+pub struct EmbeddingRequest {
+    model: str
+    /// One vector per text.
+    input: Vec<str>
+    dimensions: Option<u64> = .None
+    /// Model specific, such as "search_query" or "search_document".
+    input_type: str = ""
+    provider: Option<Provider> = .None
+}
+
+@derive(std.Json)
+priv struct EmbeddingPayload {
+    model: str
+    input: Vec<str>
+    encoding_format: str
+    @std.Json(omit_empty) dimensions: Option<u64>
+    @std.Json(omit_empty) input_type: str
+    @std.Json(omit_empty) provider: Option<Provider>
+}
+
+/// `index` is the position of the text in `input`.
+@derive(std.Json)
+pub struct Embedding { index: Option<u64>, embedding: Vec<f64> }
+
+@derive(std.Json, Copy)
+pub struct EmbeddingUsage { prompt_tokens: u64, total_tokens: u64, cost: Option<f64> }
+
+@derive(std.Json)
+pub struct Embeddings {
+    id: Option<str>
+    model: str
+    data: Vec<Embedding>
+    usage: Option<EmbeddingUsage>
+    headers: Headers = Headers {}
+}
+
+pub fn Client.embed(c: Client, request: EmbeddingRequest) -> Embeddings needs { Transport, std.sys.Clock } fails { Error } {
+    if request.model.trim().is_empty() || request.input.is_empty() || request.dimensions is .Some(0) { fail .InvalidConfig }
+    let received = send(c, "embeddings", std.json.encode(EmbeddingPayload {
+        model: request.model.clone()
+        input: request.input.clone()
+        encoding_format: "float"
+        dimensions: request.dimensions
+        input_type: request.input_type.clone()
+        provider: request.provider.clone()
+    }))?
+    let result = parse<Embeddings>(received.text)?
+    result.headers = received.headers.clone()
+    result
+}
+
+pub fn Client.list_embedding_models(c: Client) -> Models needs { Transport, std.sys.Clock } fails { Error } {
+    fetch_models(c, "embeddings/models")?
+}

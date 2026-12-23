@@ -1,0 +1,43 @@
+namespace openrouter
+
+@derive(std.Json)
+pub struct RerankRequest {
+    model: str
+    query: str
+    documents: Vec<str>
+    /// Return only the best matches.
+    @std.Json(omit_empty) top_n: Option<u64> = .None
+    @std.Json(omit_empty) provider: Option<Provider> = .None
+}
+
+/// `index` is the position of the document in the request.
+@derive(std.Json, Copy)
+pub struct RerankResult { index: u64, relevance_score: f64 }
+
+@derive(std.Json, Copy)
+pub struct RerankUsage { search_units: Option<u64>, total_tokens: Option<u64>, cost: Option<f64> }
+
+@derive(std.Json)
+pub struct Rerank {
+    id: Option<str>
+    model: str
+    provider: Option<str>
+    results: Vec<RerankResult>
+    usage: Option<RerankUsage>
+    headers: Headers = Headers {}
+}
+
+/// Order documents by relevance to the query.
+pub fn Client.rerank(c: Client, request: RerankRequest) -> Rerank needs { Transport, std.sys.Clock } fails { Error } {
+    if request.model.trim().is_empty() || request.query.is_empty() || request.documents.is_empty() || request.top_n is .Some(0) {
+        fail .InvalidConfig
+    }
+    let received = send(c, "rerank", std.json.encode(request))?
+    let result = parse<Rerank>(received.text)?
+    result.headers = received.headers.clone()
+    result
+}
+
+pub fn Client.list_rerank_models(c: Client) -> Models needs { Transport, std.sys.Clock } fails { Error } {
+    fetch_models(c, "rerank/models")?
+}
