@@ -15,18 +15,18 @@ pub struct Chunk {
 }
 
 @derive(std.Json)
-struct Problem { message: str }
+priv struct Problem { message: str }
 
 @derive(std.Json)
-struct Envelope { error: Option<Problem> }
+priv struct Envelope { error: Option<Problem> }
 
-struct Events {
+priv struct Events {
     line: std.bytes.Bytes
     data: str = ""
     cr: bool = false
 }
 
-fn Events.flush(mut s: Events, emit: Chunk -> bool) -> bool fails { Error } {
+priv fn Events.flush(mut s: Events, emit: Chunk -> bool) -> bool fails { Error } {
     let line = try { s.line.to_str()? } catch { std.Malformed { .. } => fail .Decode }
     s.line.clear()
     if line.is_empty() {
@@ -48,7 +48,7 @@ fn Events.flush(mut s: Events, emit: Chunk -> bool) -> bool fails { Error } {
     true
 }
 
-fn Events.feed(mut s: Events, bytes: [u8], emit: Chunk -> bool) -> bool fails { Error } {
+priv fn Events.feed(mut s: Events, bytes: [u8], emit: Chunk -> bool) -> bool fails { Error } {
     for b in bytes {
         let skip = s.cr && b == 10
         s.cr = b == 13

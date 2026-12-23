@@ -130,3 +130,25 @@ uint64_t or_http_format(Request *r) {
     if (n == 17 && !strncasecmp(type, "text/event-stream", n)) return 2;
     return 0;
 }
+
+#include <time.h>
+#include <errno.h>
+#include <math.h>
+
+uint64_t or_http_now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+uint64_t or_http_backoff(uint64_t attempt) {
+    // Go's 500 ms * attempt^1.5, with +/-25% jitter and a 60s cap.
+    double jitter = 0.75 + (double)rand() / RAND_MAX * 0.5;
+    double ms = 500 * pow((double)attempt, 1.5) * jitter;
+    return ms > 60000 ? 60000 : (uint64_t)ms;
+}
+
+void or_http_wait(uint64_t ms) {
+    struct timespec t = { ms / 1000, (ms % 1000) * 1000000 };
+    while (nanosleep(&t, &t) && errno == EINTR) {}
+}

@@ -4,6 +4,7 @@ pub fn main() fails { openrouter.Error } {
     provide { std.sys.Host, openrouter.Http } {
         let c = openrouter.Client {
             timeout_ms: std.num.parse_u64(std.sys.Env.var("OPENROUTER_TIMEOUT_MS") ?? "60000") ?? 60000
+            max_retries: std.num.parse_u64(std.sys.Env.var("OPENROUTER_RETRIES") ?? "0") ?? 0
             key: std.sys.Env.var("OPENROUTER_API_KEY") ?? ""
             base_url: std.sys.Env.var("OPENROUTER_BASE_URL") ?? "https://openrouter.ai/api/v1"
         }

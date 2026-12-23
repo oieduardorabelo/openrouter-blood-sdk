@@ -1,6 +1,9 @@
 namespace openrouter
 
-extern service Native {
+priv extern service Native {
+    fn now() -> u64 = "or_http_now"
+    fn backoff(attempt: u64) -> u64 = "or_http_backoff"
+    fn wait(ms: u64) = "or_http_wait"
     fn open(url: [u8], headers: [u8], body: [u8], timeout: u64) -> std.ffi.MutPtr<u8> = "or_http_open"
     fn read(handle: std.ffi.MutPtr<u8>, mut out: [u8]) -> i64 = "or_http_read"
     fn status(handle: std.ffi.MutPtr<u8>) -> u64 = "or_http_status"
@@ -14,6 +17,7 @@ pub struct Client {
     title: str = ""
     referer: str = ""
     timeout_ms: u64 = 60000
+    max_retries: u64 = 0
 }
 
 pub enum Error {
@@ -28,12 +32,12 @@ pub enum Error {
     Stream { message: str }
 }
 
-fn add_header(mut headers: str, name: str, value: str) fails { Error } {
+priv fn add_header(mut headers: str, name: str, value: str) fails { Error } {
     if value.contains("\r") || value.contains("\n") || value.contains("\0") { fail .InvalidConfig }
     if !value.is_empty() { headers.push("$name $value\n") }
 }
 
-fn valid_base(url: str) -> bool {
+priv fn valid_base(url: str) -> bool {
     if url.starts_with("https://") { return true }
     let prefix = "http://127.0.0.1:"
     if !url.starts_with(prefix) { return false }
@@ -51,7 +55,7 @@ test "only allow plain HTTP on loopback" {
     assert valid_base("http://127.0.0.1:3000/v1")
 }
 
-fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
+priv fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
            consume: [u8] -> Result<bool, Error>) -> str needs { Native } fails { Error } {
     if !valid_base(c.base_url) { fail .InvalidConfig }
     if c.timeout_ms == 0 || c.timeout_ms > 2147483647 { fail .InvalidConfig }
@@ -63,7 +67,37 @@ fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
     let url = c.base_url.clone()
     if !url.ends_with("/") { url.push("/") }
     url.push(path)
-    let h = Native.open(std.bytes.of_str(url), std.bytes.of_str(headers), std.bytes.of_str(body), c.timeout_ms)
+    let deadline = Native.now() + c.timeout_ms
+    let retries: u64 = 0
+    let started = false
+    loop {
+        let now = Native.now()
+        if now >= deadline { fail .Timeout }
+        let result = try attempt(url, headers, body, deadline - now, stream, mut started, consume)
+        match move result {
+            .Ok(text) => return text,
+            .Err(e) => {
+                if started || retries >= c.max_retries || !retryable(e) { fail e }
+                retries = retries + 1
+                let delay = Native.backoff(retries)
+                if Native.now() + delay >= deadline { fail e }
+                Native.wait(delay)
+            }
+        }
+    }
+}
+
+priv fn retryable(e: Error) -> bool {
+    match e {
+        .Api { status, .. } => status >= 500 && status < 600,
+        .Transport(code) => code == 6 || code == 7 || code == 52 || code == 55 || code == 56,
+        _ => false
+    }
+}
+
+priv fn attempt(url: str, headers: str, body: str, timeout: u64, stream: bool, mut started: bool,
+           consume: [u8] -> Result<bool, Error>) -> str needs { Native } fails { Error } {
+    let h = Native.open(std.bytes.of_str(url), std.bytes.of_str(headers), std.bytes.of_str(body), timeout)
     if h.is_null() { fail .Transport(-1) }
     defer Native.close(h)
     let buf = std.bytes.Bytes.zeroed(65536)
@@ -82,6 +116,7 @@ fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
         } else if stream {
             if Native.format(h) != 2 { fail .UnexpectedContent }
             if n == 0 { fail .Interrupted }
+            started = true
             if !consume(part)? { return "" }
         } else {
             if Native.format(h) != 1 { fail .UnexpectedContent }

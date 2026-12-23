@@ -10,9 +10,9 @@ pub struct Chat {
 }
 
 @derive(std.Json)
-struct Payload { model: str, messages: Vec<Message>, stream: bool }
+priv struct Payload { model: str, messages: Vec<Message>, stream: bool }
 
-fn payload(chat: Chat, stream: bool) -> str {
+priv fn payload(chat: Chat, stream: bool) -> str {
     std.json.encode(Payload { model: chat.model.clone(), messages: chat.messages.clone(), stream })
 }
 

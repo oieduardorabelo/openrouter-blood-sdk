@@ -39,8 +39,8 @@ test "catalog" {
 
 pub struct Filters {
     q: str = ""
-    limit: Option<u64> = .None
-    offset: Option<u64> = .None
+    limit: Option<u64> = .Some(500)
+    offset: Option<u64> = .Some(0)
     input_modalities: str = ""
     output_modalities: str = ""
     supported_parameters: str = ""
@@ -48,7 +48,7 @@ pub struct Filters {
     category: str = ""
 }
 
-fn param(mut path: str, name: str, value: str) {
+priv fn param(mut path: str, name: str, value: str) {
     if value.is_empty() { return }
     path.push(if path.contains("?") { "&" } else { "?" })
     path.push("$name=")
@@ -67,7 +67,7 @@ fn param(mut path: str, name: str, value: str) {
     }
 }
 
-fn catalog_path(f: Filters) -> str {
+priv fn catalog_path(f: Filters) -> str {
     let p = "models"
     param(mut p, "q", f.q)
     if f.limit is .Some(n) { param(mut p, "limit", "$n") }
@@ -86,5 +86,5 @@ pub fn Client.list_models(c: Client, filters: Filters) -> Models needs { Native 
 }
 
 test "escape query" {
-    assert catalog_path(Filters { q: "a& é", offset: .Some(0) }) == "models?q=a%26%20%C3%A9&offset=0"
+    assert catalog_path(Filters { q: "a& é", offset: .Some(0) }) == "models?q=a%26%20%C3%A9&limit=500&offset=0"
 }

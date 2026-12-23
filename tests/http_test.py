@@ -54,7 +54,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Authorization") != "Bearer fake":
             return self.reply(b"{}", 401)
-        if self.path == "/api/v1/models?limit=5":
+        if self.path.startswith("/retry/"):
+            self.server.attempts += 1
+            if self.server.attempts == 1:
+                return self.reply(b"{}", 503)
+            return self.reply(b'{"data":[]}')
+        if self.path == "/api/v1/models?limit=5&offset=0":
             return self.reply(json.dumps({"data": [{"id": "test/model", "name": "A",
                                                    "extra": "x" * 150000}]}).encode())
         if self.path.startswith("/slow/"):
@@ -69,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class SDK(unittest.TestCase):
     def environment(self, path, key):
-        env = dict(os.environ, OPENROUTER_API_KEY=key, OPENROUTER_MODEL="test/model",
+        env = dict(os.environ, OPENROUTER_RETRIES="0", OPENROUTER_TIMEOUT_MS="4000", OPENROUTER_API_KEY=key, OPENROUTER_MODEL="test/model",
                    OPENROUTER_BASE_URL=f"http://127.0.0.1:{server.server_port}{path}")
         return env
 
@@ -99,6 +104,15 @@ class SDK(unittest.TestCase):
         result = self.call(mode="chat")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Olá".encode(), result.stderr)
+
+    def test_retry(self):
+        for retries, timeout, attempts in [("0", "4000", 1), ("1", "200", 1), ("1", "4000", 2)]:
+            server.attempts = 0
+            env = self.environment("/retry", "fake")
+            env.update(OPENROUTER_RETRIES=retries, OPENROUTER_TIMEOUT_MS=timeout)
+            result = subprocess.run([".blood/demo"], env=env, capture_output=True, timeout=5)
+            self.assertEqual(server.attempts, attempts)
+            self.assertEqual(result.returncode == 0, attempts == 2, result.stderr)
 
     def test_timeout(self):
         env = self.environment("/slow", "fake")
