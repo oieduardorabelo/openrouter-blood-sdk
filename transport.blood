@@ -25,6 +25,7 @@ pub enum Error {
     TooLarge
     Decode
     Interrupted
+    Stream { message: str }
 }
 
 fn add_header(mut headers: str, name: str, value: str) fails { Error } {

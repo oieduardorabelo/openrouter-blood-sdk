@@ -1,0 +1,93 @@
+namespace openrouter
+
+@derive(std.Json)
+pub struct Delta { role: Option<str>, content: Option<str>, reasoning: Option<str> }
+
+@derive(std.Json)
+pub struct StreamChoice { index: u64, delta: Delta, finish_reason: Option<str> }
+
+@derive(std.Json)
+pub struct Chunk {
+    id: Option<str>
+    model: Option<str>
+    choices: Vec<StreamChoice>
+    usage: Option<Usage>
+}
+
+@derive(std.Json)
+struct Problem { message: str }
+
+@derive(std.Json)
+struct Envelope { error: Option<Problem> }
+
+struct Events {
+    line: std.bytes.Bytes
+    data: str = ""
+    cr: bool = false
+}
+
+fn Events.flush(mut s: Events, emit: Chunk -> bool) -> bool fails { Error } {
+    let line = try { s.line.to_str()? } catch { std.Malformed { .. } => fail .Decode }
+    s.line.clear()
+    if line.is_empty() {
+        if s.data.is_empty() { return true }
+        if s.data.trim() == "[DONE]" { return false }
+        let chunk = try {
+            let envelope = std.json.decode<Envelope>(s.data)?
+            if envelope.error is .Some(e) { fail .Stream(e.message.clone()) }
+            std.json.decode<Chunk>(s.data)?
+        } catch { std.json.Bad { .. } => fail .Decode, _ => ? }
+        s.data = ""
+        return emit(chunk)
+    }
+    if line == "data" || line.starts_with("data:") {
+        if !s.data.is_empty() { s.data.push("\n") }
+        if line.starts_with("data: ") { s.data.push(line[6..]) }
+        else if line.starts_with("data:") { s.data.push(line[5..]) }
+    }
+    true
+}
+
+fn Events.feed(mut s: Events, bytes: [u8], emit: Chunk -> bool) -> bool fails { Error } {
+    for b in bytes {
+        let skip = s.cr && b == 10
+        s.cr = b == 13
+        if !skip {
+            if b == 10 || b == 13 {
+                if !s.flush(emit)? { return false }
+            } else {
+                if s.line.len() + s.data.len() >= 1048576 { fail .TooLarge }
+                s.line.push_byte(b)
+            }
+        }
+    }
+    true
+}
+
+/// Return false from emit to cancel immediately.
+pub fn Client.stream(c: Client, chat: Chat, emit: Chunk -> bool) needs { Native } fails { Error } {
+    let events = Events { line: std.bytes.Bytes.new() }
+    let _ = request(c, "chat/completions", payload(chat, true), chat.metadata, true,
+                    { bytes => try events.feed(bytes, emit) })?
+}
+
+test "split UTF-8, CRLF, comments, multiline data and done" {
+    let s = Events { line: std.bytes.Bytes.new() }
+    let bytes = std.bytes.of_str(": ping\r\ndata: {\"choices\":\r\ndata: [{\"index\":0,\"delta\":{\"content\":\"Olá\"},\"finish_reason\":null}]}\r\n\r\ndata: [DONE]\n\n")
+    let seen = false
+    for i in 0..bytes.len() {
+        let more = s.feed(bytes[i..i+1]) { chunk =>
+            assert chunk.choices[0].delta.content == .Some("Olá")
+            seen = true
+            true
+        }?
+        assert more == (i + 1 < bytes.len())
+    }
+    assert seen
+}
+
+test "provider failure inside stream" {
+    let s = Events { line: std.bytes.Bytes.new() }
+    let result = try s.feed(std.bytes.of_str("data: {\"error\":{\"message\":\"busy\"}}\n\n"), { _ => true })
+    assert result is .Err(.Stream("busy"))
+}

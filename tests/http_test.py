@@ -18,6 +18,25 @@ class Handler(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         expected = {"model": "test/model", "stream": False,
                     "messages": [{"role": "user", "content": "Say hello in Portuguese."}]}
+        if payload.get("stream") is True:
+            expected["stream"] = True
+            if payload != expected or self.headers.get("Accept") != "text/event-stream":
+                return self.reply(b"{}", 400)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b': ping\r\ndata: {"choices":[{"index":0,"delta":{"content":"one"}}]}\r\n\r\n')
+            if self.path.startswith("/cancel/"):
+                self.connection.settimeout(2)
+                if self.connection.recv(1) == b"":
+                    cancelled.set()
+                return
+            if self.path.startswith("/cut/"):
+                return
+            if not received.wait(3):
+                return
+            self.wfile.write(b'data: {"choices":[{"index":0,"delta":{"content":"two"}}]}\n\ndata: [DONE]\n\n')
+            return
         if (self.path != "/api/v1/chat/completions" or
                 self.headers.get("Content-Type") != "application/json" or
                 self.headers.get("Authorization") != "Bearer fake" or payload != expected):
@@ -43,10 +62,32 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class SDK(unittest.TestCase):
-    def call(self, path="/api/v1", key="fake", mode="models"):
+    def environment(self, path, key):
         env = dict(os.environ, OPENROUTER_API_KEY=key, OPENROUTER_MODEL="test/model",
                    OPENROUTER_BASE_URL=f"http://127.0.0.1:{server.server_port}{path}")
-        return subprocess.run([".blood/demo", mode], env=env, capture_output=True, timeout=5)
+        return env
+
+    def call(self, path="/api/v1", key="fake", mode="models"):
+        return subprocess.run([".blood/demo", mode], env=self.environment(path, key),
+                              capture_output=True, timeout=5)
+
+    def test_stream(self):
+        with subprocess.Popen([".blood/demo", "stream"], stderr=subprocess.PIPE,
+                              env=self.environment("/api/v1", "fake")) as proc:
+            self.assertEqual(proc.stderr.readline(), b"one\n")
+            received.set()
+            self.assertEqual(proc.stderr.readline(), b"two\n")
+            self.assertEqual(proc.wait(timeout=3), 0)
+
+    def test_cancel(self):
+        result = self.call("/cancel", mode="cancel")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(cancelled.wait(3))
+
+    def test_interrupted(self):
+        result = self.call("/cut", mode="stream")
+        self.assertGreater(result.returncode, 0)
+        self.assertIn(b"one", result.stderr)
 
     def test_chat(self):
         result = self.call(mode="chat")
@@ -67,6 +108,8 @@ class SDK(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    received = threading.Event()
+    cancelled = threading.Event()
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         unittest.main()
