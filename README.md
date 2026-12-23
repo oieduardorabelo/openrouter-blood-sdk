@@ -26,7 +26,7 @@ First add these grants inside `Package { ... }` in your `package.blood`, or to `
 Then add the SDK.
 
 ```sh
-blood pkg add github:oieduardorabelo/openrouter-blood-sdk@v0.0.1 --name openrouter --caps Clock,Fs,Net,Process,Random,Scheduler
+blood pkg add github:oieduardorabelo/openrouter-blood-sdk@v0.0.2 --name openrouter --caps Clock,Fs,Net,Process,Random,Scheduler
 ```
 
 ## Examples

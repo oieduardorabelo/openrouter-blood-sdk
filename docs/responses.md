@@ -36,6 +36,8 @@ let answer = client.respond(request)?
 
 For item types without a method, push JSON to `request.input`.
 
+Another server, such as OpenAI with its own `base_url`, may keep responses. `request.store = .Some(false)` asks it not to. Then add `"reasoning.encrypted_content"` to `request.include`, so the reasoning in `append` still works.
+
 ## Streaming
 
 ```blood

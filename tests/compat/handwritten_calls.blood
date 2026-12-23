@@ -56,6 +56,8 @@ priv fn response() -> openrouter.ResponseRequest {
     request.provider = .Some(provider())
     request.reasoning = .Some(openrouter.Reasoning { effort: .Some("low"), enabled: .Some(true) })
     request.reasoning_summary = "auto"
+    request.store = .Some(false)
+    request.include = ["reasoning.encrypted_content"]
     request.metadata = "enabled"
     request.temperature = .Some(0.5)
     request.max_output_tokens = .Some(9)
