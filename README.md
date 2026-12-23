@@ -4,6 +4,8 @@ A partial Blood SDK based on [OpenRouter Go v0.9.270](https://github.com/OpenRou
 
 Tested on macOS with Blood 0.0.19 (54f5e63e) and libcurl 8.7.1. Building requires Clang and libcurl headers. The native adapter uses POSIX APIs.
 
+[Roadmap](docs/PLAN.md#roadmap) · [Upstream operations](docs/operations.csv)
+
 ## Examples
 
 Run [list models](examples/models/main.blood) without a key.
@@ -80,7 +82,7 @@ Streaming is synchronous. Return false from the callback to close the connection
 
 The default timeout is 60 seconds for the entire operation. Retries are off by default. Setting `Client.max_retries` above zero enables backoff for HTTP 5xx and selected connection failures, including on billable POSTs. A retry may duplicate a charge. No retries occur after the first stream bytes. This differs from Go's default retry policy.
 
-JSON responses are limited to 32 MiB and SSE events to 1 MiB. HTTP failures expose the status and up to 8 KiB of response text in `Error.Api`. Treat this text as sensitive. Successful calls return typed data only. Raw response headers, tool calls, multimodal input and other resources are outside this release. See the [plan](docs/PLAN.md) and [upstream inventory](docs/operations.csv).
+JSON responses are limited to 32 MiB and SSE events to 1 MiB. HTTP failures expose the status and up to 8 KiB of response text in `Error.Api`. Treat this text as sensitive. Successful calls return typed data only. Raw response headers, tool calls, multimodal input and other resources are outside this release.
 
 ## Test
 

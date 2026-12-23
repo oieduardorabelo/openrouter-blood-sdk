@@ -2,7 +2,88 @@
 
 Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270) at commit `2267f31f4af9992714219df43e8d56de28127aa9`. Match HTTP behavior and expose typed Blood calls. Use the Go SDK only as a reference and test oracle. Consumers should need no Go runtime.
 
-**First release** — list models, send a text chat and read streamed chat deltas. Mark this release as partial. Full coverage means all 216 methods across 44 resources in [the operation inventory](docs/operations.csv), including the two pairs sharing routes.
+**First release** — list models, send a text chat and read streamed chat deltas. Mark this release as partial. Full coverage means all 216 methods across 44 resources in [the operation inventory](operations.csv), including the two pairs sharing routes.
+
+## Roadmap
+
+**Next up** — structured JSON outputs.
+
+The SDK supports 2 of 216 upstream operations, `Models.List` and `Chat.Send`. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
+
+### Phase 1 — Foundation
+
+- [x] Blood package setup
+- [x] HTTP transport with libcurl
+- [x] Bearer authentication
+- [x] Error handling
+- [x] Timeouts and opt-in retries
+- [x] dotenv integration in examples
+- [x] Model listing and filters
+- [x] Text chat
+- [x] Streaming
+- [x] Live API verification for models, chat and streaming
+
+### Phase 2 — Chat features
+
+- [x] Temperature, max tokens, top-p and stop sequences
+- [x] System prompts
+- [x] Multi-turn conversations
+- [ ] Structured JSON outputs
+- [ ] Tool calling
+- [ ] Multimodal input
+- [ ] Reasoning controls
+- [ ] Provider routing
+- [ ] Model fallback
+- [ ] Usage and cost tracking across requests
+
+### Phase 3 — Developer experience
+
+- [ ] Replace Python integration tests with Blood tests
+- [ ] Expose response headers and metadata
+- [ ] Cancel requests before the first response or between stream events
+- [ ] Support custom transports
+- [ ] Simplify error handling
+- [ ] Add runnable examples for new features
+- [ ] Run CI with GitHub Actions
+
+### Phase 4 — Core API coverage
+
+- [ ] Model details and count
+- [ ] Providers
+- [ ] Endpoints
+- [ ] Credits
+- [ ] Generations
+- [ ] Embeddings
+- [ ] Rerank
+- [ ] Responses API
+
+### Phase 5 — Media and files
+
+- [ ] Image generation
+- [ ] Audio transcription
+- [ ] Text-to-speech
+- [ ] Video generation
+- [ ] File uploads
+- [ ] Batch requests
+
+### Phase 6 — Management APIs
+
+- [ ] API keys
+- [ ] OAuth
+- [ ] Organizations
+- [ ] Workspaces
+- [ ] Guardrails
+- [ ] Analytics
+- [ ] Presets
+- [ ] Remaining management resources
+
+### Phase 7 — Full SDK parity
+
+- [ ] Generate Blood code from OpenAPI
+- [ ] Automate schema updates
+- [ ] Run compatibility tests against the Go SDK
+- [ ] Cover all 216 upstream operations
+- [ ] Publish the SDK
 
 ## Source of truth
 
@@ -11,7 +92,7 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 - Resolve differences using the inventory's Go source column, `models/operations`, `models/components` and `models/sdkerrors`. Keep `Beta.Responses.Send` as a deprecated alias of `Responses.Send`. Keep both transcription calls because one sends JSON and the other multipart data.
 - Preserve upstream license and attribution when redistributing upstream material. Record any intentional differences in the release notes.
 
-## Implementation order
+## Implementation notes
 
 Each numbered step is a separate change with tests. Split large resource groups into one commit per resource.
 
