@@ -1,6 +1,6 @@
 namespace offline
 
-/// Answers every request locally. Useful for tests, with no network or key.
+/// Answers every request locally, with no network or key.
 priv layer Fake: openrouter.Transport {
     fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
         let head = openrouter.Head { status: 200, headers: openrouter.Headers { items: [
@@ -16,5 +16,30 @@ pub fn main() fails { openrouter.Error } {
     provide { std.sys.Host, Fake } {
         let reply = openrouter.Client {}.chat(openrouter.Chat.prompt("fake", "Hello"))?
         std.sys.Stdio.eprintln(reply.text() ?? "")
+    }
+}
+
+/// Fails unless the request holds the question.
+priv layer Strict: openrouter.Transport {
+    fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let body = std.text.from_utf8_slice(request.body) ?? ""
+        assert body.contains("How many moons?")
+        let head = openrouter.Head { status: 200, headers: openrouter.Headers { items: [
+            openrouter.Header { name: "Content-Type", value: "text/event-stream" }
+        ] } }
+        let events = r#"data: {"id":"1","model":"fake","choices":[{"index":0,"delta":{"content":"Two"}}]}"#
+        let _ = receive(head, std.bytes.of_str("${events}\n\ndata: [DONE]\n\n"))
+        head
+    }
+}
+
+test "a streamed answer arrives" {
+    provide { std.sys.Host, Strict } {
+        let answer = ""
+        let _ = openrouter.Client {}.stream(openrouter.Chat.prompt("fake", "How many moons?")) { chunk =>
+            for choice in chunk.choices { answer.push(choice.delta.content ?? "") }
+            true
+        }?
+        assert answer == "Two"
     }
 }

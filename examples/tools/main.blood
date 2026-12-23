@@ -5,25 +5,30 @@ priv struct Args { planet: str }
 
 const SCHEMA: str = r#"{"type":"object","properties":{"planet":{"type":"string"}},"required":["planet"],"additionalProperties":false}"#
 
-pub fn main() fails { openrouter.Error, dotenv.Error } {
+priv fn run(client: openrouter.Client)
+    needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let chat = openrouter.Chat.prompt("openrouter/free", "How many moons does Mars have? Use the tool.")
+    chat.tool("count_moons", "Count the moons of a planet", SCHEMA)
+    chat.tool_choice = .Some("required")
+
+    let calls = client.chat(chat)?.tool_calls()
+    chat.assistant_calls(calls)
+    for call in calls {
+        let args = call.decode<Args>()?
+        std.sys.Stdio.eprintln("The model asked for ${args.planet}")
+        chat.tool_result(call.id, if args.planet == "Mars" { "2" } else { "unknown" })
+    }
+
+    chat.tool_choice = .Some("none")
+    std.sys.Stdio.eprintln(client.chat(chat)?.text() ?? "")
+}
+
+pub fn main() fails { dotenv.Error } {
     provide { std.sys.Host, openrouter.Http } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
-        let client = openrouter.Client { key }
-        let chat = openrouter.Chat.prompt("openrouter/free", "How many moons does Mars have? Use the tool.")
-        chat.tool("count_moons", "Count the moons of a planet", SCHEMA)
-        chat.tool_choice = .Some("required")
-
-        let calls = client.chat(chat)?.tool_calls()
-        chat.assistant_calls(calls)
-        for call in calls {
-            let args = call.decode<Args>()?
-            std.sys.Stdio.eprintln("The model asked for ${args.planet}")
-            chat.tool_result(call.id, if args.planet == "Mars" { "2" } else { "unknown" })
-        }
-
-        chat.tool_choice = .Some("none")
-        std.sys.Stdio.eprintln(client.chat(chat)?.text() ?? "")
+        let result = try run(openrouter.Client { key })
+        if result is .Err(e) { std.sys.Stdio.eprintln(e.message()) }
     }
 }

@@ -1,18 +1,39 @@
 namespace conversation
 
-pub fn main() fails { openrouter.Error, dotenv.Error } {
+/// Streams one answer to the terminal, then adds it to the conversation.
+priv fn ask(client: openrouter.Client, mut chat: openrouter.Chat, question: str)
+    needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    chat.user(question)
+    let answer = ""
+    let _ = client.stream(chat) { chunk =>
+        let open = true
+        for choice in chunk.choices {
+            if choice.delta.content is .Some(text) {
+                answer.push(text)
+                open = (try std.sys.Stdio.write_out(text)).is_ok()
+            }
+        }
+        open
+    }?
+    std.sys.Stdio.eprintln("")
+    chat.assistant(answer)
+}
+
+priv fn run(client: openrouter.Client)
+    needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let chat = openrouter.Chat.new("openrouter/free")
+    chat.system("Answer in one short sentence.")
+    for question in ["Which planet is the largest?", "How many moons does it have?"] {
+        ask(client, mut chat, question)?
+    }
+}
+
+pub fn main() fails { dotenv.Error } {
     provide { std.sys.Host, openrouter.Http } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
-        let client = openrouter.Client { key }
-        let chat = openrouter.Chat.new("openrouter/free")
-        chat.system("Answer in one short sentence.")
-        for question in ["Which planet is the largest?", "How many moons does it have?"] {
-            chat.user(question)
-            let answer = client.chat(chat)?.text() ?? ""
-            std.sys.Stdio.eprintln(answer)
-            chat.assistant(answer)
-        }
+        let result = try run(openrouter.Client { key })
+        if result is .Err(e) { std.sys.Stdio.eprintln(e.message()) }
     }
 }

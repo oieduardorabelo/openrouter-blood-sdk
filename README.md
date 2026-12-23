@@ -7,11 +7,11 @@ Written only in Blood. HTTPS comes from Blood's own `http` and `http.tls` packag
 > [!WARNING]
 > Blood calls its TLS code early, unaudited and not for production. Your API key goes through it. To use something else, write a [custom transport](#custom-transport).
 
-[Roadmap](docs/PLAN.md#roadmap) · [Upstream operations](docs/operations.csv)
+[Roadmap](docs/PLAN.md#roadmap) · [Upstream operations](docs/operations.csv) · [For coding agents](docs/agents.md)
 
 ## Install
 
-First add these grants to your `package.blood`, or to `workspace.blood` if you have one. They let the SDK use Blood's HTTP and TLS packages.
+First add these grants inside `Package { ... }` in your `package.blood`, or to `workspace.blood` if you have one. They let the SDK use Blood's HTTP and TLS packages.
 
 ```blood
     grants: [
@@ -55,12 +55,12 @@ More examples. All but `offline` use free models, which can be rate limited.
 
 | Run | Shows |
 | --- | --- |
-| [`conversation.main`](examples/conversation/main.blood) | System prompt and history |
+| [`conversation.main`](examples/conversation/main.blood) | System prompt, history and streaming |
 | [`json.main`](examples/json/main.blood) | Reply decoded into a struct |
 | [`tools.main`](examples/tools/main.blood) | Function calls and results |
 | [`image.main`](examples/image/main.blood) | Image input |
 | [`cancel.main`](examples/cancel/main.blood) | Stop a request after 2 seconds |
-| [`offline.main`](examples/offline/main.blood) | Fake transport. No key or network |
+| [`offline.main`](examples/offline/main.blood) | Fake transport and a test. No key or network |
 
 ## Use the library
 
@@ -130,7 +130,7 @@ match (try client.chat(chat)) {
 }
 ```
 
-Catch errors in `main`. For an uncaught one, Blood prints every field, including the response body and headers.
+This form works when the call has one error type. Catch errors in `main`. For an uncaught one, Blood prints every field, including the response body and headers.
 
 ### Custom transport
 

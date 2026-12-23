@@ -1,16 +1,21 @@
 namespace image
 
-pub fn main() fails { openrouter.Error, dotenv.Error } {
+priv fn run(client: openrouter.Client)
+    needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let chat = openrouter.Chat.new("openrouter/free")
+    chat.user_parts([
+        .Text("Describe this image in one sentence."),
+        .Image(openrouter.MediaURL { url: "https://raw.githubusercontent.com/github/explore/main/topics/python/python.png" })
+    ])
+    std.sys.Stdio.eprintln(client.chat(chat)?.text() ?? "")
+}
+
+pub fn main() fails { dotenv.Error } {
     provide { std.sys.Host, openrouter.Http } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
-        let client = openrouter.Client { key }
-        let chat = openrouter.Chat.new("openrouter/free")
-        chat.user_parts([
-            .Text("Describe this image in one sentence."),
-            .Image(openrouter.MediaURL { url: "https://raw.githubusercontent.com/github/explore/main/topics/python/python.png" })
-        ])
-        std.sys.Stdio.eprintln(client.chat(chat)?.text() ?? "")
+        let result = try run(openrouter.Client { key })
+        if result is .Err(e) { std.sys.Stdio.eprintln(e.message()) }
     }
 }

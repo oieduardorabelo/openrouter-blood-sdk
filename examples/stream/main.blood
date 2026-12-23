@@ -1,17 +1,24 @@
 namespace stream
 
-pub fn main() fails { openrouter.Error, dotenv.Error } {
+priv fn run(client: openrouter.Client)
+    needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let prompt = openrouter.Chat.prompt("openrouter/auto", "Say hello in Portuguese.")
+    let _ = client.stream(prompt) { chunk =>
+        let open = true
+        for choice in chunk.choices {
+            if choice.delta.content is .Some(text) { open = (try std.sys.Stdio.write_out(text)).is_ok() }
+        }
+        open
+    }?
+    std.sys.Stdio.eprintln("")
+}
+
+pub fn main() fails { dotenv.Error } {
     provide { std.sys.Host, openrouter.Http } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
-        let client = openrouter.Client { key }
-        let prompt = openrouter.Chat.prompt("openrouter/auto", "Say hello in Portuguese.")
-        let _ = client.stream(prompt) { chunk =>
-            for choice in chunk.choices {
-                if choice.delta.content is .Some(text) { std.sys.Stdio.eprintln(text) }
-            }
-            true
-        }?
+        let result = try run(openrouter.Client { key })
+        if result is .Err(e) { std.sys.Stdio.eprintln(e.message()) }
     }
 }
