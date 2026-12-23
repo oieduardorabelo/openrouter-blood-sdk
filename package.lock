@@ -5,7 +5,7 @@ Lock {
       url: "https://github.com/oieduardorabelo/blood-dotenv.git"
       version: "0.0.5"
       ref: "refs/tags/v0.0.5"
-      commit: "0b1c0b5387ca06ed7e6d885d0a916c6e8e23393a"
+      commit: "fc67135cd48518bfbfc69ea36057dbd7af5d384e"
       hash: "blake3:8ef930aa572631847843a0e47fbbf0ceec465c4b093bafb4dd5881791a1ddf21"
       caps: [.Env, .Fs]
     }
