@@ -1,0 +1,431 @@
+namespace http_tests
+
+const JSON: str = "application/json"
+const SSE: str = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nConnection: close\r\n\r\n"
+const EARTH: str = "{\"id\":\"gen\",\"model\":\"test/model\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"Earth\"}}],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":1,\"total_tokens\":6,\"cost\":0.01}}"
+const QUESTION: str = "Name the third planet from the Sun."
+
+priv struct Request { head: str, body: str }
+
+priv fn listen() -> std.os.Fd from {} needs { std.sys.Net } fails { std.sys.IoError } {
+    std.sys.Net.listen(.V4 { ip: std.sys.Ipv4Addr { addr: 0x7f000001 }, port: 0 }, std.sys.ListenOptions {})?
+}
+
+priv fn client(listener: std.os.Fd) -> openrouter.Client needs { std.sys.Net } fails { std.sys.IoError } {
+    let port = std.sys.Net.local_port(listener)?
+    openrouter.Client { key: "fake", base_url: "http://127.0.0.1:$port/api/v1", timeout_ms: 4000 }
+}
+
+priv fn read_request(fd: std.os.Fd) -> Request needs { std.sys.Net } fails { std.sys.IoError } {
+    let data = std.bytes.Bytes.new()
+    loop {
+        if std.sys.Net.recv_upto(fd, mut data, 65536)? == 0 {
+            fail std.sys.IoError { kind: .UnexpectedEof, path: "request" }
+        }
+        let text = data.to_str() ?? ""
+        let parts = text.split("\r\n\r\n")
+        if parts.len() < 2 { continue }
+        let want: u64 = 0
+        for line in parts[0].lines() {
+            if line.starts_with("Content-Length: ") { want = std.num.parse_u64(line[16..]) ?? 0 }
+        }
+        let start = parts[0].len() + 4
+        if text.len() >= start + want {
+            return Request { head: "${parts[0]}\r\n", body: text[start..].clone() }
+        }
+    }
+}
+
+priv fn reply(status: u64, mime: str, body: str) -> str {
+    "HTTP/1.1 $status Test\r\nContent-Type: $mime\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body"
+}
+
+/// Answers one connection per reply and returns what the SDK sent.
+priv fn serve(listener: std.os.Fd, replies: Vec<str>) -> Vec<Request>
+    needs { std.sys.Net } fails { std.sys.IoError } {
+    let seen: Vec<Request> = []
+    for text in replies {
+        let fd = std.sys.Net.accept(listener)?
+        defer std.sys.Net.close_quiet(move fd)
+        seen.push(read_request(fd)?)
+        std.sys.Net.send(fd, std.bytes.of_str(text))?
+    }
+    seen
+}
+
+/// Sends `text`, then holds the connection open. True once the SDK closes it.
+priv fn serve_until_closed(listener: std.os.Fd, text: str) -> bool
+    needs { std.sys.Net } fails { std.sys.IoError } {
+    let fd = std.sys.Net.accept(listener)?
+    defer std.sys.Net.close_quiet(move fd)
+    let _ = read_request(fd)?
+    if !text.is_empty() { std.sys.Net.send(fd, std.bytes.of_str(text))? }
+    let rest = std.bytes.Bytes.new()
+    std.sys.Net.recv_upto(fd, mut rest, 1)? == 0
+}
+
+/// Holds back the second event until the SDK delivers the first. False if it never does.
+priv fn serve_in_steps(listener: std.os.Fd, delivered: std.sync.WaitFlag) -> bool
+    needs { std.sys.Net } fails { std.sys.IoError } {
+    let fd = std.sys.Net.accept(listener)?
+    defer std.sys.Net.close_quiet(move fd)
+    let _ = read_request(fd)?
+    std.sys.Net.send(fd, std.bytes.of_str("$SSE: ping\r\n${delta("one")}"))?
+    if !delivered.wait_timeout(3000000000) { return false }
+    std.sys.Net.send(fd, std.bytes.of_str("${delta("two")}data: [DONE]\n\n"))?
+    true
+}
+
+/// Resets the connection after the SDK delivers one event. Closing with unread bytes sends a RST.
+priv fn serve_then_reset(listener: std.os.Fd, delivered: std.sync.WaitFlag) -> bool
+    needs { std.sys.Net } fails { std.sys.IoError } {
+    let fd = std.sys.Net.accept(listener)?
+    defer std.sys.Net.close_quiet(move fd)
+    let start = std.bytes.Bytes.new()
+    let _ = std.sys.Net.recv_upto(fd, mut start, 1)?
+    std.sys.Net.send(fd, std.bytes.of_str("$SSE${delta("one")}"))?
+    delivered.wait_timeout(3000000000)
+}
+
+/// True when no connection is waiting, so the SDK sent nothing more.
+priv fn idle(listener: std.os.Fd) -> bool needs { std.sys.Net } fails { std.sys.IoError } {
+    std.sys.Net.set_nonblocking(listener, true)?
+    let extra = try std.sys.Net.accept_nonblocking(listener)
+    match move extra {
+        .Ok(fd) => { std.sys.Net.close_quiet(move fd); false },
+        .Err(e) => e.kind == .WouldBlock
+    }
+}
+
+priv fn delta(text: str) -> str {
+    "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"$text\"}}]}\r\n\r\n"
+}
+
+priv fn check_post(request: Request, accept: str, body: str) needs { std.test.Asserts } {
+    assert request.head.starts_with("POST /api/v1/chat/completions HTTP/1.1\r\n")
+    assert request.head.contains("\r\nAuthorization: Bearer fake\r\n")
+    assert request.head.contains("\r\nContent-Type: application/json\r\n")
+    assert request.head.contains("\r\nAccept: $accept\r\n")
+    assert request.body == body
+}
+
+test "list models from a large response" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        let extra = ""
+        for _ in 0u64..150000 { extra.push("x") }
+        let body = "{\"data\":[{\"id\":\"test/model\",\"name\":\"A\",\"extra\":\"$extra\"}]}"
+        scope {
+            let server = fork { serve(listener, [reply(200, JSON, body)])? }
+            let result = try c.list_models(openrouter.Filters { limit: .Some(5) })
+            let seen = std.tasks.Task.join(move server)?
+            let models = result?
+            assert models.data.len() == 1
+            assert models.data[0].id == "test/model"
+            assert seen[0].head.starts_with("GET /api/v1/models?limit=5&offset=0 HTTP/1.1\r\n")
+            assert seen[0].head.contains("\r\nAuthorization: Bearer fake\r\n")
+        }
+    }
+}
+
+test "chat, then stream with history" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        let chat = openrouter.Chat.prompt("test/model", QUESTION)
+        chat.system("Use one word.")
+        let turns = "{\"role\":\"system\",\"content\":\"Use one word.\"},{\"role\":\"user\",\"content\":\"$QUESTION\"}"
+        scope {
+            let server = fork { serve(listener, [reply(200, JSON, EARTH)])? }
+            let result = try c.chat(chat)
+            let seen = std.tasks.Task.join(move server)?
+            assert result?.text() == .Some("Earth")
+            check_post(seen[0], JSON, "{\"model\":\"test/model\",\"messages\":[$turns],\"stream\":false}")
+        }
+        chat.assistant("Earth")
+        chat.user("Name its satellite.")
+        turns.push(",{\"role\":\"assistant\",\"content\":\"Earth\"},{\"role\":\"user\",\"content\":\"Name its satellite.\"}")
+        scope {
+            let server = fork { serve(listener, ["$SSE${delta("Moon")}data: [DONE]\n\n"])? }
+            let answer = ""
+            let result = try c.stream(chat) { chunk =>
+                answer.push(chunk.choices[0].delta.content.clone() ?? "")
+                true
+            }
+            let seen = std.tasks.Task.join(move server)?
+            result?
+            assert answer == "Moon"
+            check_post(seen[0], "text/event-stream", "{\"model\":\"test/model\",\"messages\":[$turns],\"stream\":true}")
+        }
+    }
+}
+
+test "deliver stream events as they arrive" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        let delivered = std.sync.WaitFlag.new()
+        defer std.sync.WaitFlag.close(move delivered)
+        scope {
+            let server = fork { serve_in_steps(listener, delivered)? }
+            let seen: Vec<str> = []
+            let result = try c.stream(openrouter.Chat.prompt("test/model", QUESTION)) { chunk =>
+                seen.push(chunk.choices[0].delta.content.clone() ?? "")
+                delivered.notify_all()
+                true
+            }
+            let in_order = std.tasks.Task.join(move server)?
+            result?
+            assert in_order
+            assert seen == ["one", "two"]
+        }
+    }
+}
+
+test "returning false closes the stream" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        scope {
+            let server = fork { serve_until_closed(listener, "$SSE${delta("one")}")? }
+            let count: u64 = 0
+            let result = try c.stream(openrouter.Chat.prompt("test/model", QUESTION)) { _ =>
+                count = count + 1
+                false
+            }
+            let closed = std.tasks.Task.join(move server)?
+            result?
+            assert closed
+            assert count == 1
+        }
+    }
+}
+
+test "a stream cut before DONE is an error" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        scope {
+            let server = fork { serve(listener, ["$SSE${delta("one")}"])? }
+            let answer = ""
+            let result = try c.stream(openrouter.Chat.prompt("test/model", QUESTION)) { chunk =>
+                answer.push(chunk.choices[0].delta.content.clone() ?? "")
+                true
+            }
+            let _ = std.tasks.Task.join(move server)?
+            assert result is .Err(.Interrupted)
+            assert answer == "one"
+        }
+    }
+}
+
+test "never retry after the first stream event" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        c.max_retries = 1
+        let delivered = std.sync.WaitFlag.new()
+        defer std.sync.WaitFlag.close(move delivered)
+        scope {
+            let server = fork { serve_then_reset(listener, delivered)? }
+            let result = try c.stream(openrouter.Chat.prompt("test/model", QUESTION)) { _ =>
+                delivered.notify_all()
+                true
+            }
+            let reset = std.tasks.Task.join(move server)?
+            assert reset
+            // CURLE_RECV_ERROR, which the SDK does retry before a stream starts.
+            assert result is .Err(.Transport { code }) && code == 56
+            assert idle(listener)?
+        }
+    }
+}
+
+test "media, routing, streamed tool calls and final usage" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        let chat = openrouter.Chat.new("test/vision")
+        chat.fallbacks = ["test/backup"]
+        chat.provider = .Some(openrouter.Provider { only: ["test"], require_parameters: .Some(true) })
+        chat.reasoning = .Some(openrouter.Reasoning { effort: .Some("low") })
+        chat.user_parts([.Text("Describe"), .Image(openrouter.MediaURL { url: "https://example.org/photo.png" })])
+        chat.tool("lookup", "Look up a planet", "{\"type\":\"object\"}")
+        let events = SSE.clone()
+        for part in [
+            r#"{"index":0,"id":"call_1","type":"function","function":{"name":"lookup","arguments":"{\"name\":"}}"#,
+            r#"{"index":0,"function":{"arguments":"\"Earth\"}"}}"#
+        ] {
+            events.push("data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[$part]}}]}\n\n")
+        }
+        for count in [1u64, 2] {
+            events.push("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":$count,\"total_tokens\":${9 + count},\"cost\":0.25}}\n\n")
+        }
+        events.push("data: [DONE]\n\n")
+        scope {
+            let server = fork { serve(listener, [events.clone()])? }
+            let state = openrouter.ToolCalls.new()
+            let result = try c.stream_usage(chat) { chunk =>
+                for choice in chunk.choices {
+                    if choice.delta.tool_calls is .Some(parts) {
+                        for part in parts {
+                            let result = try state.push(part)
+                            if result.is_err() { return false }
+                        }
+                    }
+                }
+                true
+            }
+            let seen = std.tasks.Task.join(move server)?
+            let usage = result?
+            let calls = state.finish()?
+            assert calls.len() == 1
+            assert calls[0].id == "call_1"
+            assert calls[0].function.name == "lookup"
+            assert calls[0].function.arguments == "{\"name\":\"Earth\"}"
+            let totals = openrouter.UsageTotals {}
+            totals.record(usage)
+            assert totals.total_tokens == 11
+            assert totals.reported_cost == 0.25
+            check_post(seen[0], "text/event-stream", std.text.join([
+                r#"{"models":["test/vision","test/backup"],"provider":{"only":["test"],"require_parameters":true},"#,
+                r#""reasoning":{"effort":"low"},"messages":[{"role":"user","content":["#,
+                r#"{"type":"text","text":"Describe"},"#,
+                r#"{"type":"image_url","image_url":{"url":"https://example.org/photo.png"}}]}],"stream":true,"stream_options":{"include_usage":true},"#,
+                r#""tools":[{"type":"function","function":{"name":"lookup","description":"Look up a planet","parameters":{"type":"object"}}}]}"#
+            ], ""))
+        }
+    }
+}
+
+test "map bad responses to typed errors" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        let limit = r#"{"error":{"message":"limit"}}"#
+        scope {
+            let server = fork { serve(listener, [
+                reply(200, JSON, "invalid"), reply(200, "text/html", "{}"),
+                reply(429, JSON, limit), reply(401, JSON, "{}")
+            ])? }
+            let decode = try c.list_models(openrouter.Filters {})
+            let mime = try c.list_models(openrouter.Filters {})
+            let limited = try c.list_models(openrouter.Filters {})
+            c.key = "wrong"
+            let denied = try c.list_models(openrouter.Filters {})
+            let seen = std.tasks.Task.join(move server)?
+            assert decode is .Err(.Decode)
+            assert mime is .Err(.UnexpectedContent)
+            assert limited is .Err(.Api { status, body }) && status == 429 && body == limit
+            assert denied is .Err(.Api { status, .. }) && status == 401
+            assert seen[3].head.contains("\r\nAuthorization: Bearer wrong\r\n")
+        }
+    }
+}
+
+test "reject a key with a line break before connecting" {
+    provide { std.sys.Host, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        c.key = "bad\nheader"
+        let result = try c.list_models(openrouter.Filters {})
+        assert result is .Err(.InvalidConfig)
+        assert idle(listener)?
+    }
+}
+
+test "retry only when enabled and within the deadline" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        let busy = reply(503, JSON, "{}")
+        // The shortest first backoff is 375 ms, so a 350 ms deadline leaves no room to retry.
+        for (retries, timeout) in [(0u64, 4000u64), (1, 350)] {
+            c.max_retries = retries
+            c.timeout_ms = timeout
+            scope {
+                let server = fork { serve(listener, [busy.clone()])? }
+                let result = try c.list_models(openrouter.Filters {})
+                let _ = std.tasks.Task.join(move server)?
+                assert result is .Err(.Api { status, .. }) && status == 503
+            }
+        }
+        c.max_retries = 1
+        c.timeout_ms = 4000
+        scope {
+            let server = fork { serve(listener, [busy.clone(), reply(200, JSON, r#"{"data":[]}"#)])? }
+            let result = try c.list_models(openrouter.Filters {})
+            let _ = std.tasks.Task.join(move server)?
+            let models = result?
+            assert models.data.is_empty()
+        }
+        assert idle(listener)?
+    }
+}
+
+test "time out when the server never answers" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        c.timeout_ms = 100
+        scope {
+            let server = fork { serve_until_closed(listener, "")? }
+            let start = std.sys.Clock.now()
+            let result = try c.list_models(openrouter.Filters {})
+            let elapsed_ms = (std.sys.Clock.now() - start) / 1000000
+            let closed = std.tasks.Task.join(move server)?
+            assert closed
+            assert result is .Err(.Timeout)
+            assert elapsed_ms < 1500
+        }
+    }
+}
+
+priv fn free_port() -> u16 needs { std.sys.Net } fails { std.sys.IoError } {
+    let listener = listen()?
+    defer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.local_port(listener)?
+}
+
+priv fn openssl(args: Vec<str>) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("openssl")
+    cmd.args = args.clone()
+    cmd.timeout_ns = 10000000000
+    std.sys.Process.run_status(cmd)?
+}
+
+test "reject an untrusted certificate" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let dir = std.r#test.TempDir.with_prefix("openrouter")?
+        defer std.r#test.TempDir.close(move dir)?
+        let cert = dir.join("cert.pem")?
+        let key = dir.join("key.pem")?
+        let made = openssl(["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=127.0.0.1",
+                            "-addext", "subjectAltName=IP:127.0.0.1",
+                            "-keyout", key.clone(), "-out", cert.clone()])?
+        assert made.status == .Code(0)
+        let port = free_port()?
+        // Retries cover the moment before openssl starts to listen.
+        let c = openrouter.Client { key: "fake", base_url: "https://127.0.0.1:$port/api/v1", timeout_ms: 8000, max_retries: 5 }
+        scope {
+            let server = fork { openssl(["s_server", "-quiet", "-accept", "127.0.0.1:$port", "-naccept", "1",
+                                         "-cert", cert.clone(), "-key", key.clone()])? }
+            let result = try c.list_models(openrouter.Filters {})
+            let _ = std.tasks.Task.join(move server)?
+            // CURLE_PEER_FAILED_VERIFICATION
+            assert result is .Err(.Transport { code }) && code == 60
+        }
+    }
+}

@@ -1,6 +1,5 @@
 Package {
-    name: "driver"
+    name: "http_tests"
     version: "0.1.0"
-    entry: "driver.main"
     deps: [Dep { name: "openrouter", source: .Path { path: "../.." }, allow_ffi: true }]
 }

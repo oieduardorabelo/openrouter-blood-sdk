@@ -6,7 +6,7 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 ## Roadmap
 
-**Next up** — replace Python integration tests with Blood tests.
+**Next up** — expose response headers and metadata.
 
 The SDK supports 2 of 216 upstream operations, `Models.List` and `Chat.Send`. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
@@ -40,7 +40,7 @@ See the [chat guide](chat.md) for examples and limits. Local tests cover all fiv
 
 ### Phase 3 — Developer experience
 
-- [ ] Replace Python integration tests with Blood tests
+- [x] Replace Python integration tests with Blood tests
 - [ ] Expose response headers and metadata
 - [ ] Cancel requests before the first response or between stream events
 - [ ] Support custom transports

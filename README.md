@@ -88,14 +88,12 @@ JSON responses are limited to 32 MiB and SSE events to 1 MiB. HTTP failures expo
 
 ## Test
 
-Run from the repository root. Integration tests need Python 3 and OpenSSL. They use a temporary loopback server and fake credentials. No paid requests.
+Run from the repository root. The [HTTP tests](tests/http/tests.blood) need OpenSSL 1.1.1 or newer on the PATH. The LibreSSL that ships with macOS does not work. They use a temporary loopback server and fake credentials. No paid requests.
 
 ```sh
 "$B" check
 "$B" test
 "$B" lint
-"$B" build driver.main -o .blood/driver
-python3 tests/http_test.py
 ```
 
 ### Optional live checks

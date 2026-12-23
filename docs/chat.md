@@ -50,7 +50,7 @@ if !response.choices.is_empty() {
 }
 ```
 
-The application decides which functions to execute. Validate the name and arguments before taking action. For streamed calls, create one `openrouter.ToolCalls.new()` per choice. Push each item in `choice.delta.tool_calls` in arrival order. Handle errors inside the callback and call `finish()?` after the stream. The [test driver](../tests/driver/main.blood) shows this pattern.
+The application decides which functions to execute. Validate the name and arguments before taking action. For streamed calls, create one `openrouter.ToolCalls.new()` per choice. Push each item in `choice.delta.tool_calls` in arrival order. Handle errors inside the callback and call `finish()?` after the stream. The [HTTP tests](../tests/http/tests.blood) show this pattern.
 
 ## Multimodal input
 
