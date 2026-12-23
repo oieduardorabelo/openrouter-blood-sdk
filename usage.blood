@@ -1,0 +1,62 @@
+namespace openrouter
+
+@derive(Copy, std.Json)
+priv struct StreamOptions { include_usage: bool }
+
+/// Add one final usage report per request. Missing data is counted separately.
+@derive(Copy)
+pub struct UsageTotals {
+    requests: u64 = 0
+    prompt_tokens: u64 = 0
+    completion_tokens: u64 = 0
+    total_tokens: u64 = 0
+    reported_cost: f64 = 0.0
+    missing_usage: u64 = 0
+    missing_cost: u64 = 0
+}
+
+pub fn UsageTotals.record(mut totals: UsageTotals, report: Option<Usage>) {
+    totals.requests = totals.requests + 1
+    if report is .Some(usage) {
+        totals.prompt_tokens = totals.prompt_tokens + usage.prompt_tokens
+        totals.completion_tokens = totals.completion_tokens + usage.completion_tokens
+        totals.total_tokens = totals.total_tokens + usage.total_tokens
+        if usage.cost is .Some(amount) {
+            totals.reported_cost = totals.reported_cost + amount
+            return
+        }
+    } else { totals.missing_usage = totals.missing_usage + 1 }
+    totals.missing_cost = totals.missing_cost + 1
+}
+
+/// Request usage and return the latest snapshot once, even if several events report it.
+pub fn Client.stream_usage(c: Client, chat: Chat, emit: Chunk -> bool) -> Option<Usage>
+    needs { Native } fails { Error } {
+    let tracked = chat.clone()
+    tracked.include_usage = true
+    let latest: Option<Usage> = .None
+    c.stream(tracked) { chunk =>
+        if chunk.usage.is_some() { latest = chunk.usage }
+        emit(chunk)
+    }?
+    latest
+}
+
+test "usage sums known charges and distinguishes missing from free" {
+    let totals = UsageTotals {}
+    for cost in [Option.Some(0.25f64), .Some(0.0), .None] {
+        totals.record(.Some(Usage { prompt_tokens: 3, completion_tokens: 1, total_tokens: 4, cost }))
+    }
+    totals.record(.None)
+    assert totals.requests == 4
+    assert totals.total_tokens == 12
+    assert totals.prompt_tokens == 9
+    assert totals.completion_tokens == 3
+    assert totals.reported_cost == 0.25
+    assert totals.missing_usage == 1
+    assert totals.missing_cost == 2
+    let chat = Chat.prompt("test", "Hello")
+    chat.include_usage = true
+    assert !payload(chat, false)?.contains("stream_options")
+    assert payload(chat, true)?.contains("\"stream_options\":{\"include_usage\":true}")
+}
