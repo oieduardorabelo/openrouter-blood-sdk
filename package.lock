@@ -1,0 +1,13 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "dotenv"
+      url: "https://github.com/oieduardorabelo/blood-dotenv.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.1.0"
+      commit: "774f9ef213265805642d9058bcdfc8de4eca99a9"
+      hash: "blake3:b1268fe2e855e148f5f41c378d74395997dbe46f638a7fdb68c04b217db098ed"
+      caps: [.Env, .Fs]
+    }
+  ]
+}

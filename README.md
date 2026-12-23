@@ -10,6 +10,7 @@ Run [list models](examples/models/main.blood) without a key.
 
 ```sh
 B=/Users/oieduardorabelo/Desktop/blood/.blood/bin/blood
+"$B" pkg fetch
 "$B" run models.main
 ```
 
@@ -19,7 +20,7 @@ For [chat](examples/chat/main.blood) and [streaming](examples/stream/main.blood)
 OPENROUTER_API_KEY=your-key-here
 ```
 
-A shell variable takes priority over the file. Run from the repo root. Each call may cost money.
+The chat examples use [blood-dotenv v0.1.0](https://github.com/oieduardorabelo/blood-dotenv/tree/v0.1.0), pinned in `package.lock`. A shell variable takes priority over the file. Run from the repo root. Each call may cost money.
 
 ```sh
 "$B" run chat.main
@@ -55,13 +56,3 @@ Run from the repository root. Integration tests need Python 3 and OpenSSL. They 
 "$B" build driver.main -o .blood/driver
 python3 tests/http_test.py
 ```
-
-## Updating dotenv
-
-Only the examples depend on [dotenv](vendor/dotenv/README.md). Blood requires local packages inside the checkout. The vendored copy comes from `../blood-dotenv` at commit `774f9ef`. Make changes in the sibling repo first. To refresh the copy from a committed revision, run the following from the SDK root.
-
-```sh
-git -C ../blood-dotenv archive HEAD | tar -x -C vendor/dotenv
-```
-
-Check for removed files and update the recorded commit before committing the SDK changes.
