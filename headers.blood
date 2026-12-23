@@ -27,20 +27,11 @@ impl std.Json for Headers {
     fn absent() -> Headers fails { std.json.Bad } { Headers {} }
 }
 
-/// The native adapter writes one `name:value` line per header.
-priv fn parse_headers(text: str) -> Headers {
-    let headers = Headers {}
-    for line in text.split("\n") {
-        let colon = line.find(":") ?? 0
-        if colon > 0 {
-            headers.items.push(Header { name: line[..colon].clone(), value: line[colon + 1..].clone() })
-        }
-    }
-    headers
-}
-
-test "headers keep order, repeats and colons in values" {
-    let headers = parse_headers("date:Mon, 01 Jan 2029 10:00:00 GMT\nSet-Cookie:a=1\nset-cookie:b=2\nempty:\n")
+test "headers keep order and repeats, and names ignore case" {
+    let headers = Headers { items: [
+        Header { name: "date", value: "Mon, 01 Jan 2029 10:00:00 GMT" }, Header { name: "Set-Cookie", value: "a=1" }
+        Header { name: "set-cookie", value: "b=2" }, Header { name: "empty", value: "" }
+    ] }
     assert headers.items.len() == 4
     assert headers.get("Date") == .Some("Mon, 01 Jan 2029 10:00:00 GMT")
     assert headers.get("SET-COOKIE") == .Some("a=1")
@@ -52,6 +43,6 @@ test "headers keep order, repeats and colons in values" {
 test "JSON never carries headers" {
     let models = std.json.decode<Models>("{\"data\":[],\"headers\":{\"a\":[1]}}")?
     assert models.headers.items.is_empty()
-    models.headers = parse_headers("set-cookie:secret\n")
+    models.headers = Headers { items: [Header { name: "set-cookie", value: "secret" }] }
     assert !std.json.encode(models).contains("secret")
 }

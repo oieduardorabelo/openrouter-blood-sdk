@@ -57,7 +57,7 @@ test "an update keeps, clears or sets each field" {
     }
 }
 
-test "PATCH with libcurl" {
+test "PATCH over HTTP" {
     provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
         let listener = listen()?
         defer std.sys.Net.close_quiet(move listener)

@@ -1,5 +1,5 @@
 Package {
     name: "http_tests"
     version: "0.1.0"
-    deps: [Dep { name: "openrouter", source: .Path { path: "../.." }, allow_ffi: true }]
+    deps: [Dep { name: "openrouter", source: .Path { path: "../.." }, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
 }

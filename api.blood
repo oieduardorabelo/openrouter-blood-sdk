@@ -31,27 +31,11 @@ priv fn without_retries(c: Client) -> Client {
     once
 }
 
-priv fn encode(mut out: str, value: str) {
-    let hex = "0123456789ABCDEF"
-    for i in 0..value.len() {
-        let b = value.byte(i).to_u64()
-        if (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 45 || b == 46 || b == 95 || b == 126 {
-            out.push(value[i..i+1])
-        } else {
-            let hi = b / 16
-            let lo = b % 16
-            out.push("%")
-            out.push(hex[hi..hi+1])
-            out.push(hex[lo..lo+1])
-        }
-    }
-}
-
 priv fn param(mut path: str, name: str, value: str) {
     if value.is_empty() { return }
     path.push(if path.contains("?") { "&" } else { "?" })
     path.push("$name=")
-    encode(mut path, value)
+    std.enc.push_percent(mut path, value, .Component)
 }
 
 /// "author/slug" as two encoded path segments. A segment of only dots would change the route.
@@ -70,7 +54,7 @@ priv fn model_path(id: str) -> str fails { Error } {
 priv fn segment(id: str) -> str fails { Error } {
     if id.is_empty() || id == "." || id == ".." { fail .InvalidConfig }
     let path = ""
-    encode(mut path, id)
+    std.enc.push_percent(mut path, id, .Component)
     path
 }
 

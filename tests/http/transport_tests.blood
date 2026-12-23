@@ -29,7 +29,7 @@ priv layer Events: openrouter.Transport {
         ] } }
         if !receive(head, std.bytes.of_str(delta("one"))) { return head }
         if !receive(head, std.bytes.of_str("${delta("two")}data: [DONE]\n\n")) { return head }
-        fail .Transport(-1)
+        fail .Transport(.Lost)
     }
 }
 
@@ -130,17 +130,17 @@ test "replies without a body keep their status" {
 priv layer CutOff: openrouter.Transport {
     fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
         let _ = receive(json_head(200), std.bytes.of_str("{\"data\":["))
-        fail .Transport(56)
+        fail .Transport(.Lost)
     }
 }
 
 test "a paid call is not repeated once its reply has started" {
     provide { std.sys.Clock.Test, CutOff } {
         let c = openrouter.Client { max_retries: 1 }
-        assert (try c.chat(openrouter.Chat.prompt("test/model", QUESTION))) is .Err(.Transport(56))
+        assert (try c.chat(openrouter.Chat.prompt("test/model", QUESTION))) is .Err(.Transport(.Lost))
         // Only a retry waits.
         assert std.sys.Clock.Test.reading() == 0
-        assert (try c.list_models(openrouter.Filters {})) is .Err(.Transport(56))
+        assert (try c.list_models(openrouter.Filters {})) is .Err(.Transport(.Lost))
         assert std.sys.Clock.Test.reading() > 0
     }
 }

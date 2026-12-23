@@ -2,17 +2,32 @@
 
 An unofficial [OpenRouter](https://openrouter.ai) SDK for [Blood](https://blood-lang.org/). It covers all 216 operations of [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270): chat, streaming, responses, models, embeddings, rerank, images, audio, video, files, batches and account management. No Go runtime required.
 
-Tested on macOS with Blood 0.0.19 (54f5e63e) and libcurl 8.7.1. Building requires Clang and libcurl 7.84 or newer with its headers. The native adapter uses POSIX APIs.
+Written only in Blood. HTTPS comes from Blood's own `http` and `http.tls` packages. Tested on macOS with Blood 0.0.19 (54f5e63e).
+
+> [!WARNING]
+> Blood calls its TLS code early, unaudited and not for production. Your API key goes through it. For libcurl instead, use [v0.1.0](https://github.com/oieduardorabelo/openrouter-blood-sdk/tree/v0.1.0) or a [custom transport](#custom-transport).
 
 [Roadmap](docs/PLAN.md#roadmap) · [Upstream operations](docs/operations.csv)
 
 ## Install
 
-```sh
-blood pkg add github:oieduardorabelo/openrouter-blood-sdk@v0.1.0 --name openrouter --caps Clock --allow-ffi
+First add these grants to your `package.blood`, or to `workspace.blood` if you have one. They let the SDK use Blood's HTTP and TLS packages.
+
+```blood
+    grants: [
+        Grant { via: ["openrouter", "http"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Grant { via: ["openrouter", "http.tls"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Grant { via: ["openrouter", "http", "schedule"], caps: [.Clock] }
+        Grant { via: ["openrouter", "http", "tls"], caps: [.Fs] }
+        Grant { via: ["openrouter", "http", "tls.io"], caps: [.Fs, .Net] }
+    ]
 ```
 
-The SDK uses the clock for timeouts and retries, and `--allow-ffi` lets it call libcurl.
+Then add the SDK.
+
+```sh
+blood pkg add github:oieduardorabelo/openrouter-blood-sdk@v0.2.0 --name openrouter --caps Clock,Fs,Net,Process,Random,Scheduler
+```
 
 ## Examples
 
@@ -119,9 +134,9 @@ Catch errors in `main`. For an uncaught one, Blood prints every field, including
 
 ### Custom transport
 
-`openrouter.Http` sends requests with libcurl. To use a fake, a proxy or another HTTP library, write a layer for `openrouter.Transport` and provide it instead. It has one operation, `send`, which makes one attempt. The SDK still handles retries, decoding and the overall deadline. See the [offline example](examples/offline/main.blood).
+`openrouter.Http` uses Blood's `http` package. It speaks TLS 1.3 over IPv4, without proxies or compression. To use a fake, a proxy or another HTTP library, write a layer for `openrouter.Transport` and provide it instead. It has one operation, `send`, which makes one attempt. The SDK still handles retries, decoding and the overall deadline. See the [offline example](examples/offline/main.blood).
 
-A transport must enforce `request.timeout_ms` and should fail with `Timeout`, `Cancelled` or `Transport`. Codes follow libcurl, so 6, 7, 52, 55 and 56 can be retried. Requests contain your API key. A custom layer needs no libcurl at run time, but the package still links to it.
+A transport must enforce `request.timeout_ms` and should fail with `Timeout`, `Cancelled` or `Transport`. `Dns`, `Connect` and `Lost` can be retried. Requests contain your API key.
 
 Functions that call the SDK need `needs { openrouter.Transport, std.sys.Clock }`. `std.sys.Host` provides the clock.
 
@@ -129,7 +144,7 @@ See [response headers and router metadata](docs/chat.md#response-headers-and-rou
 
 ## Test
 
-Run from the repository root. The [HTTP tests](tests/http/tests.blood) need OpenSSL 1.1.1 or newer on the PATH. The LibreSSL that ships with macOS does not work. They use a temporary loopback server and fake credentials. No paid requests.
+Run from the repository root. The [HTTP tests](tests/http/tests.blood) use a temporary loopback server and fake credentials. No paid requests.
 
 ```sh
 blood check

@@ -1,8 +1,12 @@
 namespace openrouter
 
+/// Why a request got no usable HTTP reply.
+@derive(Copy, std.Eq)
+pub enum NetworkFailure { Dns, Connect, Certificate, Tls, Lost, BadReply }
+
 pub enum Error {
     InvalidConfig
-    Transport { code: i64 }
+    Transport { failure: NetworkFailure }
     Timeout
     /// The enclosing task scope was cancelled. OpenRouter may still bill the request.
     Cancelled
@@ -25,7 +29,7 @@ priv struct ApiReply { error: Option<ApiProblem> }
 pub fn Error.message(e: Error) -> str {
     match e {
         .InvalidConfig => "Invalid client or request settings",
-        .Transport { code } => transport_message(code),
+        .Transport { failure } => failure.message(),
         .Timeout => "Timed out. Raise Client.timeout_ms for slow models",
         .Cancelled => "Cancelled",
         .Api { status, body, .. } => {
@@ -45,12 +49,14 @@ impl std.Show for Error {
     fn show(e: Error, mut out: str) { out.push(e.message()) }
 }
 
-priv fn transport_message(code: i64) -> str {
-    match code {
-        6 => "Could not resolve the host name",
-        7 => "Could not connect",
-        60 => "Could not verify the TLS certificate",
-        _ => "Network error (libcurl code $code)"
+pub fn NetworkFailure.message(failure: NetworkFailure) -> str {
+    match failure {
+        .Dns => "Could not resolve the host name",
+        .Connect => "Could not connect",
+        .Certificate => "Could not verify the TLS certificate",
+        .Tls => "Could not set up TLS",
+        .Lost => "The connection was lost",
+        .BadReply => "The server sent an invalid HTTP reply"
     }
 }
 
@@ -63,7 +69,7 @@ priv fn api_message(body: str) -> str {
 }
 
 test "messages are readable and hide raw bodies and headers" {
-    let headers = parse_headers("set-cookie:secret\n")
+    let headers = Headers { items: [Header { name: "set-cookie", value: "secret" }] }
     let limited = Error.Api { status: 429, body: "{\"error\":{\"message\":\"Slow down\",\"code\":429}}", headers: headers.clone() }
     assert limited.message() == "OpenRouter returned HTTP 429: Slow down"
     assert "$limited" == limited.message()
@@ -71,14 +77,13 @@ test "messages are readable and hide raw bodies and headers" {
         assert Error.Api { status: 502, body: body.clone(), headers: headers.clone() }.message() == "OpenRouter returned HTTP 502"
     }
     assert Error.Failed { message: "a\nb" }.message() == "OpenRouter reported a failure: a b"
-    assert Error.Transport { code: 7 }.message() == "Could not connect"
-    assert Error.Transport { code: 35 }.message().contains("35")
+    assert Error.Transport { failure: .Connect }.message() == "Could not connect"
 }
 
 priv fn retryable(e: Error) -> bool {
     match e {
         .Api { status, .. } => status >= 500 && status < 600,
-        .Transport(code) => code == 6 || code == 7 || code == 52 || code == 55 || code == 56,
+        .Transport(failure) => failure == .Dns || failure == .Connect || failure == .Lost,
         _ => false
     }
 }

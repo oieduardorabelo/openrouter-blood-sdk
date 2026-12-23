@@ -1,1 +1,8 @@
-Workspace { members: [".", "examples/*", "tests/http", "tests/live", "tests/compat", "tools/generate"] }
+Workspace {
+    members: [".", "examples/*", "tests/http", "tests/live", "tests/compat", "tools/generate"]
+    grants: [
+        Grant { via: ["http", "schedule"], caps: [.Clock] }
+        Grant { via: ["http", "tls"], caps: [.Fs] }
+        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
+    ]
+}

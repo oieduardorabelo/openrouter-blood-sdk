@@ -12,7 +12,7 @@ priv layer Binary(mime: str): openrouter.Transport {
         let second: Vec<u8> = [10, 128]
         if !receive(head, first) { return head }
         if receive(head, second) { return head }
-        fail .Transport(-1)
+        fail .Transport(.Lost)
     }
 }
 
@@ -150,12 +150,12 @@ test "batches" {
     }
 }
 
-test "upload raw bytes with libcurl" {
+test "upload raw bytes" {
     provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
         let listener = listen()?
         defer std.sys.Net.close_quiet(move listener)
         let c = client(listener)?
-        // Over 1 MB, where libcurl would wait for a 100-continue reply.
+        // Over 1 MB, more than one write.
         let content = std.bytes.Bytes.new()
         for i in 0u64..1200000 { content.push_byte((i % 256).to_u8()) }
         let file = std.bytes.Bytes.into_vec(move content)
@@ -176,7 +176,7 @@ test "upload raw bytes with libcurl" {
     }
 }
 
-test "DELETE and an empty POST with libcurl" {
+test "DELETE and an empty POST" {
     provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
         let listener = listen()?
         defer std.sys.Net.close_quiet(move listener)

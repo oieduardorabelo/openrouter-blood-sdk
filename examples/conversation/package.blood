@@ -4,6 +4,6 @@ Package {
     entry: "conversation.main"
     deps: [
         Dep { name: "dotenv", source: .Git { url: "https://github.com/oieduardorabelo/blood-dotenv.git", tag: "v0.0.5" }, caps: [.Env, .Fs] }
-        Dep { name: "openrouter", source: .Path { path: "../.." }, allow_ffi: true }
+        Dep { name: "openrouter", source: .Path { path: "../.." }, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
     ]
 }

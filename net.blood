@@ -1,0 +1,66 @@
+namespace openrouter
+
+priv fn network_error(e: http.ClientError) -> Error {
+    match e {
+        .Request { kind, .. } => match kind {
+            .Cancelled => .Cancelled,
+            .Timeout { .. } => .Timeout,
+            .InvalidUrl { .. } | .InvalidHeader { .. } | .Insecure => .InvalidConfig,
+            .Dns { .. } => .Transport(.Dns),
+            .Connect { .. } => .Transport(.Connect),
+            .Tls { kind: .BadCert | .UnknownCa | .HostnameMismatch | .Expired, .. } => .Transport(.Certificate),
+            .Tls { .. } => .Transport(.Tls),
+            _ => .Transport(.Lost)
+        },
+        .Response { .. } => .Transport(.BadReply)
+    }
+}
+
+/// The default transport: HTTPS with Blood's `http` package.
+pub layer Http: Transport needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Dns, std.sys.Random, std.sys.TlsRoots } {
+    fn send(request: Request, receive: (Head, [u8]) -> bool) -> Head fails { Error } {
+        let method: http.Method = match request.method { .Get => .Get, .Post => .Post, .Put => .Put, .Patch => .Patch, .Delete => .Delete }
+        let headers = http.ClientHeaders.new()
+        try {
+            headers.append("User-Agent", "openrouter-blood/0.2")?
+            for item in request.headers.items { headers.append(item.name, item.value)? }
+        } catch { _ => fail .InvalidConfig }
+        let call = http.ClientRequest {
+            method, url: request.url.clone(), headers
+            body: if request.body.is_empty() { .Empty } else { .Bytes { data: request.body.clone() } }
+            // Only the total counts. Zero turns the others off.
+            timeout: http.ClientTimeout { connect_ms: 0, headers_ms: 0, idle_ms: 0, total_ms: request.timeout_ms }
+        }
+        // `Client` allows plain HTTP on loopback only. A private address is the caller's own gateway.
+        let config = http.StreamConfig { allow_http: true, allow_private_ips: true }
+        // TLS state cannot be shared between tasks, so each call has its own.
+        provide { http.DnsLookup, http.tls.Live } {
+            try {
+                let stream = http.HttpStream.open(call, config)?
+                defer http.HttpStream.close(move stream)
+                let head = Head { status: stream.status().to_u64(), headers: read_headers(stream.headers()) }
+                while http.HttpStream.next_chunk(mut stream)? is .Some(part) {
+                    if !receive(head, part) { break }
+                }
+                head
+            } catch { e => fail network_error(e) }
+        }
+    }
+}
+
+priv fn read_headers(from: http.ClientHeaders) -> Headers {
+    Headers { items: [Header { name: item.name.clone(), value: std.text.from_utf8_lossy(item.value) } for item in from.entries()] }
+}
+
+test "network failures keep their meaning" {
+    for (kind, wanted) in [
+        (http.RequestError.Tls { kind: .HostnameMismatch, detail: "" }, NetworkFailure.Certificate)
+        (.Tls { kind: .Expired, detail: "" }, .Certificate), (.Tls { kind: .UnknownCa, detail: "" }, .Certificate)
+        (.Tls { kind: .Handshake, detail: "" }, .Tls), (.Dns { host: "", detail: "" }, .Dns)
+        (.Connect { detail: "" }, .Connect), (.BodyRead { detail: "" }, .Lost)
+    ] {
+        assert network_error(.Request { method: .Get, url: "", kind: kind.clone() }) is .Transport { failure } && failure == wanted
+    }
+    assert network_error(.Request { method: .Get, url: "", kind: .Cancelled }) is .Cancelled
+    assert network_error(.Request { method: .Get, url: "", kind: .Timeout { phase: .Total } }) is .Timeout
+}

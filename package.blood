@@ -1,8 +1,8 @@
 Package {
     name: "openrouter"
-    version: "0.1.0"
-    ffi: Ffi {
-        symbols: ["or_http_*"]
-        common: Link { c_sources: ["transport.c"], libs: ["curl"] }
-    }
+    version: "0.2.0"
+    deps: [
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "http.tls", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
 }

@@ -13,7 +13,7 @@ The SDK supports all 216 upstream operations. `Beta.Responses.Send` is an alias 
 ### Phase 1 — Foundation
 
 - [x] Blood package setup
-- [x] HTTP transport with libcurl
+- [x] HTTP transport, on Blood's `http` package since v0.2.0
 - [x] Bearer authentication
 - [x] Error handling
 - [x] Timeouts and opt-in retries
@@ -117,11 +117,11 @@ blood check && blood test && blood lint
 Bring the generated package.blood and lib.blood into the repo root. Keep the existing Git history. Expose the client and resource modules from lib.blood. Keep transport, codecs and generated types separate.
 
 - Define a Blood service for sending requests and reading bounded byte chunks. Inject a fake for tests. A response owns its stream and closes it on completion, cancellation or error.
-- [Blood](https://blood-lang.org/) warns against production use of its current TLS implementation. Prototype a separate libcurl adapter using a small C wrapper and Blood's `extern service`. Use `blood guide ffi` to declare symbols and link dependencies. Keep certificate and hostname checks enabled. Prevent redirects from forwarding secrets. Document the native dependency and required FFI grant.
+- Use Blood's `http` and `http.tls` packages, so the SDK has no native code. HTTP and TLS are tested there, not here. Blood calls its TLS unaudited, so the README warns about it. v0.1.0 used libcurl.
 - Prove that a local server can deliver a first chunk while the connection stays open. Test cancellation, timeout, invalid certificates and cleanup. Reject a transport that buffers the whole stream.
 - Try `@derive(std.Json)` on a simple model and `std.json.Cursor` on a union. Round-trip absent, null and present fields separately. Preserve unknown enum strings. Write explicit codecs where derivation loses information.
 
-Proceed once these tests pass on the local Mac. Record tested compiler and libcurl versions.
+Proceed once these tests pass on the local Mac. Record the tested compiler version.
 
 ### 2. Ship one complete read request
 

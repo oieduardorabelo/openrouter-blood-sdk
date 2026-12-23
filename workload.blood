@@ -30,7 +30,7 @@ pub fn Client.create_oauth_token(c: Client, request: WorkloadToken) -> AccessTok
         if value.is_empty() { continue }
         if !form.is_empty() { form.push("&") }
         form.push("$name=")
-        encode(mut form, value)
+        std.enc.push_percent(mut form, value, .Component)
     }
     let received = perform(without_retries(c), Call {
         method: .Post, path: "oauth/token", body: std.bytes.of_str(form), content_type: "application/x-www-form-urlencoded"
