@@ -11,6 +11,7 @@ pub struct Chat {
     max_tokens: Option<u64> = .None
     top_p: Option<f64> = .None
     stop: Vec<str> = []
+    response_format: Option<ResponseFormat> = .None
 }
 
 pub fn Chat.new(model: str) -> Chat {
@@ -52,9 +53,11 @@ priv struct Payload {
     @std.Json(omit_empty) max_completion_tokens: Option<u64>
     @std.Json(omit_empty) top_p: Option<f64>
     @std.Json(omit_empty) stop: Vec<str>
+    @std.Json(omit_empty) response_format: Option<ResponseFormat>
 }
 
 priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
+    if chat.response_format is .Some(format) { check_format(format)? }
     if chat.messages.is_empty() { fail .InvalidConfig }
     if chat.temperature is .Some(t) && !(t >= 0.0 && t <= 2.0) { fail .InvalidConfig }
     if chat.top_p is .Some(p) && !(p >= 0.0 && p <= 1.0) { fail .InvalidConfig }
@@ -67,6 +70,7 @@ priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
         max_completion_tokens: chat.max_tokens
         top_p: chat.top_p
         stop: chat.stop.clone()
+        response_format: chat.response_format.clone()
     })
 }
 

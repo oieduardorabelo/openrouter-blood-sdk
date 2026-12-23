@@ -1,0 +1,62 @@
+namespace openrouter
+
+@derive(std.Json)
+pub struct Schema {
+    name: str
+    @std.Json(raw) schema: str
+    strict: bool = true
+}
+
+@derive(std.Json)
+pub struct ResponseFormat {
+    @std.Json(rename: "type") kind: str
+    @std.Json(omit_empty) json_schema: Option<Schema> = .None
+}
+
+pub fn Chat.json_object(mut chat: Chat) {
+    chat.response_format = .Some(ResponseFormat { kind: "json_object" })
+}
+
+pub fn Chat.json_schema(mut chat: Chat, name: str, schema: str) {
+    chat.response_format = .Some(ResponseFormat {
+        kind: "json_schema"
+        json_schema: .Some(Schema { name: name.clone(), schema: schema.clone() })
+    })
+}
+
+priv fn object_json(text: str) -> bool {
+    let value = try std.json.decode<std.json.Value>(text)
+    value is .Ok(.Object { .. })
+}
+
+priv fn check_format(format: ResponseFormat) fails { Error } {
+    if format.kind == "json_object" && format.json_schema.is_none() { return }
+    let .Some(spec) = format.json_schema else { fail .InvalidConfig }
+    if format.kind != "json_schema" || spec.name.is_empty() || !object_json(spec.schema) { fail .InvalidConfig }
+}
+
+pub fn Completion.decode<T: std.Json>(reply: Completion) -> T fails { Error } {
+    let .Some(text) = reply.text() else { fail .Decode }
+    try { std.json.decode<T>(text)? } catch { std.json.Bad { .. } => fail .Decode }
+}
+
+test "object and schema response formats" {
+    let chat = Chat.prompt("test", "Return JSON.")
+    chat.json_object()
+    assert payload(chat, false)?.contains("\"response_format\":{\"type\":\"json_object\"}")
+    chat.json_schema("planet", "{\"type\":\"object\"}")
+    assert payload(chat, true)?.contains("\"schema\":{\"type\":\"object\"}")
+    for bad in ["[]", "null", "{", "{} {}"] {
+        chat.json_schema("planet", bad)
+        let result = try payload(chat, false)
+        assert result is .Err(.InvalidConfig)
+    }
+}
+
+test "decode first choice as a typed object" {
+    let reply = std.json.decode<Completion>("{\"id\":\"r\",\"model\":\"test\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"{\\\"data\\\":[]}\"}}]}")?
+    let result = reply.decode<Models>()?
+    assert result.data.is_empty()
+    let bad = try reply.decode<Usage>()
+    assert bad is .Err(.Decode)
+}
