@@ -18,7 +18,7 @@ Every call takes a `Client` and fails with `openrouter.Error`. Retries, timeouts
 | `client.rerank(request)?` | Documents ordered by relevance |
 | `client.list_embedding_models()?`, `client.list_rerank_models()?` | `Models` |
 
-`get_credits` needs a management key or an admin's key in an organization. `send_feedback` always needs a management key.
+`get_credits` needs a management key or an admin's key in an organization. OpenRouter's spec says `send_feedback` needs a management key, but a normal key worked in our live check.
 
 ## Buy credits
 

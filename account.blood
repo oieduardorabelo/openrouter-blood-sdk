@@ -88,7 +88,7 @@ pub struct Feedback {
 @derive(std.Json, Copy)
 priv struct Accepted { success: bool }
 
-/// Needs a management key. Returns whether OpenRouter accepted the feedback.
+/// Returns whether OpenRouter accepted the feedback. Its spec asks for a management key, but a normal key worked live.
 pub fn Client.send_feedback(c: Client, feedback: Feedback) -> bool needs { Transport, std.sys.Clock } fails { Error } {
     if feedback.generation_id.is_empty() { fail .InvalidConfig }
     fetch<Accepted>(c, "generation/feedback", std.json.encode(feedback))?.success
