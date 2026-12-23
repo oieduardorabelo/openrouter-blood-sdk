@@ -1,0 +1,6 @@
+Package {
+    name: "offline"
+    version: "0.1.0"
+    entry: "offline.main"
+    deps: [Dep { name: "openrouter", source: .Path { path: "../.." }, allow_ffi: true }]
+}

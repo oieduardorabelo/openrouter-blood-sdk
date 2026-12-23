@@ -1,0 +1,26 @@
+namespace cancel
+
+priv fn stop_after(seconds: i64, token: std.tasks.CancelToken) needs { std.sys.Clock, std.tasks.Tasks } {
+    std.sys.Clock.sleep(std.time.seconds(seconds))
+    token.cancel()
+}
+
+pub fn main() fails { dotenv.Error } {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
+            return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
+        }
+        let client = openrouter.Client { key }
+        let chat = openrouter.Chat.prompt("openrouter/free", "Write a very long story about the Moon.")
+        scope {
+            let token = std.tasks.scope_token()
+            let timer = fork { stop_after(2, token) }
+            let result = try client.chat(chat)
+            std.tasks.Task.join_ok(move timer)
+            match result {
+                .Ok(_) => std.sys.Stdio.eprintln("Finished before the timer."),
+                .Err(e) => std.sys.Stdio.eprintln(e.message())
+            }
+        }
+    }
+}

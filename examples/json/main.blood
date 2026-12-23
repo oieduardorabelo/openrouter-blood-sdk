@@ -1,0 +1,19 @@
+namespace json
+
+@derive(std.Json)
+priv struct Planet { name: str, moons: u64 }
+
+const SCHEMA: str = r#"{"type":"object","properties":{"name":{"type":"string"},"moons":{"type":"integer"}},"required":["name","moons"],"additionalProperties":false}"#
+
+pub fn main() fails { openrouter.Error, dotenv.Error } {
+    provide { std.sys.Host, openrouter.Http } {
+        let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
+            return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
+        }
+        let client = openrouter.Client { key }
+        let chat = openrouter.Chat.prompt("liquid/lfm-3-1.7b:free", "Describe Mars. It has 2 moons.")
+        chat.json_schema("planet", SCHEMA)
+        let planet = client.chat(chat)?.decode<Planet>()?
+        std.sys.Stdio.eprintln("${planet.name} has ${planet.moons} moons")
+    }
+}

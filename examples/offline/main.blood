@@ -1,0 +1,20 @@
+namespace offline
+
+/// Answers every request locally. Useful for tests, with no network or key.
+priv layer Fake: openrouter.Transport {
+    fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let head = openrouter.Head { status: 200, headers: openrouter.Headers { items: [
+            openrouter.Header { name: "Content-Type", value: "application/json" }
+        ] } }
+        let reply = r#"{"id":"1","model":"fake","choices":[{"index":0,"message":{"role":"assistant","content":"Hello from the fake!"}}]}"#
+        let _ = receive(head, std.bytes.of_str(reply))
+        head
+    }
+}
+
+pub fn main() fails { openrouter.Error } {
+    provide { std.sys.Host, Fake } {
+        let reply = openrouter.Client {}.chat(openrouter.Chat.prompt("fake", "Hello"))?
+        std.sys.Stdio.eprintln(reply.text() ?? "")
+    }
+}
