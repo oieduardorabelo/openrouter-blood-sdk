@@ -1,17 +1,5 @@
 namespace openrouter
 
-priv extern service Native {
-    fn now() -> u64 = "or_http_now"
-    fn backoff(attempt: u64) -> u64 = "or_http_backoff"
-    fn wait(ms: u64) = "or_http_wait"
-    fn open(url: [u8], headers: [u8], body: [u8], timeout: u64) -> std.ffi.MutPtr<u8> = "or_http_open"
-    fn read(handle: std.ffi.MutPtr<u8>, mut out: [u8]) -> i64 = "or_http_read"
-    fn status(handle: std.ffi.MutPtr<u8>) -> u64 = "or_http_status"
-    fn headers(handle: std.ffi.MutPtr<u8>, mut out: [u8]) -> u64 = "or_http_headers"
-    fn format(handle: std.ffi.MutPtr<u8>) -> u64 = "or_http_format"
-    fn close(handle: std.ffi.MutPtr<u8>) = "or_http_close"
-}
-
 pub struct Client {
     key: str = ""
     base_url: str = "https://openrouter.ai/api/v1"
@@ -21,33 +9,34 @@ pub struct Client {
     max_retries: u64 = 0
 }
 
-pub enum Error {
-    InvalidConfig
-    Transport { code: i64 }
-    Timeout
-    /// The enclosing task scope was cancelled. OpenRouter may still bill the request.
-    Cancelled
-    Api { status: u64, body: str, headers: Headers }
-    UnexpectedContent
-    TooLarge
-    Decode
-    Interrupted
-    Stream { message: str }
+@derive(Copy)
+pub enum Method { Get, Post }
+
+/// One HTTP attempt. Headers include the API key.
+pub struct Request {
+    method: Method
+    url: str
+    headers: Headers
+    /// Empty for GET.
+    body: str
+    /// Time left for this attempt. The transport must enforce it.
+    timeout_ms: u64
+}
+
+pub struct Head { status: u64, headers: Headers }
+
+/// How requests reach the network. Provide your own layer to use a fake, a proxy or another HTTP library.
+pub shareable service Transport {
+    /// Make one attempt, without retries. Pass each body part to `receive` as it arrives and stop when it
+    /// returns false. Return the status and headers. Report HTTP errors as a normal status, not a failure.
+    fn send(request: Request, receive: (Head, [u8]) -> bool) -> Head fails { Error };
 }
 
 priv struct Received { text: str, headers: Headers }
 
-priv fn read_headers(h: std.ffi.MutPtr<u8>) -> Headers needs { Native } {
-    let buf = std.bytes.Bytes.new()
-    let size = Native.headers(h, mut buf.slice_mut(0, 0))
-    buf = std.bytes.Bytes.zeroed(size)
-    let _ = Native.headers(h, mut buf.slice_mut(0, size))
-    parse_headers(std.text.from_utf8_lossy(buf.view_of()))
-}
-
-priv fn add_header(mut headers: str, name: str, value: str) fails { Error } {
+priv fn add_header(mut headers: Headers, name: str, value: str) fails { Error } {
     if value.contains("\r") || value.contains("\n") || value.contains("\0") { fail .InvalidConfig }
-    if !value.is_empty() { headers.push("$name $value\n") }
+    if !value.is_empty() { headers.items.push(Header { name: name.clone(), value: value.clone() }) }
 }
 
 priv fn valid_base(url: str) -> bool {
@@ -68,36 +57,108 @@ test "only allow plain HTTP on loopback" {
     assert valid_base("http://127.0.0.1:3000/v1")
 }
 
+priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1000000 }
+
 priv fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
-           consume: [u8] -> Result<bool, Error>) -> Received needs { Native } fails { Error } {
+           consume: [u8] -> Result<bool, Error>) -> Received needs { Transport, std.sys.Clock } fails { Error } {
     if !valid_base(c.base_url) { fail .InvalidConfig }
     if c.timeout_ms == 0 || c.timeout_ms > 2147483647 { fail .InvalidConfig }
-    let headers = if stream { "Accept: text/event-stream\n" } else { "Accept: application/json\n" }
-    add_header(mut headers, "Authorization: Bearer", c.key)?
-    add_header(mut headers, "HTTP-Referer:", c.referer)?
-    add_header(mut headers, "X-Title:", c.title)?
-    add_header(mut headers, "X-OpenRouter-Metadata:", metadata)?
+    let headers = Headers {}
+    add_header(mut headers, "Accept", if stream { "text/event-stream" } else { "application/json" })?
+    if !body.is_empty() { add_header(mut headers, "Content-Type", "application/json")? }
+    add_header(mut headers, "Authorization", if c.key.is_empty() { "" } else { "Bearer ${c.key}" })?
+    add_header(mut headers, "HTTP-Referer", c.referer)?
+    add_header(mut headers, "X-Title", c.title)?
+    add_header(mut headers, "X-OpenRouter-Metadata", metadata)?
     let url = c.base_url.clone()
     if !url.ends_with("/") { url.push("/") }
     url.push(path)
-    let deadline = Native.now() + c.timeout_ms
+    let req = Request { method: if body.is_empty() { .Get } else { .Post }, url, headers, body: body.clone(), timeout_ms: 0 }
+    let deadline = now_ms() + c.timeout_ms
     let retries: u64 = 0
     let started = false
     loop {
-        let now = Native.now()
+        check_cancelled()?
+        let now = now_ms()
         if now >= deadline { fail .Timeout }
-        let result = try attempt(url, headers, body, deadline - now, stream, mut started, consume)
+        req.timeout_ms = deadline - now
+        let result = try attempt(req, stream, mut started, consume)
         match move result {
             .Ok(received) => return received,
             .Err(e) => {
                 if started || retries >= c.max_retries || !retryable(e) { fail e }
                 retries = retries + 1
-                let delay = Native.backoff(retries)
-                if Native.now() + delay >= deadline { fail e }
+                let delay = backoff_ms(retries, std.sys.Clock.now())
+                if now_ms() + delay >= deadline { fail e }
                 pause(delay)?
             }
         }
     }
+}
+
+priv fn attempt(req: Request, stream: bool, mut started: bool,
+           consume: [u8] -> Result<bool, Error>) -> Received needs { Transport } fails { Error } {
+    let data = std.bytes.Bytes.new()
+    let stopped = false
+    let failure: Option<Error> = .None
+    let head = Transport.send(req) { head, part =>
+        let more = try {
+            if !success(head) {
+                data.push_bytes(part[..std.num.min(part.len(), 8192 - data.len())])
+                data.len() < 8192
+            } else {
+                check_type(head, stream)?
+                if stream {
+                    started = true
+                    stopped = !consume(part)?
+                    !stopped
+                } else {
+                    if data.len() + part.len() > 33554432 { fail Error.TooLarge }
+                    data.push_bytes(part)
+                    true
+                }
+            }
+        }
+        match more {
+            .Ok(go) => go,
+            .Err(e) => { failure = .Some(e.clone()); false }
+        }
+    }?
+    if failure is .Some(e) { fail e.clone() }
+    if !success(head) { fail .Api { status: head.status, body: data.to_str() ?? "", headers: head.headers.clone() } }
+    check_type(head, stream)?
+    if stream && !stopped { fail .Interrupted }
+    let text = try { data.to_str()? } catch { std.Malformed { .. } => fail .Decode }
+    Received { text, headers: head.headers.clone() }
+}
+
+priv fn success(head: Head) -> bool { head.status >= 200 && head.status < 300 }
+
+priv fn check_type(head: Head, stream: bool) fails { Error } {
+    let value = head.headers.get("content-type") ?? ""
+    let mime = value.split(";")[0].trim()
+    if !std.text.eq_ignore_ascii_case(mime, if stream { "text/event-stream" } else { "application/json" }) {
+        fail .UnexpectedContent
+    }
+}
+
+/// Go's 500 ms * attempt^1.5, with +/-25% jitter and a 60 s cap. The clock's microseconds give the jitter.
+priv fn backoff_ms(attempt: u64, now_ns: u64) -> u64 {
+    let n = attempt.to_f64()
+    let jitter = 0.75 + (now_ns / 1000 % 1000).to_f64() / 2000.0
+    let ms = 500.0 * n * n.sqrt() * jitter
+    if ms > 60000.0 { 60000 } else { ms.to_u64() }
+}
+
+test "backoff grows, stays within 25% and is capped" {
+    for (attempt, base) in [(1u64, 500u64), (4, 4000)] {
+        for tick in [0u64, 500000, 999000] {
+            let ms = backoff_ms(attempt, tick)
+            assert ms >= base * 3 / 4 && ms <= base * 5 / 4
+        }
+    }
+    assert backoff_ms(4, 0) != backoff_ms(4, 999000)
+    assert backoff_ms(1000, 0) == 60000
 }
 
 priv fn check_cancelled() fails { Error } {
@@ -105,72 +166,25 @@ priv fn check_cancelled() fails { Error } {
 }
 
 /// Waits in short steps so cancellation does not sit out a long backoff.
-priv fn pause(ms: u64) needs { Native } fails { Error } {
-    let end = Native.now() + ms
+priv fn pause(ms: u64) needs { std.sys.Clock } fails { Error } {
+    let end = now_ms() + ms
     loop {
         check_cancelled()?
-        let now = Native.now()
+        let now = now_ms()
         if now >= end { return }
-        Native.wait(std.num.min(end - now, 50))
+        std.sys.Clock.sleep(std.time.millis(std.num.min(end - now, 50).to_i64()))
     }
 }
 
 test "cancellation interrupts retry backoff" {
-    provide { std.sys.Host, std.tasks.PoolTasks, Http } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
         scope {
             std.tasks.scope_token().cancel()
-            let start = Native.now()
+            let start = now_ms()
             let result = try pause(10000)
             assert result is .Err(.Cancelled)
-            assert Native.now() - start < 5000
+            assert now_ms() - start < 5000
         }
         assert (try pause(1)).is_ok()
     }
 }
-
-priv fn retryable(e: Error) -> bool {
-    match e {
-        .Api { status, .. } => status >= 500 && status < 600,
-        .Transport(code) => code == 6 || code == 7 || code == 52 || code == 55 || code == 56,
-        _ => false
-    }
-}
-
-priv fn attempt(url: str, headers: str, body: str, timeout: u64, stream: bool, mut started: bool,
-           consume: [u8] -> Result<bool, Error>) -> Received needs { Native } fails { Error } {
-    let h = Native.open(std.bytes.of_str(url), std.bytes.of_str(headers), std.bytes.of_str(body), timeout)
-    if h.is_null() { fail .Transport(-1) }
-    defer Native.close(h)
-    let buf = std.bytes.Bytes.zeroed(65536)
-    let data = std.bytes.Bytes.new()
-    loop {
-        check_cancelled()?
-        let n = Native.read(h, mut buf.slice_mut(0, 65536))
-        if n == -1000 { continue }
-        if n == -28 { fail .Timeout }
-        if n < 0 { fail .Transport(-n) }
-        let status = Native.status(h)
-        let part = buf.view_range(0, n.to_u64())
-        if status < 200 || status >= 300 {
-            data.push_bytes(part[..std.num.min(part.len(), 8192 - data.len())])
-            if n == 0 || data.len() >= 8192 {
-                fail .Api { status, body: data.to_str() ?? "", headers: read_headers(h) }
-            }
-        } else if stream {
-            if Native.format(h) != 2 { fail .UnexpectedContent }
-            if n == 0 { fail .Interrupted }
-            started = true
-            if !consume(part)? { return Received { text: "", headers: read_headers(h) } }
-        } else {
-            if Native.format(h) != 1 { fail .UnexpectedContent }
-            if n == 0 {
-                let text = try { data.to_str()? } catch { std.Malformed { .. } => fail .Decode }
-                return Received { text, headers: read_headers(h) }
-            }
-            if data.len() + n.to_u64() > 33554432 { fail .TooLarge }
-            data.push_bytes(part)
-        }
-    }
-}
-
-pub bundle Http = { Native }

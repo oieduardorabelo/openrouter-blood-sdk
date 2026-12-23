@@ -3,7 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-#include <strings.h>
 #include <pthread.h>
 
 typedef struct {
@@ -72,7 +71,6 @@ Request *or_http_open(const char *url, size_t n, const char *headers, size_t h,
     SET(USERAGENT, "openrouter-blood/0.1");
     SET(ACCEPT_ENCODING, "");
     if (b) {
-        if (!header(r, "Content-Type: application/json")) goto bad;
         SET(POSTFIELDSIZE_LARGE, (curl_off_t)b);
         SET(COPYPOSTFIELDS, body);
     }
@@ -141,36 +139,4 @@ uint64_t or_http_headers(Request *r, char *out, size_t cap) {
         used += size;
     }
     return used;
-}
-
-uint64_t or_http_format(Request *r) {
-    char *type = NULL;
-    curl_easy_getinfo(r->easy, CURLINFO_CONTENT_TYPE, &type);
-    if (!type) return 0;
-    size_t n = strcspn(type, "; \t");
-    if (n == 16 && !strncasecmp(type, "application/json", n)) return 1;
-    if (n == 17 && !strncasecmp(type, "text/event-stream", n)) return 2;
-    return 0;
-}
-
-#include <time.h>
-#include <errno.h>
-#include <math.h>
-
-uint64_t or_http_now(void) {
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
-uint64_t or_http_backoff(uint64_t attempt) {
-    // Go's 500 ms * attempt^1.5, with +/-25% jitter and a 60s cap.
-    double jitter = 0.75 + (double)rand() / RAND_MAX * 0.5;
-    double ms = 500 * pow((double)attempt, 1.5) * jitter;
-    return ms > 60000 ? 60000 : (uint64_t)ms;
-}
-
-void or_http_wait(uint64_t ms) {
-    struct timespec t = { ms / 1000, (ms % 1000) * 1000000 };
-    while (nanosleep(&t, &t) && errno == EINTR) {}
 }

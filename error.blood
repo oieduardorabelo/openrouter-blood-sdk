@@ -1,0 +1,81 @@
+namespace openrouter
+
+pub enum Error {
+    InvalidConfig
+    Transport { code: i64 }
+    Timeout
+    /// The enclosing task scope was cancelled. OpenRouter may still bill the request.
+    Cancelled
+    Api { status: u64, body: str, headers: Headers }
+    UnexpectedContent
+    TooLarge
+    Decode
+    Interrupted
+    Stream { message: str }
+}
+
+@derive(std.Json)
+priv struct ApiProblem { message: Option<str> }
+
+@derive(std.Json)
+priv struct ApiReply { error: Option<ApiProblem> }
+
+/// One readable line. It can quote text from OpenRouter, but never headers or a raw body.
+pub fn Error.message(e: Error) -> str {
+    match e {
+        .InvalidConfig => "Invalid client or chat settings",
+        .Transport { code } => transport_message(code),
+        .Timeout => "Timed out. Raise Client.timeout_ms for slow models",
+        .Cancelled => "Cancelled",
+        .Api { status, body, .. } => {
+            let detail = api_message(body)
+            if detail.is_empty() { "OpenRouter returned HTTP $status" } else { "OpenRouter returned HTTP $status: $detail" }
+        },
+        .UnexpectedContent => "OpenRouter returned an unexpected content type",
+        .TooLarge => "The response is too large",
+        .Decode => "Could not decode the response",
+        .Interrupted => "The stream ended early",
+        .Stream { message } => "OpenRouter stopped the stream: $message"
+    }
+}
+
+/// `"$e"` gives the readable line. An uncaught failure does not: Blood dumps every field, body and headers included.
+impl std.Show for Error {
+    fn show(e: Error, mut out: str) { out.push(e.message()) }
+}
+
+priv fn transport_message(code: i64) -> str {
+    match code {
+        6 => "Could not resolve the host name",
+        7 => "Could not connect",
+        60 => "Could not verify the TLS certificate",
+        _ => "Network error (libcurl code $code)"
+    }
+}
+
+priv fn api_message(body: str) -> str {
+    let reply = try std.json.decode<ApiReply>(body)
+    if reply is .Ok(found) && found.error is .Some(problem) { return problem.message.clone() ?? "" }
+    ""
+}
+
+test "messages are readable and hide raw bodies and headers" {
+    let headers = parse_headers("set-cookie:secret\n")
+    let limited = Error.Api { status: 429, body: "{\"error\":{\"message\":\"Slow down\",\"code\":429}}", headers: headers.clone() }
+    assert limited.message() == "OpenRouter returned HTTP 429: Slow down"
+    assert "$limited" == limited.message()
+    for body in ["<html>secret</html>", "{\"error\":null}", "{}", ""] {
+        assert Error.Api { status: 502, body: body.clone(), headers: headers.clone() }.message() == "OpenRouter returned HTTP 502"
+    }
+    assert Error.Transport { code: 7 }.message() == "Could not connect"
+    assert Error.Transport { code: 35 }.message().contains("35")
+}
+
+priv fn retryable(e: Error) -> bool {
+    match e {
+        .Api { status, .. } => status >= 500 && status < 600,
+        .Transport(code) => code == 6 || code == 7 || code == 52 || code == 55 || code == 56,
+        _ => false
+    }
+}
+

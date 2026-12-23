@@ -32,25 +32,23 @@ let chat = openrouter.Chat.prompt("liquid/lfm-3-1.7b:free", "Look up Earth.")
 chat.tool("lookup", "Look up a planet by name", schema)
 chat.tool_choice = .Some("required")
 let response = client.chat(chat)?
-if !response.choices.is_empty() {
-    let calls = response.choices[0].message.tool_calls ?? []
-    if !calls.is_empty() {
-        chat.assistant_calls(calls)
-        for call in calls {
-            let planet = call.decode<Planet>()?
-            if call.function.name == "lookup" && planet.name == "Earth" {
-                chat.tool_result(call.id, "Earth has one moon.")
-            } else {
-                chat.tool_result(call.id, "Unknown request")
-            }
+let calls = response.tool_calls()
+if !calls.is_empty() {
+    chat.assistant_calls(calls)
+    for call in calls {
+        let planet = call.decode<Planet>()?
+        if call.function.name == "lookup" && planet.name == "Earth" {
+            chat.tool_result(call.id, "Earth has one moon.")
+        } else {
+            chat.tool_result(call.id, "Unknown request")
         }
-        chat.tool_choice = .Some("none")
-        let answer = client.chat(chat)?
     }
+    chat.tool_choice = .Some("none")
+    let answer = client.chat(chat)?
 }
 ```
 
-The application decides which functions to execute. Validate the name and arguments before taking action. For streamed calls, create one `openrouter.ToolCalls.new()` per choice. Push each item in `choice.delta.tool_calls` in arrival order. Handle errors inside the callback and call `finish()?` after the stream. The [HTTP tests](../tests/http/tests.blood) show this pattern.
+The application decides which functions to execute. Validate the name and arguments before taking action. For streamed calls, create one `openrouter.ToolCalls.new()` per choice. Push each item in `choice.delta.tool_calls` in arrival order. Call `finish()?` after the stream. It reports incomplete or out-of-order calls. The [HTTP tests](../tests/http/tests.blood) show this pattern.
 
 ## Multimodal input
 

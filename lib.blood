@@ -80,7 +80,7 @@ priv fn catalog_path(f: Filters) -> str {
     p
 }
 
-pub fn Client.list_models(c: Client, filters: Filters) -> Models needs { Native } fails { Error } {
+pub fn Client.list_models(c: Client, filters: Filters) -> Models needs { Transport, std.sys.Clock } fails { Error } {
     let received = request(c, catalog_path(filters), "", "", false, { _ => .Ok(true) })?
     let models = try { std.json.decode<Models>(received.text)? } catch { std.json.Bad { .. } => fail .Decode }
     models.headers = received.headers.clone()

@@ -31,7 +31,7 @@ pub fn UsageTotals.record(mut totals: UsageTotals, report: Option<Usage>) {
 
 /// Request usage and return the latest snapshot once, even if several events report it.
 pub fn Client.stream_usage(c: Client, chat: Chat, emit: Chunk -> bool) -> Option<Usage>
-    needs { Native } fails { Error } {
+    needs { Transport, std.sys.Clock } fails { Error } {
     let tracked = chat.clone()
     tracked.include_usage = true
     let latest: Option<Usage> = .None

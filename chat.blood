@@ -133,7 +133,13 @@ pub fn Completion.text(reply: Completion) -> Option<str> {
     reply.choices[0].message.content.clone()
 }
 
-pub fn Client.chat(c: Client, chat: Chat) -> Completion needs { Native } fails { Error } {
+/// Function calls of the first choice. Empty when the model made none.
+pub fn Completion.tool_calls(reply: Completion) -> Vec<ToolCall> {
+    if reply.choices.is_empty() { return [] }
+    reply.choices[0].message.tool_calls.clone() ?? []
+}
+
+pub fn Client.chat(c: Client, chat: Chat) -> Completion needs { Transport, std.sys.Clock } fails { Error } {
     let received = request(c, "chat/completions", payload(chat, false)?, chat.metadata, false, { _ => .Ok(true) })?
     let reply = try { std.json.decode<Completion>(received.text)? } catch { std.json.Bad { .. } => fail .Decode }
     reply.headers = received.headers.clone()
@@ -220,4 +226,7 @@ test "empty history and missing reply text" {
         finish_reason: .None
     })
     assert reply.text().is_none()
+    assert reply.tool_calls().is_empty()
+    reply.choices[0].message.tool_calls = .Some([ToolCall { id: "abc", function: Invocation { name: "find", arguments: "{}" } }])
+    assert reply.tool_calls()[0].id == "abc"
 }

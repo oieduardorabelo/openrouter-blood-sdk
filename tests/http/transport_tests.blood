@@ -1,0 +1,97 @@
+namespace http_tests
+
+/// Replies with the request it was given.
+priv layer Echo: openrouter.Transport {
+    fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let method = if request.method is .Get { "GET" } else { "POST" }
+        let auth = request.headers.get("authorization") ?? "none"
+        let head = json_head(200)
+        let _ = receive(head, std.bytes.of_str("{\"data\":[{\"id\":\"$method ${request.url}\",\"name\":\"$auth\"}]}"))
+        head
+    }
+}
+
+/// Fails twice with HTTP 503, then answers. Model ids count the attempts.
+priv layer Flaky: openrouter.Transport {
+    let calls: std.sync.Shared<std.sync.Atomic<u64>> = std.sync.Shared.new_atomic<u64>(0)
+    fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let call = calls.with { n => n.fetch_add(1, .SeqCst) } + 1
+        let head = json_head(if call < 3 { 503 } else { 200 })
+        let _ = receive(head, std.bytes.of_str("{\"data\":[{\"id\":\"$call\",\"name\":\"\"}]}"))
+        head
+    }
+}
+
+/// Streams two events, one per call, and fails if the SDK reads on after asking to stop.
+priv layer Events: openrouter.Transport {
+    fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let head = openrouter.Head { status: 200, headers: openrouter.Headers { items: [
+            openrouter.Header { name: "Content-Type", value: "Text/Event-Stream; charset=utf-8" }
+        ] } }
+        if !receive(head, std.bytes.of_str(delta("one"))) { return head }
+        if !receive(head, std.bytes.of_str("${delta("two")}data: [DONE]\n\n")) { return head }
+        fail .Transport(-1)
+    }
+}
+
+/// Answers without a body.
+priv layer Silent(status: u64): openrouter.Transport {
+    fn send(_request: openrouter.Request, _receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        json_head(status)
+    }
+}
+
+priv fn json_head(status: u64) -> openrouter.Head {
+    openrouter.Head { status, headers: openrouter.Headers { items: [
+        openrouter.Header { name: "content-type", value: JSON }
+    ] } }
+}
+
+test "a custom transport gets the full request" {
+    provide { std.sys.Clock.Test, Echo } {
+        let c = openrouter.Client { key: "fake", base_url: "https://example.org/v1/" }
+        let models = c.list_models(openrouter.Filters { limit: .Some(1), offset: .None })?
+        assert models.data[0].id == "GET https://example.org/v1/models?limit=1"
+        assert models.data[0].name == "Bearer fake"
+        c.key = ""
+        assert c.list_models(openrouter.Filters {})?.data[0].name == "none"
+    }
+}
+
+test "retries work the same on a custom transport, in virtual time" {
+    provide { std.sys.Clock.Test, Flaky } {
+        let c = openrouter.Client { max_retries: 2 }
+        let models = c.list_models(openrouter.Filters {})?
+        assert models.data[0].id == "3"
+        // Backoff is 500 ms, then 1414 ms, each within 25%.
+        let waited = std.sys.Clock.Test.reading() / 1000000
+        assert waited >= 1435 && waited <= 2393
+    }
+}
+
+test "a custom transport streams and stops on request" {
+    provide { std.sys.Clock.Test, Events } {
+        let c = openrouter.Client {}
+        for more in [true, false] {
+            let seen = ""
+            let _ = c.stream(openrouter.Chat.prompt("test/model", QUESTION)) { chunk =>
+                seen.push(chunk.choices[0].delta.content.clone() ?? "")
+                more
+            }?
+            assert seen == (if more { "onetwo" } else { "one" })
+        }
+    }
+}
+
+test "replies without a body keep their status" {
+    provide { std.sys.Clock.Test, Silent(502) } {
+        let result = try openrouter.Client {}.list_models(openrouter.Filters {})
+        assert result is .Err(.Api { status, body, .. }) && status == 502 && body == ""
+    }
+    provide { std.sys.Clock.Test, Silent(200) } {
+        let result = try openrouter.Client {}.list_models(openrouter.Filters {})
+        assert result is .Err(.Decode)
+        let stream = try openrouter.Client {}.stream(openrouter.Chat.prompt("test/model", QUESTION)) { _ => true }
+        assert stream is .Err(.UnexpectedContent)
+    }
+}

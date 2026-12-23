@@ -29,6 +29,17 @@ The chat examples use [blood-dotenv v0.0.5](https://github.com/oieduardorabelo/b
 "$B" run stream.main
 ```
 
+More examples. All but `offline` use free models, which can be rate limited.
+
+| Run | Shows |
+| --- | --- |
+| [`conversation.main`](examples/conversation/main.blood) | System prompt and history |
+| [`json.main`](examples/json/main.blood) | Reply decoded into a struct |
+| [`tools.main`](examples/tools/main.blood) | Function calls and results |
+| [`image.main`](examples/image/main.blood) | Image input |
+| [`cancel.main`](examples/cancel/main.blood) | Stop a request after 2 seconds |
+| [`offline.main`](examples/offline/main.blood) | Fake transport. No key or network |
+
 ## Use the library
 
 See the [example package](examples/chat/package.blood) for a workspace dependency with `allow_ffi: true`. Provide `openrouter.Http` at the application root. The library accepts credentials through `Client.key`. It does not read environment variables.
@@ -85,6 +96,25 @@ Streaming is synchronous. Return false from the callback to close the connection
 The default timeout is 60 seconds for the entire operation. Retries are off by default. Setting `Client.max_retries` above zero enables backoff for HTTP 5xx and selected connection failures, including on billable POSTs. A retry may duplicate a charge. No retries occur after the first stream bytes. This differs from Go's default retry policy.
 
 JSON responses are limited to 32 MiB and SSE events to 1 MiB. HTTP failures expose the status, headers and up to 8 KiB of response text in `Error.Api`. Treat the text and headers as sensitive. Other resources are outside this release.
+
+Print a readable line with `message()`. It can quote OpenRouter's error text, but never headers or a raw body.
+
+```blood
+match (try client.chat(chat)) {
+    .Ok(reply) => std.sys.Stdio.eprintln(reply.text() ?? ""),
+    .Err(e) => std.sys.Stdio.eprintln(e.message())
+}
+```
+
+Catch errors in `main`. For an uncaught one, Blood prints every field, including the response body and headers.
+
+### Custom transport
+
+`openrouter.Http` sends requests with libcurl. To use a fake, a proxy or another HTTP library, write a layer for `openrouter.Transport` and provide it instead. It has one operation, `send`, which makes one attempt. The SDK still handles retries, decoding and the overall deadline. See the [offline example](examples/offline/main.blood).
+
+A transport must enforce `request.timeout_ms` and should fail with `Timeout`, `Cancelled` or `Transport`. Codes follow libcurl, so 6, 7, 52, 55 and 56 can be retried. Requests contain your API key. A custom layer needs no libcurl at run time, but the package still links to it.
+
+Functions that call the SDK need `needs { openrouter.Transport, std.sys.Clock }`. `std.sys.Host` provides the clock.
 
 See [response headers and router metadata](docs/chat.md#response-headers-and-router-metadata) for request IDs, `Retry-After` and routing details.
 

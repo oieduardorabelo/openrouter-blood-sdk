@@ -1,0 +1,44 @@
+namespace openrouter
+
+priv shareable extern service Native {
+    fn open(url: [u8], headers: [u8], body: [u8], timeout: u64) -> std.ffi.MutPtr<u8> = "or_http_open"
+    fn read(handle: std.ffi.MutPtr<u8>, mut out: [u8]) -> i64 = "or_http_read"
+    fn status(handle: std.ffi.MutPtr<u8>) -> u64 = "or_http_status"
+    fn headers(handle: std.ffi.MutPtr<u8>, mut out: [u8]) -> u64 = "or_http_headers"
+    fn close(handle: std.ffi.MutPtr<u8>) = "or_http_close"
+}
+
+priv fn read_headers(h: std.ffi.MutPtr<u8>) -> Headers needs { Native } {
+    let buf = std.bytes.Bytes.new()
+    let size = Native.headers(h, mut buf.slice_mut(0, 0))
+    buf = std.bytes.Bytes.zeroed(size)
+    let _ = Native.headers(h, mut buf.slice_mut(0, size))
+    parse_headers(std.text.from_utf8_lossy(buf.view_of()))
+}
+
+/// The default transport, built on libcurl.
+pub layer Transport.Curl: Transport needs { Native } {
+    fn send(request: Request, receive: (Head, [u8]) -> bool) -> Head fails { Error } {
+        let lines = ""
+        for item in request.headers.items { lines.push("${item.name}: ${item.value}\n") }
+        let h = Native.open(std.bytes.of_str(request.url), std.bytes.of_str(lines),
+                            std.bytes.of_str(request.body), request.timeout_ms)
+        if h.is_null() { fail .Transport(-1) }
+        defer Native.close(h)
+        let buf = std.bytes.Bytes.zeroed(65536)
+        let head: Option<Head> = .None
+        loop {
+            check_cancelled()?
+            let n = Native.read(h, mut buf.slice_mut(0, 65536))
+            if n == -1000 { continue }
+            if n == -28 { fail .Timeout }
+            if n < 0 { fail .Transport(-n) }
+            if head.is_none() { head = .Some(Head { status: Native.status(h), headers: read_headers(h) }) }
+            let .Some(current) = head else { fail .Transport(-1) }
+            if n == 0 || !receive(current, buf.view_range(0, n.to_u64())) { return current.clone() }
+        }
+    }
+}
+
+/// Everything a program needs to reach OpenRouter over HTTPS.
+pub bundle Http = { Native, Transport.Curl }

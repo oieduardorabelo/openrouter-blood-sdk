@@ -1,13 +1,15 @@
 namespace chat
 
-pub fn main() fails { openrouter.Error, dotenv.Error } {
+pub fn main() fails { dotenv.Error } {
     provide { std.sys.Host, openrouter.Http } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
         let client = openrouter.Client { key }
         let prompt = openrouter.Chat.prompt("openrouter/auto", "Say hello in Portuguese.")
-        let reply = client.chat(prompt)?
-        if reply.text() is .Some(text) { std.sys.Stdio.eprintln(text) }
+        match (try client.chat(prompt)) {
+            .Ok(reply) => std.sys.Stdio.eprintln(reply.text() ?? ""),
+            .Err(e) => std.sys.Stdio.eprintln(e.message())
+        }
     }
 }

@@ -286,10 +286,7 @@ test "media, routing, streamed tool calls and final usage" {
                 if chunk.openrouter_metadata is .Some(meta) { strategy = meta.strategy.clone() ?? "" }
                 for choice in chunk.choices {
                     if choice.delta.tool_calls is .Some(parts) {
-                        for part in parts {
-                            let result = try state.push(part)
-                            if result.is_err() { return false }
-                        }
+                        for part in parts { state.push(part) }
                     }
                 }
                 true

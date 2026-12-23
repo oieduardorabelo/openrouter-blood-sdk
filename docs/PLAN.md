@@ -6,7 +6,7 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 ## Roadmap
 
-**Next up** — support custom transports.
+**Next up** — model details and count.
 
 The SDK supports 2 of 216 upstream operations, `Models.List` and `Chat.Send`. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
@@ -43,9 +43,9 @@ See the [chat guide](chat.md) for examples and limits. Local tests cover all fiv
 - [x] Replace Python integration tests with Blood tests
 - [x] Expose response headers and metadata
 - [x] Cancel requests before the first response or between stream events
-- [ ] Support custom transports
-- [ ] Simplify error handling
-- [ ] Add runnable examples for new features
+- [x] Support custom transports
+- [x] Simplify error handling
+- [x] Add runnable examples for new features
 
 ### Phase 4 — Core API coverage
 
