@@ -5,8 +5,9 @@ pub fn main() fails { dotenv.Error } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
+        let model = dotenv.var("OPENROUTER_MODEL_ID")? ?? "deepseek/deepseek-v4.1-flash-1214"
         let client = openrouter.Client { key }
-        let prompt = openrouter.Chat.prompt("openrouter/auto", "Say hello in Portuguese.")
+        let prompt = openrouter.Chat.prompt(model, "Say hello in Portuguese.")
         match (try client.chat(prompt)) {
             .Ok(reply) => std.sys.Stdio.eprintln(reply.text() ?? ""),
             .Err(e) => std.sys.Stdio.eprintln(e.message())

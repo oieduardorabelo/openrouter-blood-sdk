@@ -1,8 +1,8 @@
 namespace stream
 
-priv fn run(client: openrouter.Client)
+priv fn run(client: openrouter.Client, model: str)
     needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
-    let prompt = openrouter.Chat.prompt("openrouter/auto", "Say hello in Portuguese.")
+    let prompt = openrouter.Chat.prompt(model, "Say hello in Portuguese.")
     let _ = client.stream(prompt) { chunk =>
         let open = true
         for choice in chunk.choices {
@@ -18,7 +18,8 @@ pub fn main() fails { dotenv.Error } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
-        let result = try run(openrouter.Client { key })
+        let model = dotenv.var("OPENROUTER_MODEL_ID")? ?? "deepseek/deepseek-v4.1-flash-1214"
+        let result = try run(openrouter.Client { key }, model)
         if result is .Err(e) { std.sys.Stdio.eprintln(e.message()) }
     }
 }

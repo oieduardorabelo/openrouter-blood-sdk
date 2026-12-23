@@ -38,20 +38,23 @@ blood pkg fetch
 blood run models.main
 ```
 
-For [chat](examples/chat/main.blood) and [streaming](examples/stream/main.blood), create a `.env` file in the repo root. Keep it out of Git.
+For the other examples, create a `.env` file in the repo root. Keep it out of Git.
 
 ```dotenv
 OPENROUTER_API_KEY=your-key-here
+OPENROUTER_MODEL_ID=deepseek/deepseek-v4.1-flash-1214
 ```
 
-The chat examples use [blood-dotenv v0.0.5](https://github.com/oieduardorabelo/blood-dotenv/tree/v0.0.5), pinned in `package.lock`. A shell variable takes priority over the file. Run from the repo root. Each call may cost money.
+`OPENROUTER_MODEL_ID` is optional and sets the model for `chat`, `stream` and `image`. The default is the cheap paid model above. `image` needs a model that accepts images.
+
+The examples use [blood-dotenv v0.0.5](https://github.com/oieduardorabelo/blood-dotenv/tree/v0.0.5), pinned in `package.lock`. A shell variable takes priority over the file. Run from the repo root. Each call may cost money.
 
 ```sh
 blood run chat.main
 blood run stream.main
 ```
 
-More examples. All but `offline` use free models, which can be rate limited.
+More examples. `conversation`, `json`, `tools` and `cancel` use free models, which can be rate limited.
 
 | Run | Shows |
 | --- | --- |
