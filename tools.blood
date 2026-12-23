@@ -1,0 +1,119 @@
+namespace openrouter
+
+@derive(std.Json)
+pub struct Function {
+    name: str
+    @std.Json(omit_empty) description: str = ""
+    @std.Json(raw) parameters: str
+    @std.Json(omit_empty) strict: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct Tool {
+    @std.Json(rename: "type") kind: str = "function"
+    function: Function
+}
+
+@derive(std.Json)
+pub struct Invocation { name: str, arguments: str }
+
+@derive(std.Json)
+pub struct ToolCall {
+    id: str
+    @std.Json(rename: "type") kind: str = "function"
+    function: Invocation
+}
+
+pub fn ToolCall.decode<T: std.Json>(call: ToolCall) -> T fails { Error } {
+    try { std.json.decode<T>(call.function.arguments)? } catch { std.json.Bad { .. } => fail .Decode }
+}
+
+pub fn Chat.tool(mut chat: Chat, name: str, description: str, parameters: str) {
+    chat.tools.push(Tool { function: Function {
+        name: name.clone(), description: description.clone(), parameters: parameters.clone()
+    } })
+}
+
+pub fn Chat.assistant_calls(mut chat: Chat, calls: Vec<ToolCall>) {
+    chat.messages.push(Message { role: "assistant", content: "", tool_calls: calls.clone() })
+}
+
+pub fn Chat.tool_result(mut chat: Chat, id: str, content: str) {
+    chat.messages.push(Message { role: "tool", content: content.clone(), tool_call_id: id.clone() })
+}
+
+priv fn check_tools(chat: Chat) fails { Error } {
+    for tool in chat.tools {
+        if tool.kind != "function" || tool.function.name.is_empty() || !object_json(tool.function.parameters) {
+            fail .InvalidConfig
+        }
+    }
+    if chat.tool_choice is .Some(choice) {
+        if choice != "none" && choice != "auto" && choice != "required" { fail .InvalidConfig }
+        if choice == "required" && chat.tools.is_empty() { fail .InvalidConfig }
+    }
+}
+
+@derive(std.Json)
+pub struct FunctionDelta { name: Option<str>, arguments: Option<str> }
+
+@derive(std.Json)
+pub struct ToolDelta { index: u64, id: Option<str>, function: Option<FunctionDelta> }
+
+/// Keep a separate accumulator for each streamed choice.
+pub struct ToolCalls { priv calls: Vec<ToolCall> = [] }
+
+pub fn ToolCalls.push(mut state: ToolCalls, part: ToolDelta) fails { Error } {
+    let i = part.index
+    if i > state.calls.len() { fail .Decode }
+    if i == state.calls.len() {
+        state.calls.push(ToolCall { id: "", function: Invocation { name: "", arguments: "" } })
+    }
+    if part.id is .Some(id) { state.calls[i].id = id.clone() }
+    if part.function is .Some(f) {
+        if f.name is .Some(name) { state.calls[i].function.name.push(name) }
+        if f.arguments is .Some(args) { state.calls[i].function.arguments.push(args) }
+    }
+}
+
+pub fn ToolCalls.finish(state: ToolCalls) -> Vec<ToolCall> fails { Error } {
+    for call in state.calls {
+        if call.id.is_empty() || call.function.name.is_empty() || !object_json(call.function.arguments) { fail .Decode }
+    }
+    state.calls.clone()
+}
+
+test "function calls and matching results round trip" {
+    let chat = Chat.prompt("test", "Look up Earth.")
+    chat.tool("find", "Search", "{\"type\":\"object\"}")
+    chat.tool_choice = .Some("required")
+    let body = payload(chat, false)?
+    assert body.contains("\"parameters\":{\"type\":\"object\"}")
+    assert body.contains("\"tool_choice\":\"required\"")
+    let reply = std.json.decode<Reply>("{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"id\":\"abc\",\"type\":\"function\",\"function\":{\"name\":\"find\",\"arguments\":\"{}\"}}]}")?
+    let calls = reply.tool_calls ?? []
+    assert calls[0].function.name == "find"
+    chat.assistant_calls(calls)
+    chat.tool_result(calls[0].id, "Earth")
+    let next = payload(chat, true)?
+    assert next.contains("\"tool_call_id\":\"abc\"")
+    assert next.contains("\"tool_calls\":[")
+}
+
+test "assemble interleaved streamed function calls" {
+    let state = ToolCalls {}
+    for i in 0..2 {
+        state.push(ToolDelta { index: i, id: .Some("call$i"), function: .Some(FunctionDelta {
+            name: .Some("lookup"), arguments: .Some("{")
+        }) })?
+    }
+    for i in [1u64, 0] {
+        state.push(ToolDelta { index: i, id: .None, function: .Some(FunctionDelta {
+            name: .None, arguments: .Some("\"data\":[]}")
+        }) })?
+    }
+    let calls = state.finish()?
+    assert calls[1].id == "call1"
+    let args = calls[0].decode<Models>()?
+    assert args.data.is_empty()
+}

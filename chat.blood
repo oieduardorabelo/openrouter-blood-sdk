@@ -1,7 +1,12 @@
 namespace openrouter
 
 @derive(std.Json)
-pub struct Message { role: str, content: str }
+pub struct Message {
+    role: str
+    content: str
+    @std.Json(omit_empty) tool_calls: Vec<ToolCall> = []
+    @std.Json(omit_empty) tool_call_id: str = ""
+}
 
 pub struct Chat {
     model: str
@@ -9,6 +14,9 @@ pub struct Chat {
     fallbacks: Vec<str> = []
     provider: Option<Provider> = .None
     reasoning: Option<Reasoning> = .None
+    tools: Vec<Tool> = []
+    tool_choice: Option<str> = .None
+    parallel_tool_calls: Option<bool> = .None
     metadata: str = ""
     temperature: Option<f64> = .None
     max_tokens: Option<u64> = .None
@@ -55,6 +63,9 @@ priv struct Payload {
     @std.Json(omit_empty) reasoning: Option<Reasoning>
     messages: Vec<Message>
     stream: bool
+    @std.Json(omit_empty) tools: Vec<Tool>
+    @std.Json(omit_empty) tool_choice: Option<str>
+    @std.Json(omit_empty) parallel_tool_calls: Option<bool>
     @std.Json(omit_empty) temperature: Option<f64>
     @std.Json(omit_empty) max_completion_tokens: Option<u64>
     @std.Json(omit_empty) top_p: Option<f64>
@@ -63,6 +74,7 @@ priv struct Payload {
 }
 
 priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
+    check_tools(chat)?
     if chat.response_format is .Some(format) { check_format(format)? }
     if chat.messages.is_empty() { fail .InvalidConfig }
     if chat.temperature is .Some(t) && !(t >= 0.0 && t <= 2.0) { fail .InvalidConfig }
@@ -76,6 +88,9 @@ priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
         reasoning: chat.reasoning.clone()
         messages: chat.messages.clone()
         stream
+        tools: chat.tools.clone()
+        tool_choice: chat.tool_choice.clone()
+        parallel_tool_calls: chat.parallel_tool_calls
         temperature: chat.temperature
         max_completion_tokens: chat.max_tokens
         top_p: chat.top_p
@@ -93,7 +108,7 @@ pub struct Usage {
 }
 
 @derive(std.Json)
-pub struct Reply { role: str, content: Option<str>, reasoning: Option<str> }
+pub struct Reply { role: str, content: Option<str>, reasoning: Option<str>, tool_calls: Option<Vec<ToolCall>> = .None }
 
 @derive(std.Json)
 pub struct Choice { index: u64, message: Reply, finish_reason: Option<str> }

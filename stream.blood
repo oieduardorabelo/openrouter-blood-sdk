@@ -1,7 +1,7 @@
 namespace openrouter
 
 @derive(std.Json)
-pub struct Delta { role: Option<str>, content: Option<str>, reasoning: Option<str> }
+pub struct Delta { role: Option<str>, content: Option<str>, reasoning: Option<str>, tool_calls: Option<Vec<ToolDelta>> = .None }
 
 @derive(std.Json)
 pub struct StreamChoice { index: u64, delta: Delta, finish_reason: Option<str> }
