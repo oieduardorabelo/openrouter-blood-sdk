@@ -57,6 +57,37 @@ test "a custom transport gets the full request" {
     }
 }
 
+/// Reports the call, waits for the caller to be cancelled, then fails in a way that asks for a retry.
+priv layer FailOnceCancelled(called: std.sync.WaitFlag): openrouter.Transport {
+    fn send(_request: openrouter.Request, _receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        called.notify_all()
+        while !std.tasks.scope_cancelled() {}
+        json_head(503)
+    }
+}
+
+priv fn list_until_cancelled(called: std.sync.WaitFlag) -> bool needs { std.tasks.Tasks, std.sys.Clock } {
+    provide { FailOnceCancelled(called) } {
+        scope {
+            let token = std.tasks.scope_token()
+            let canceller = fork { cancel_when(called, token) }
+            let result = try openrouter.Client { max_retries: 1 }.list_models(openrouter.Filters {})
+            let seen = std.tasks.Task.join_ok(move canceller)
+            seen && result is .Err(.Cancelled)
+        }
+    }
+}
+
+test "cancellation interrupts retry backoff" {
+    provide { std.sys.Clock.Test, std.tasks.PoolTasks } {
+        let called = std.sync.WaitFlag.new()
+        defer std.sync.WaitFlag.close(move called)
+        let start = std.sys.Clock.now()
+        assert list_until_cancelled(called)
+        assert std.sys.Clock.now() == start
+    }
+}
+
 test "retries work the same on a custom transport, in virtual time" {
     provide { std.sys.Clock.Test, Flaky } {
         let c = openrouter.Client { max_retries: 2 }

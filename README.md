@@ -9,10 +9,10 @@ Tested on macOS with Blood 0.0.19 (54f5e63e) and libcurl 8.7.1. Building require
 ## Install
 
 ```sh
-blood pkg add github:oieduardorabelo/openrouter-blood-sdk@v0.1.0 --name openrouter --allow-ffi
+blood pkg add github:oieduardorabelo/openrouter-blood-sdk@v0.1.0 --name openrouter --caps Clock --allow-ffi
 ```
 
-`--allow-ffi` is needed because the SDK calls libcurl.
+The SDK uses the clock for timeouts and retries, and `--allow-ffi` lets it call libcurl.
 
 ## Examples
 

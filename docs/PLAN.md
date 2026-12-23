@@ -178,4 +178,4 @@ blood build compat.main -o .blood/compat
 
 Accepted differences and their reasons are in `intended` in `main.go`. An entry that no longer happens fails the run. Error replies, retries and fields that Blood does not offer are not compared.
 
-Run Blood check, test and lint from the package root in CI. Compile examples and verify regeneration leaves a clean tree. Require a fixture for every method and error tests per response family. Report missing methods by resource and operation. Count 216 methods and 214 distinct method/path pairs at this tag. On upgrades, diff the schema and inventory before updating these counts.
+Run Blood check, test and lint from the package root in CI. Before a tag, install the package in a new app outside this repo and run `blood check` there. Some rules only apply to fetched packages. Compile examples and verify regeneration leaves a clean tree. Require a fixture for every method and error tests per response family. Report missing methods by resource and operation. Count 216 methods and 214 distinct method/path pairs at this tag. On upgrades, diff the schema and inventory before updating these counts.

@@ -208,16 +208,3 @@ priv fn pause(ms: u64) needs { std.sys.Clock } fails { Error } {
         std.sys.Clock.sleep(std.time.millis(std.num.min(end - now, 50).to_i64()))
     }
 }
-
-test "cancellation interrupts retry backoff" {
-    provide { std.sys.Host, std.tasks.PoolTasks } {
-        scope {
-            std.tasks.scope_token().cancel()
-            let start = now_ms()
-            let result = try pause(10000)
-            assert result is .Err(.Cancelled)
-            assert now_ms() - start < 5000
-        }
-        assert (try pause(1)).is_ok()
-    }
-}
