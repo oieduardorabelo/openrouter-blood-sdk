@@ -142,3 +142,10 @@ Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The 
 .blood/live stream
 .blood/live image
 ```
+
+`api` prints a generation ID. After a few minutes, use it to check generations. `feedback` sends real feedback to OpenRouter.
+
+```sh
+.blood/live generation ID
+.blood/live feedback ID
+```

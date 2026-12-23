@@ -14,6 +14,11 @@ priv fn check_api(settings: openrouter.Client) needs { openrouter.Transport, std
     if providers.is_empty() || zdr.is_empty() { fail .Decode }
     std.sys.Stdio.eprintln("catalog passed, $count models, ${providers.len()} providers, ${zdr.len()} ZDR endpoints")
 
+    let embedders = client.list_embedding_models()?
+    let rerankers = client.list_rerank_models()?
+    if embedders.data.is_empty() || rerankers.data.is_empty() { fail .Decode }
+    std.sys.Stdio.eprintln("model lists passed, ${embedders.data.len()} embedding, ${rerankers.data.len()} rerank")
+
     let _ = client.get_credits()?
     std.sys.Stdio.eprintln("credits passed")
 
@@ -63,4 +68,20 @@ priv fn check_generation(client: openrouter.Client, id: str) needs { openrouter.
     let generation = client.get_generation(id)?
     if generation.id != id || generation.total_cost <= 0.0 || generation.tokens_prompt.is_none() { fail .Decode }
     std.sys.Stdio.eprintln("generation passed, cost ${generation.total_cost}")
+
+    // Depends on the account's privacy settings, so an API error is reported and not fatal.
+    match (try client.get_generation_content(id)) {
+        .Ok(content) => {
+            let input = content.input is .Some(found) && (found.prompt.is_some() || found.messages.is_some())
+            let output = content.output is .Some(found) && found.completion.is_some()
+            std.sys.Stdio.eprintln("generation content passed, input $input, output $output")
+        },
+        .Err(e) => skip("generation content", e)?
+    }
+}
+
+/// Sends real feedback to OpenRouter. Needs a management key.
+priv fn check_feedback(client: openrouter.Client, id: str) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    if !client.send_feedback(openrouter.Feedback { generation_id: id.clone(), category: .Other, comment: "SDK test, please ignore" })? { fail .Decode }
+    std.sys.Stdio.eprintln("feedback passed")
 }
