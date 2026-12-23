@@ -1,7 +1,33 @@
 namespace openrouter
 
 @derive(std.Json)
-pub struct Model { id: str, name: str, context_length: Option<u64> }
+pub struct Pricing {
+    prompt: str
+    completion: str
+    request: Option<str>
+    input_cache_read: Option<str>
+    input_cache_write: Option<str>
+}
+
+@derive(std.Json)
+pub struct Architecture {
+    input_modalities: Vec<str>
+    output_modalities: Vec<str>
+    tokenizer: Option<str>
+}
+
+@derive(std.Json)
+pub struct Model {
+    id: str
+    name: str
+    context_length: Option<u64>
+    description: Option<str>
+    canonical_slug: Option<str>
+    created: Option<u64>
+    supported_parameters: Option<Vec<str>>
+    pricing: Option<Pricing>
+    architecture: Option<Architecture>
+}
 
 @derive(std.Json)
 pub struct Models { data: Vec<Model> }

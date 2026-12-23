@@ -2,6 +2,9 @@
 import json
 import os
 import subprocess
+import ssl
+import tempfile
+import time
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -54,6 +57,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/v1/models?limit=5":
             return self.reply(json.dumps({"data": [{"id": "test/model", "name": "A",
                                                    "extra": "x" * 150000}]}).encode())
+        if self.path.startswith("/slow/"):
+            time.sleep(2)
+            return
         if self.path.startswith("/bad/"):
             return self.reply(b"invalid")
         if self.path.startswith("/mime/"):
@@ -93,6 +99,28 @@ class SDK(unittest.TestCase):
         result = self.call(mode="chat")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Olá".encode(), result.stderr)
+
+    def test_timeout(self):
+        env = self.environment("/slow", "fake")
+        env["OPENROUTER_TIMEOUT_MS"] = "100"
+        result = subprocess.run([".blood/demo"], env=env, capture_output=True, timeout=1.5)
+        self.assertGreater(result.returncode, 0, result.stderr)
+
+    def test_untrusted_certificate(self):
+        with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0), Handler) as tls:
+            cert, key = tmp + "/cert.pem", tmp + "/key.pem"
+            subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                            "-subj", "/CN=127.0.0.1", "-keyout", key, "-out", cert],
+                           capture_output=True, check=True)
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(cert, key)
+            tls.socket = context.wrap_socket(tls.socket, server_side=True)
+            threading.Thread(target=tls.serve_forever, daemon=True).start()
+            env = self.environment("", "fake")
+            env["OPENROUTER_BASE_URL"] = f"https://127.0.0.1:{tls.server_port}/api/v1"
+            result = subprocess.run([".blood/demo"], env=env, capture_output=True, timeout=5)
+            tls.shutdown()
+            self.assertGreater(result.returncode, 0, result.stderr)
 
     def test_models(self):
         result = self.call()
