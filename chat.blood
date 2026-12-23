@@ -1,0 +1,51 @@
+namespace openrouter
+
+@derive(std.Json)
+pub struct Message { role: str, content: str }
+
+pub struct Chat {
+    model: str
+    messages: Vec<Message>
+    metadata: str = ""
+}
+
+@derive(std.Json)
+struct Payload { model: str, messages: Vec<Message>, stream: bool }
+
+fn payload(chat: Chat, stream: bool) -> str {
+    std.json.encode(Payload { model: chat.model.clone(), messages: chat.messages.clone(), stream })
+}
+
+@derive(Copy, std.Json)
+pub struct Usage {
+    prompt_tokens: u64
+    completion_tokens: u64
+    total_tokens: u64
+    cost: Option<f64>
+}
+
+@derive(std.Json)
+pub struct Reply { role: str, content: Option<str>, reasoning: Option<str> }
+
+@derive(std.Json)
+pub struct Choice { index: u64, message: Reply, finish_reason: Option<str> }
+
+@derive(std.Json)
+pub struct Completion {
+    id: str
+    model: str
+    choices: Vec<Choice>
+    usage: Option<Usage>
+}
+
+pub fn Client.chat(c: Client, chat: Chat) -> Completion needs { Native } fails { Error } {
+    let text = request(c, "chat/completions", payload(chat, false), chat.metadata, false, { _ => .Ok(true) })?
+    try { std.json.decode<Completion>(text)? } catch { std.json.Bad { .. } => fail .Decode }
+}
+
+test "text messages round trip" {
+    let chat = Chat { model: "test", messages: [Message { role: "user", content: "Olá\n\"hello\"" }] }
+    let parsed = std.json.decode<Payload>(payload(chat, false))?
+    assert parsed.messages[0].content == chat.messages[0].content
+    assert !parsed.stream
+}

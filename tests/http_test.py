@@ -14,6 +14,21 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self):
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        expected = {"model": "test/model", "stream": False,
+                    "messages": [{"role": "user", "content": "Say hello in Portuguese."}]}
+        if (self.path != "/api/v1/chat/completions" or
+                self.headers.get("Content-Type") != "application/json" or
+                self.headers.get("Authorization") != "Bearer fake" or payload != expected):
+            return self.reply(b"{}", 400)
+        self.reply(json.dumps({
+            "id": "gen", "model": "test/model",
+            "choices": [{"index": 0, "finish_reason": "stop",
+                         "message": {"role": "assistant", "content": "Olá"}}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6, "cost": 0.01}
+        }).encode())
+
     def do_GET(self):
         if self.headers.get("Authorization") != "Bearer fake":
             return self.reply(b"{}", 401)
@@ -29,9 +44,14 @@ class Handler(BaseHTTPRequestHandler):
 
 class SDK(unittest.TestCase):
     def call(self, path="/api/v1", key="fake", mode="models"):
-        env = dict(os.environ, OPENROUTER_API_KEY=key,
+        env = dict(os.environ, OPENROUTER_API_KEY=key, OPENROUTER_MODEL="test/model",
                    OPENROUTER_BASE_URL=f"http://127.0.0.1:{server.server_port}{path}")
         return subprocess.run([".blood/demo", mode], env=env, capture_output=True, timeout=5)
+
+    def test_chat(self):
+        result = self.call(mode="chat")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Olá".encode(), result.stderr)
 
     def test_models(self):
         result = self.call()

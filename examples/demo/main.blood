@@ -6,6 +6,18 @@ pub fn main() fails { openrouter.Error } {
             key: std.sys.Env.var("OPENROUTER_API_KEY") ?? ""
             base_url: std.sys.Env.var("OPENROUTER_BASE_URL") ?? "https://openrouter.ai/api/v1"
         }
+        let mode = std.sys.Env.arg(0) ?? "models"
+        if mode == "chat" {
+            let chat = openrouter.Chat {
+                model: std.sys.Env.var("OPENROUTER_MODEL") ?? "openrouter/auto"
+                messages: [openrouter.Message { role: "user", content: "Say hello in Portuguese." }]
+            }
+            let result = c.chat(chat)?
+            for choice in result.choices {
+                if choice.message.content is .Some(text) { std.sys.Stdio.eprintln(text) }
+            }
+            return
+        }
         let models = c.list_models(openrouter.Filters { limit: .Some(5) })?
         for m in models.data { std.sys.Stdio.eprintln(m.id) }
     }
