@@ -1,0 +1,99 @@
+namespace openrouter
+
+/// Supported values differ per model. See `list_video_models`.
+pub struct VideoRequest {
+    model: str
+    /// Optional for some models when images are given.
+    prompt: str = ""
+    /// Seconds.
+    duration: Option<u64> = .None
+    size: str = ""
+    resolution: str = ""
+    aspect_ratio: str = ""
+    generate_audio: Option<bool> = .None
+    seed: Option<u64> = .None
+    /// URLs or data URIs of images.
+    first_frame: str = ""
+    last_frame: str = ""
+    references: Vec<str> = []
+    provider: Option<Provider> = .None
+    /// Set a unique value to make retries safe. The same request then returns the first job.
+    idempotency_key: str = ""
+}
+
+@derive(std.Json)
+priv struct VideoPayload {
+    model: str
+    @std.Json(omit_empty) prompt: str
+    @std.Json(omit_empty) duration: Option<u64>
+    @std.Json(omit_empty) size: str
+    @std.Json(omit_empty) resolution: str
+    @std.Json(omit_empty) aspect_ratio: str
+    @std.Json(omit_empty) generate_audio: Option<bool>
+    @std.Json(omit_empty) seed: Option<u64>
+    @std.Json(omit_empty) frame_images: Vec<ImagePart>
+    @std.Json(omit_empty) input_references: Vec<ImagePart>
+    @std.Json(omit_empty) provider: Option<Provider>
+}
+
+@derive(std.Json, Copy)
+pub struct VideoUsage { cost: Option<f64> }
+
+@derive(std.Json)
+pub struct VideoJob {
+    id: str
+    /// Raw status from OpenRouter. `state()` is easier to use.
+    status: str
+    error: Option<str>
+    /// From 0 to 100, or empty when the provider reports none.
+    progress: Option<f64>
+    generation_id: Option<str>
+    /// Links that work without a key until they expire. Treat them as secrets.
+    urls: Option<Vec<str>>
+    usage: Option<VideoUsage>
+}
+
+pub fn VideoJob.state(job: VideoJob) -> JobState { job_state(job.status) }
+
+/// Starts a job and returns at once. Poll it with `get_video`.
+pub fn Client.create_video(c: Client, request: VideoRequest) -> VideoJob needs { Transport, std.sys.Clock } fails { Error } {
+    if request.model.trim().is_empty() || request.duration is .Some(0) { fail .InvalidConfig }
+    let frames = Vec.new<ImagePart>()
+    for (kind, url) in [("first_frame", request.first_frame.clone()), ("last_frame", request.last_frame.clone())] {
+        if !url.is_empty() {
+            frames.push(ImagePart { kind: "image_url", image_url: MediaURL { url: url.clone() }, frame_type: kind.clone() })
+        }
+    }
+    let body = std.json.encode(VideoPayload {
+        model: request.model.clone()
+        prompt: request.prompt.clone()
+        duration: request.duration
+        size: request.size.clone()
+        resolution: request.resolution.clone()
+        aspect_ratio: request.aspect_ratio.clone()
+        generate_audio: request.generate_audio
+        seed: request.seed
+        frame_images: frames
+        input_references: image_parts(request.references)
+        provider: request.provider.clone()
+    })
+    let received = perform(c, Call {
+        method: .Post, path: "videos", body: std.bytes.of_str(body), idempotency_key: request.idempotency_key.clone()
+    })?
+    parse<VideoJob>(received.text)?
+}
+
+pub fn Client.get_video(c: Client, id: str) -> VideoJob needs { Transport, std.sys.Clock } fails { Error } {
+    parse<VideoJob>(send(c, "videos/${segment(id)?}", "")?.text)?
+}
+
+/// Calls `receive` with each part of a finished video. `index` is 0 unless the job made several.
+/// Return false to stop early. Returns the response headers.
+pub fn Client.download_video(c: Client, id: str, index: u64, receive: [u8] -> bool) -> Headers
+    needs { Transport, std.sys.Clock } fails { Error } {
+    download(c, Call { path: "videos/${segment(id)?}/content?index=$index", expect: .Bytes { kind: "" } }, receive)?
+}
+
+pub fn Client.list_video_models(c: Client) -> MediaModels needs { Transport, std.sys.Clock } fails { Error } {
+    fetch_media_models(c, "videos/models")?
+}

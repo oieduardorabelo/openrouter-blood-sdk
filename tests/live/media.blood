@@ -1,0 +1,36 @@
+namespace live
+
+/// Free checks only: model lists, a small upload that is deleted again, and the batch list.
+priv fn check_media(client: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let counts = [
+        client.list_image_models()?.data.len(), client.list_speech_models()?.data.len()
+        client.list_transcription_models()?.data.len(), client.list_video_models()?.data.len()
+    ]
+    for count in counts { if count == 0 { fail .Decode } }
+    std.sys.Stdio.eprintln("model lists passed, ${counts[0]} image, ${counts[1]} speech, ${counts[2]} transcription, ${counts[3]} video")
+    let _ = client.list_batches("")?
+    std.sys.Stdio.eprintln("batch list passed")
+
+    // The first count for an account can take a while and returns 503 until then.
+    match (try client.get_storage_usage()) {
+        .Ok(_) => std.sys.Stdio.eprintln("storage usage passed"),
+        .Err(e) => skip("storage usage", e)?
+    }
+    let content = std.bytes.of_str("Blood SDK test file. Safe to delete.\n")
+    let file = client.upload_file("blood-sdk-test.txt", content)?
+    let result = try check_file(client, file.id, content)
+    client.delete_file(file.id)?
+    result?
+    if !((try client.get_file(file.id)) is .Err(.Api { status: 404, .. })) { fail .Decode }
+    std.sys.Stdio.eprintln("file upload, list and delete passed")
+}
+
+priv fn check_file(client: openrouter.Client, id: str, content: [u8]) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let info = client.get_file(id)?
+    if info.size_bytes != content.len() || client.list_files("")?.data.is_empty() { fail .Decode }
+    if !info.downloadable { std.sys.Stdio.eprintln("file download NOT verified. The file is not downloadable"); return }
+    let data = Vec.new<u8>()
+    let _ = client.download_file(id) { part => for b in part { data.push(b) }; true }?
+    if data[..] != content { fail .Decode }
+    std.sys.Stdio.eprintln("file download passed")
+}

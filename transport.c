@@ -46,7 +46,7 @@ static int header(Request *r, const char *s) {
     return 1;
 }
 
-Request *or_http_open(const char *url, size_t n, const char *headers, size_t h,
+Request *or_http_open(const char *method, size_t m, const char *url, size_t n, const char *headers, size_t h,
                       const char *body, size_t b, uint64_t timeout) {
     pthread_once(&once, init);
     if (init_result || !n || memchr(url, 0, n) || (h && memchr(headers, 0, h))) return NULL;
@@ -70,9 +70,18 @@ Request *or_http_open(const char *url, size_t n, const char *headers, size_t h,
     SET(WRITEDATA, r);
     SET(USERAGENT, "openrouter-blood/0.1");
     SET(ACCEPT_ENCODING, "");
-    if (b) {
+    int post = m == 4 && !memcmp(method, "POST", 4);
+    if (!post && !(m == 3 && !memcmp(method, "GET", 3))) {
+        char verb[16] = {0};
+        if (m >= sizeof(verb)) goto bad;
+        memcpy(verb, method, m);
+        SET(CUSTOMREQUEST, verb);
+    }
+    /* No 100-continue wait for large bodies, and no default form type for an empty POST. */
+    if (!header(r, "Expect:") || (!b && !header(r, "Content-Type:"))) goto bad;
+    if (post || b) {
         SET(POSTFIELDSIZE_LARGE, (curl_off_t)b);
-        SET(COPYPOSTFIELDS, body);
+        SET(COPYPOSTFIELDS, b ? body : "");
     }
     SET(HTTPHEADER, r->headers);
     if (curl_multi_add_handle(r->multi, r->easy)) goto bad;

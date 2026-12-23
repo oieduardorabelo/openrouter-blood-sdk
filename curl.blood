@@ -1,7 +1,7 @@
 namespace openrouter
 
 priv shareable extern service Native {
-    fn open(url: [u8], headers: [u8], body: [u8], timeout: u64) -> std.ffi.MutPtr<u8> = "or_http_open"
+    fn open(method: [u8], url: [u8], headers: [u8], body: [u8], timeout: u64) -> std.ffi.MutPtr<u8> = "or_http_open"
     fn read(handle: std.ffi.MutPtr<u8>, mut out: [u8]) -> i64 = "or_http_read"
     fn status(handle: std.ffi.MutPtr<u8>) -> u64 = "or_http_status"
     fn headers(handle: std.ffi.MutPtr<u8>, mut out: [u8]) -> u64 = "or_http_headers"
@@ -21,8 +21,8 @@ pub layer Transport.Curl: Transport needs { Native } {
     fn send(request: Request, receive: (Head, [u8]) -> bool) -> Head fails { Error } {
         let lines = ""
         for item in request.headers.items { lines.push("${item.name}: ${item.value}\n") }
-        let h = Native.open(std.bytes.of_str(request.url), std.bytes.of_str(lines),
-                            std.bytes.of_str(request.body), request.timeout_ms)
+        let h = Native.open(std.bytes.of_str(request.method.name()), std.bytes.of_str(request.url), std.bytes.of_str(lines),
+                            request.body, request.timeout_ms)
         if h.is_null() { fail .Transport(-1) }
         defer Native.close(h)
         let buf = std.bytes.Bytes.zeroed(65536)

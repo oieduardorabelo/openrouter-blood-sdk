@@ -70,8 +70,10 @@ priv fn Events.feed(mut s: Events, bytes: [u8], emit: Chunk -> bool) -> bool fai
 pub fn Client.stream(c: Client, chat: Chat, emit: Chunk -> bool) -> Headers
     needs { Transport, std.sys.Clock } fails { Error } {
     let events = Events { line: std.bytes.Bytes.new() }
-    let received = request(c, "chat/completions", payload(chat, true)?, chat.metadata, true,
-                           { bytes => try events.feed(bytes, emit) })?
+    let received = request(c, Call {
+        method: .Post, path: "chat/completions", body: std.bytes.of_str(payload(chat, true)?)
+        metadata: chat.metadata.clone(), expect: .Events
+    }, { bytes => try events.feed(bytes, emit) })?
     received.headers.clone()
 }
 

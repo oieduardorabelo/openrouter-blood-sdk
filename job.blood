@@ -1,0 +1,21 @@
+namespace openrouter
+
+/// Videos and batches run in the background. Poll until the state is no longer `Running`.
+@derive(Copy, std.Eq)
+pub enum JobState {
+    Running
+    Completed
+    /// Failed, cancelled or expired.
+    Failed
+    /// A status this SDK does not know. Read the raw `status` before polling again.
+    Unknown
+}
+
+priv fn job_state(status: str) -> JobState {
+    match status {
+        "pending" | "in_progress" | "validating" | "finalizing" | "cancelling" => .Running,
+        "completed" => .Completed,
+        "failed" | "cancelled" | "expired" => .Failed,
+        _ => .Unknown
+    }
+}

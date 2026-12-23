@@ -140,7 +140,9 @@ pub fn Completion.tool_calls(reply: Completion) -> Vec<ToolCall> {
 }
 
 pub fn Client.chat(c: Client, chat: Chat) -> Completion needs { Transport, std.sys.Clock } fails { Error } {
-    let received = request(c, "chat/completions", payload(chat, false)?, chat.metadata, false, { _ => .Ok(true) })?
+    let received = perform(c, Call {
+        method: .Post, path: "chat/completions", body: std.bytes.of_str(payload(chat, false)?), metadata: chat.metadata.clone()
+    })?
     let reply = parse<Completion>(received.text)?
     reply.headers = received.headers.clone()
     reply

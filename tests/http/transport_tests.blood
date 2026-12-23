@@ -3,10 +3,9 @@ namespace http_tests
 /// Replies with the request it was given.
 priv layer Echo: openrouter.Transport {
     fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
-        let method = if request.method is .Get { "GET" } else { "POST" }
         let auth = request.headers.get("authorization") ?? "none"
         let head = json_head(200)
-        let _ = receive(head, std.bytes.of_str("{\"data\":[{\"id\":\"$method ${request.url}\",\"name\":\"$auth\"}]}"))
+        let _ = receive(head, std.bytes.of_str("{\"data\":[{\"id\":\"${request.method.name()} ${request.url}\",\"name\":\"$auth\"}]}"))
         head
     }
 }

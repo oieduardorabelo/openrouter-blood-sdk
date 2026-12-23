@@ -1,0 +1,83 @@
+namespace openrouter
+
+/// Supported values differ per model. See `list_image_models`.
+pub struct ImageRequest {
+    model: str
+    prompt: str
+    /// Images to edit or follow. Each is a URL or a data URI.
+    references: Vec<str> = []
+    n: Option<u64> = .None
+    size: str = ""
+    resolution: str = ""
+    aspect_ratio: str = ""
+    quality: str = ""
+    background: str = ""
+    output_format: str = ""
+    seed: Option<u64> = .None
+    provider: Option<Provider> = .None
+}
+
+@derive(std.Json)
+priv struct ImagePart {
+    @std.Json(rename: "type") kind: str
+    image_url: MediaURL
+    @std.Json(omit_empty) frame_type: str = ""
+}
+
+priv fn image_parts(urls: Vec<str>) -> Vec<ImagePart> {
+    [ImagePart { kind: "image_url", image_url: MediaURL { url: url.clone() } } for url in urls]
+}
+
+@derive(std.Json)
+priv struct ImagePayload {
+    model: str
+    prompt: str
+    @std.Json(omit_empty) input_references: Vec<ImagePart>
+    @std.Json(omit_empty) n: Option<u64>
+    @std.Json(omit_empty) size: str
+    @std.Json(omit_empty) resolution: str
+    @std.Json(omit_empty) aspect_ratio: str
+    @std.Json(omit_empty) quality: str
+    @std.Json(omit_empty) background: str
+    @std.Json(omit_empty) output_format: str
+    @std.Json(omit_empty) seed: Option<u64>
+    @std.Json(omit_empty) provider: Option<Provider>
+}
+
+/// Holds base64 data or a URL.
+@derive(std.Json)
+pub struct Image { b64_json: Option<str>, url: Option<str>, media_type: Option<str> }
+
+/// The image file. Fails with `Decode` when the reply has only a URL.
+pub fn Image.bytes(image: Image) -> Vec<u8> fails { Error } {
+    let .Some(text) = image.b64_json else { fail .Decode }
+    try { std.enc.base64_decode_vec(std.bytes.of_str(text), .Standard)? } catch { std.Malformed { .. } => fail .Decode }
+}
+
+@derive(std.Json)
+pub struct Images { data: Vec<Image>, usage: Option<Usage>, headers: Headers = Headers {} }
+
+pub fn Client.generate_image(c: Client, request: ImageRequest) -> Images needs { Transport, std.sys.Clock } fails { Error } {
+    if request.model.trim().is_empty() || request.prompt.is_empty() || request.n is .Some(0) { fail .InvalidConfig }
+    let received = send(c, "images", std.json.encode(ImagePayload {
+        model: request.model.clone()
+        prompt: request.prompt.clone()
+        input_references: image_parts(request.references)
+        n: request.n
+        size: request.size.clone()
+        resolution: request.resolution.clone()
+        aspect_ratio: request.aspect_ratio.clone()
+        quality: request.quality.clone()
+        background: request.background.clone()
+        output_format: request.output_format.clone()
+        seed: request.seed
+        provider: request.provider.clone()
+    }))?
+    let images = parse<Images>(received.text)?
+    images.headers = received.headers.clone()
+    images
+}
+
+pub fn Client.list_image_models(c: Client) -> MediaModels needs { Transport, std.sys.Clock } fails { Error } {
+    fetch_media_models(c, "images/models")?
+}

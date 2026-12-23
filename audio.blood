@@ -1,0 +1,132 @@
+namespace openrouter
+
+@derive(std.Json)
+pub struct SpeechRequest {
+    model: str
+    input: str
+    /// Voices differ per model.
+    @std.Json(omit_empty) voice: str = ""
+    /// "mp3", "pcm", "wav", "opus" or "flac". The server picks one when empty.
+    @std.Json(omit_empty) response_format: str = ""
+    @std.Json(omit_empty) speed: Option<f64> = .None
+    @std.Json(omit_empty) instructions: str = ""
+    @std.Json(omit_empty) provider: Option<Provider> = .None
+}
+
+/// Calls `receive` with audio as it arrives. Return false to stop early. Returns the response headers.
+pub fn Client.stream_speech(c: Client, request: SpeechRequest, receive: [u8] -> bool) -> Headers
+    needs { Transport, std.sys.Clock } fails { Error } {
+    if request.model.trim().is_empty() || request.input.is_empty() { fail .InvalidConfig }
+    download(c, Call {
+        method: .Post, path: "audio/speech", body: std.bytes.of_str(std.json.encode(request)), expect: .Bytes { kind: "audio" }
+    }, receive)?
+}
+
+/// A whole audio file. `media_type` is empty when the server sent none.
+pub struct Speech { audio: Vec<u8>, media_type: str, headers: Headers }
+
+pub fn Client.speak(c: Client, request: SpeechRequest) -> Speech needs { Transport, std.sys.Clock } fails { Error } {
+    let data = std.bytes.Bytes.new()
+    let headers = c.stream_speech(request) { part => data.push_bytes(part); true }?
+    Speech { audio: std.bytes.Bytes.into_vec(move data), media_type: headers.get("content-type") ?? "", headers }
+}
+
+pub fn Client.list_speech_models(c: Client) -> MediaModels needs { Transport, std.sys.Clock } fails { Error } {
+    fetch_media_models(c, "audio/speech/models")?
+}
+
+pub enum AudioSource {
+    /// A file's bytes and format, such as "wav" or "mp3".
+    Data { bytes: Vec<u8>, format: str }
+    /// The provider downloads the URL. Only some providers support it.
+    Link { url: str }
+}
+
+pub struct TranscriptionRequest {
+    model: str
+    audio: AudioSource
+    /// Language code, such as "en". Detected when empty.
+    language: str = ""
+    prompt: str = ""
+    /// Ask for duration, segments and words, when the model supports them.
+    verbose: bool = false
+    /// Label speakers.
+    diarize: Option<bool> = .None
+    provider: Option<Provider> = .None
+}
+
+@derive(std.Json)
+priv struct AudioData {
+    @std.Json(omit_empty) data: str = ""
+    @std.Json(omit_empty) format: str = ""
+    @std.Json(omit_empty) url: str = ""
+}
+
+@derive(std.Json)
+priv struct TranscriptionPayload {
+    model: str
+    input_audio: AudioData
+    @std.Json(omit_empty) language: str
+    @std.Json(omit_empty) prompt: str
+    @std.Json(omit_empty) response_format: str
+    @std.Json(omit_empty) diarize: Option<bool>
+    @std.Json(omit_empty) provider: Option<Provider>
+}
+
+/// Times are in seconds. Providers name speakers by number or by label.
+@derive(std.Json)
+pub struct TranscriptionSegment { start: f64, end: f64, text: str, speaker: Option<u64>, speaker_label: Option<str> }
+
+@derive(std.Json)
+pub struct TranscriptionWord { start: f64, end: f64, word: str, speaker: Option<u64>, speaker_label: Option<str> }
+
+@derive(std.Json, Copy)
+pub struct TranscriptionUsage { seconds: Option<f64>, total_tokens: Option<u64>, cost: Option<f64> }
+
+@derive(std.Json)
+pub struct Transcription {
+    text: str
+    language: Option<str>
+    duration: Option<f64>
+    segments: Option<Vec<TranscriptionSegment>>
+    words: Option<Vec<TranscriptionWord>>
+    usage: Option<TranscriptionUsage>
+    headers: Headers = Headers {}
+}
+
+/// Base64 for JSON fields such as `AudioInput.data`.
+pub fn base64(bytes: [u8]) -> str {
+    let out = std.bytes.Bytes.zeroed(std.enc.base64_encoded_len(bytes.len(), .Standard))
+    let _ = std.enc.base64_encode_into(bytes, .Standard, mut out.slice_mut(0, out.len()))
+    out.to_str() ?? ""
+}
+
+pub fn Client.transcribe(c: Client, request: TranscriptionRequest) -> Transcription needs { Transport, std.sys.Clock } fails { Error } {
+    let audio = match request.audio {
+        .Data { bytes, format } => {
+            if bytes.is_empty() || format.is_empty() { fail .InvalidConfig }
+            AudioData { data: base64(bytes), format: format.clone() }
+        },
+        .Link { url } => {
+            if url.is_empty() { fail .InvalidConfig }
+            AudioData { url: url.clone() }
+        }
+    }
+    if request.model.trim().is_empty() { fail .InvalidConfig }
+    let received = send(c, "audio/transcriptions", std.json.encode(TranscriptionPayload {
+        model: request.model.clone()
+        input_audio: audio
+        language: request.language.clone()
+        prompt: request.prompt.clone()
+        response_format: if request.verbose { "verbose_json" } else { "" }
+        diarize: request.diarize
+        provider: request.provider.clone()
+    }))?
+    let result = parse<Transcription>(received.text)?
+    result.headers = received.headers.clone()
+    result
+}
+
+pub fn Client.list_transcription_models(c: Client) -> MediaModels needs { Transport, std.sys.Clock } fails { Error } {
+    fetch_media_models(c, "audio/transcriptions/models")?
+}

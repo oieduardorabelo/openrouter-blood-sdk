@@ -8,9 +8,15 @@ priv fn parse<T: std.Json>(text: str) -> T fails { Error } {
     try { std.json.decode<T>(text)? } catch { std.json.Bad { .. } => fail .Decode }
 }
 
-/// GET when `body` is empty, otherwise POST.
+/// Sends JSON with POST, or GET when `body` is empty.
 priv fn send(c: Client, path: str, body: str) -> Received needs { Transport, std.sys.Clock } fails { Error } {
-    request(c, path, body, "", false, { _ => .Ok(true) })?
+    let method: Method = if body.is_empty() { .Get } else { .Post }
+    perform(c, Call { method, path: path.clone(), body: std.bytes.of_str(body) })?
+}
+
+/// For calls that expect JSON.
+priv fn perform(c: Client, call: Call) -> Received needs { Transport, std.sys.Clock } fails { Error } {
+    request(c, call, { _ => .Ok(true) })?
 }
 
 priv fn fetch<T: std.Json + std.Clone>(c: Client, path: str, body: str) -> T needs { Transport, std.sys.Clock } fails { Error } {
@@ -41,16 +47,23 @@ priv fn param(mut path: str, name: str, value: str) {
     encode(mut path, value)
 }
 
-/// "author/slug" as two encoded path segments. Dots alone would change the route.
+/// "author/slug" as two encoded path segments. A segment of only dots would change the route.
 priv fn model_path(id: str) -> str fails { Error } {
     let parts = id.split("/")
     if parts.len() != 2 { fail .InvalidConfig }
     let path = ""
     for part in parts {
-        if part.is_empty() || part == "." || part == ".." { fail .InvalidConfig }
         if !path.is_empty() { path.push("/") }
-        encode(mut path, part)
+        path.push(segment(part)?)
     }
+    path
+}
+
+/// One encoded path segment.
+priv fn segment(id: str) -> str fails { Error } {
+    if id.is_empty() || id == "." || id == ".." { fail .InvalidConfig }
+    let path = ""
+    encode(mut path, id)
     path
 }
 
@@ -60,4 +73,12 @@ test "model ids become safe paths" {
     for bad in ["", "gpt-4o", "a/", "/b", "a/b/c", "../credits", "a/.."] {
         assert (try model_path(bad)) is .Err(.InvalidConfig)
     }
+}
+
+/// Passes a binary reply to `receive` as it arrives.
+priv fn download(c: Client, call: Call, receive: [u8] -> bool) -> Headers needs { Transport, std.sys.Clock } fails { Error } {
+    request(c, call, { part =>
+        let more: Result<bool, Error> = .Ok(receive(part))
+        more
+    })?.headers.clone()
 }

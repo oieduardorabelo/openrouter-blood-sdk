@@ -8,7 +8,7 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 **Next up** — Responses API.
 
-The SDK supports 16 of 216 upstream operations. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
+The SDK supports 38 of 216 upstream operations. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
 ### Phase 1 — Foundation
 
@@ -61,12 +61,14 @@ See the [chat guide](chat.md) for examples and limits. Local tests cover all fiv
 
 ### Phase 5 — Media and files
 
-- [ ] Image generation
-- [ ] Audio transcription
-- [ ] Text-to-speech
-- [ ] Video generation
-- [ ] File uploads
-- [ ] Batch requests
+- [x] Image generation
+- [x] Audio transcription
+- [x] Text-to-speech
+- [x] Video generation
+- [x] File uploads
+- [x] Batch requests
+
+See the [media guide](media.md) for examples and gaps.
 
 ### Phase 6 — Management APIs
 

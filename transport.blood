@@ -10,15 +10,19 @@ pub struct Client {
 }
 
 @derive(Copy)
-pub enum Method { Get, Post }
+pub enum Method { Get, Post, Delete }
+
+pub fn Method.name(method: Method) -> str {
+    match method { .Get => "GET", .Post => "POST", .Delete => "DELETE" }
+}
 
 /// One HTTP attempt. Headers include the API key.
 pub struct Request {
     method: Method
     url: str
     headers: Headers
-    /// Empty for GET.
-    body: str
+    /// Can hold any bytes. Empty when there is nothing to send.
+    body: Vec<u8>
     /// Time left for this attempt. The transport must enforce it.
     timeout_ms: u64
 }
@@ -30,6 +34,24 @@ pub shareable service Transport {
     /// Make one attempt, without retries. Pass each body part to `receive` as it arrives and stop when it
     /// returns false. Return the status and headers. Report HTTP errors as a normal status, not a failure.
     fn send(request: Request, receive: (Head, [u8]) -> bool) -> Head fails { Error };
+}
+
+/// The reply an endpoint should send. JSON is buffered. Events and bytes go to the caller as they arrive.
+priv enum Expect {
+    Json
+    Events
+    /// `kind` is the content type up to the slash, or empty for any type.
+    Bytes { kind: str }
+}
+
+priv struct Call {
+    method: Method = .Get
+    path: str
+    body: Vec<u8> = []
+    content_type: str = "application/json"
+    metadata: str = ""
+    idempotency_key: str = ""
+    expect: Expect = .Json
 }
 
 priv struct Received { text: str, headers: Headers }
@@ -59,21 +81,22 @@ test "only allow plain HTTP on loopback" {
 
 priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1000000 }
 
-priv fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
-           consume: [u8] -> Result<bool, Error>) -> Received needs { Transport, std.sys.Clock } fails { Error } {
+priv fn request(c: Client, call: Call, consume: [u8] -> Result<bool, Error>) -> Received needs { Transport, std.sys.Clock } fails { Error } {
     if !valid_base(c.base_url) { fail .InvalidConfig }
     if c.timeout_ms == 0 || c.timeout_ms > 2147483647 { fail .InvalidConfig }
     let headers = Headers {}
-    add_header(mut headers, "Accept", if stream { "text/event-stream" } else { "application/json" })?
-    if !body.is_empty() { add_header(mut headers, "Content-Type", "application/json")? }
+    let accept = match call.expect { .Json => "application/json", .Events => "text/event-stream", .Bytes { .. } => "*/*" }
+    add_header(mut headers, "Accept", accept)?
+    if !call.body.is_empty() { add_header(mut headers, "Content-Type", call.content_type)? }
     add_header(mut headers, "Authorization", if c.key.is_empty() { "" } else { "Bearer ${c.key}" })?
     add_header(mut headers, "HTTP-Referer", c.referer)?
     add_header(mut headers, "X-Title", c.title)?
-    add_header(mut headers, "X-OpenRouter-Metadata", metadata)?
+    add_header(mut headers, "X-OpenRouter-Metadata", call.metadata)?
+    add_header(mut headers, "Idempotency-Key", call.idempotency_key)?
     let url = c.base_url.clone()
     if !url.ends_with("/") { url.push("/") }
-    url.push(path)
-    let req = Request { method: if body.is_empty() { .Get } else { .Post }, url, headers, body: body.clone(), timeout_ms: 0 }
+    url.push(call.path)
+    let req = Request { method: call.method, url, headers, body: call.body.clone(), timeout_ms: 0 }
     let deadline = now_ms() + c.timeout_ms
     let retries: u64 = 0
     let started = false
@@ -82,7 +105,7 @@ priv fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
         let now = now_ms()
         if now >= deadline { fail .Timeout }
         req.timeout_ms = deadline - now
-        let result = try attempt(req, stream, mut started, consume)
+        let result = try attempt(req, call.expect, mut started, consume)
         match move result {
             .Ok(received) => return received,
             .Err(e) => {
@@ -96,7 +119,7 @@ priv fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
     }
 }
 
-priv fn attempt(req: Request, stream: bool, mut started: bool,
+priv fn attempt(req: Request, expect: Expect, mut started: bool,
            consume: [u8] -> Result<bool, Error>) -> Received needs { Transport } fails { Error } {
     let data = std.bytes.Bytes.new()
     let stopped = false
@@ -107,15 +130,15 @@ priv fn attempt(req: Request, stream: bool, mut started: bool,
                 data.push_bytes(part[..std.num.min(part.len(), 8192 - data.len())])
                 data.len() < 8192
             } else {
-                check_type(head, stream)?
-                if stream {
+                check_type(head, expect)?
+                if expect is .Json {
+                    if data.len() + part.len() > 134217728 { fail Error.TooLarge }
+                    data.push_bytes(part)
+                    true
+                } else {
                     started = true
                     stopped = !consume(part)?
                     !stopped
-                } else {
-                    if data.len() + part.len() > 33554432 { fail Error.TooLarge }
-                    data.push_bytes(part)
-                    true
                 }
             }
         }
@@ -126,20 +149,23 @@ priv fn attempt(req: Request, stream: bool, mut started: bool,
     }?
     if failure is .Some(e) { fail e.clone() }
     if !success(head) { fail .Api { status: head.status, body: data.to_str() ?? "", headers: head.headers.clone() } }
-    check_type(head, stream)?
-    if stream && !stopped { fail .Interrupted }
+    check_type(head, expect)?
+    if expect is .Events && !stopped { fail .Interrupted }
     let text = try { data.to_str()? } catch { std.Malformed { .. } => fail .Decode }
     Received { text, headers: head.headers.clone() }
 }
 
 priv fn success(head: Head) -> bool { head.status >= 200 && head.status < 300 }
 
-priv fn check_type(head: Head, stream: bool) fails { Error } {
+priv fn check_type(head: Head, expect: Expect) fails { Error } {
     let value = head.headers.get("content-type") ?? ""
-    let mime = value.split(";")[0].trim()
-    if !std.text.eq_ignore_ascii_case(mime, if stream { "text/event-stream" } else { "application/json" }) {
-        fail .UnexpectedContent
+    let mime = std.text.ascii_lower_str(value.split(";")[0].trim())
+    let fits = match expect {
+        .Json => mime == "application/json",
+        .Events => mime == "text/event-stream",
+        .Bytes { kind } => kind.is_empty() || mime.starts_with("$kind/")
     }
+    if !fits { fail .UnexpectedContent }
 }
 
 /// Go's 500 ms * attempt^1.5, with +/-25% jitter and a 60 s cap. The clock's microseconds give the jitter.

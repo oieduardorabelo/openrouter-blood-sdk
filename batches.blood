@@ -1,0 +1,123 @@
+namespace openrouter
+
+@derive(std.Json, Copy)
+pub enum BatchEndpoint {
+    @std.Json(rename: "/v1/chat/completions") Chat
+    @std.Json(rename: "/v1/embeddings") Embeddings
+    @std.Json(rename: "/v1/images/generations") Images
+    @std.Json(rename: "/v1/audio/transcriptions") Transcriptions
+    @std.Json(rename: "/v1/audio/speech") Speech
+    @std.Json(rename: "/v1/responses") Responses
+    @std.Json(rename: "/v1/messages") Messages
+}
+
+/// `body` is the JSON object you would send to the endpoint.
+@derive(std.Json)
+pub struct BatchItem { custom_id: str, @std.Json(raw) body: str }
+
+@derive(std.Json)
+pub struct BatchProvider {
+    @std.Json(omit_empty) only: Vec<str> = []
+    @std.Json(omit_empty) allow_fallbacks: Option<bool> = .None
+}
+
+/// One model and one endpoint for every request. OpenRouter needs `requests` last.
+@derive(std.Json)
+pub struct BatchRequest {
+    endpoint: BatchEndpoint = .Chat
+    model: str
+    @std.Json(omit_empty) provider: Option<BatchProvider> = .None
+    /// Public HTTPS URL that OpenRouter calls when the batch ends.
+    @std.Json(omit_empty) callback_url: str = ""
+    requests: Vec<BatchItem> = []
+}
+
+/// Add a chat to a `Chat` batch. The chat must use the same model as the batch.
+pub fn BatchRequest.chat(mut batch: BatchRequest, custom_id: str, chat: Chat) fails { Error } {
+    if !(batch.endpoint is .Chat) || chat.model != batch.model { fail .InvalidConfig }
+    batch.requests.push(BatchItem { custom_id: custom_id.clone(), body: payload(chat, false)? })
+}
+
+@derive(std.Json, Copy)
+pub struct BatchCounts { total: u64, completed: u64, failed: u64 }
+
+@derive(std.Json)
+pub struct BatchError { message: str }
+
+/// `body` is the endpoint's JSON reply.
+@derive(std.Json)
+pub struct BatchResponse { status_code: u64, @std.Json(raw) body: str }
+
+@derive(std.Json)
+pub struct BatchResult { custom_id: str, error: Option<BatchError>, response: Option<BatchResponse> }
+
+/// The reply to a chat request in a batch.
+pub fn BatchResult.completion(result: BatchResult) -> Completion fails { Error } {
+    let .Some(response) = result.response else { fail .Decode }
+    if response.status_code < 200 || response.status_code >= 300 {
+        fail .Api { status: response.status_code, body: response.body.clone(), headers: Headers {} }
+    }
+    parse<Completion>(response.body)?
+}
+
+@derive(std.Json)
+pub struct Batch {
+    id: str
+    /// Raw status from OpenRouter. `state()` is easier to use.
+    status: str
+    endpoint: str
+    model: str
+    created_at: u64
+    expires_at: Option<u64>
+    error: Option<BatchError>
+    request_counts: BatchCounts
+    usage: Option<Usage>
+}
+
+pub fn Batch.state(batch: Batch) -> JobState { job_state(batch.status) }
+
+/// Pass `last_id` to `list_batches` to read the next page.
+@derive(std.Json)
+pub struct BatchList { data: Vec<Batch>, has_more: bool, last_id: Option<str> }
+
+/// Pass `next_cursor` to `get_batch_results` to read the next page.
+@derive(std.Json)
+pub struct BatchResults { data: Vec<BatchResult>, has_more: bool, next_cursor: Option<str> }
+
+/// Starts a batch and returns at once. Results can take up to 24 hours.
+pub fn Client.create_batch(c: Client, batch: BatchRequest) -> Batch needs { Transport, std.sys.Clock } fails { Error } {
+    if batch.model.trim().is_empty() || batch.requests.is_empty() { fail .InvalidConfig }
+    let ids = Set.new<str>()
+    for item in batch.requests {
+        if item.custom_id.is_empty() || !object_json(item.body) || !ids.insert(item.custom_id.clone()) { fail .InvalidConfig }
+    }
+    parse<Batch>(send(c, "batches", std.json.encode(batch))?.text)?
+}
+
+pub fn Client.get_batch(c: Client, id: str) -> Batch needs { Transport, std.sys.Clock } fails { Error } {
+    parse<Batch>(send(c, "batches/${segment(id)?}", "")?.text)?
+}
+
+/// Newest first. Pass "" as `after` for the first page.
+pub fn Client.list_batches(c: Client, after: str) -> BatchList needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "batches"
+    param(mut path, "after", after)
+    parse<BatchList>(send(c, path, "")?.text)?
+}
+
+/// Pass "" as `cursor` for the first page. Match results by `custom_id`, not by position.
+pub fn Client.get_batch_results(c: Client, id: str, cursor: str) -> BatchResults needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "batches/${segment(id)?}/results"
+    param(mut path, "cursor", cursor)
+    parse<BatchResults>(send(c, path, "")?.text)?
+}
+
+/// Requests that already ran are still billed.
+pub fn Client.cancel_batch(c: Client, id: str) -> Batch needs { Transport, std.sys.Clock } fails { Error } {
+    parse<Batch>(perform(c, Call { method: .Post, path: "batches/${segment(id)?}/cancel" })?.text)?
+}
+
+/// Deletes a finished batch with its requests and results. Cannot be undone.
+pub fn Client.delete_batch(c: Client, id: str) needs { Transport, std.sys.Clock } fails { Error } {
+    let _ = perform(c, Call { method: .Delete, path: "batches/${segment(id)?}" })?
+}

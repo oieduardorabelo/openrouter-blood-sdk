@@ -1,0 +1,65 @@
+namespace openrouter
+
+/// What a model accepts for one parameter. Enums have `values`, numbers have `min` and `max`.
+@derive(std.Json)
+pub struct ParameterRule {
+    @std.Json(rename: "type") kind: str
+    values: Option<Vec<std.json.Value>>
+    min: Option<f64>
+    max: Option<f64>
+}
+
+@derive(std.Json)
+pub struct MediaOutput {
+    @std.Json(rename: "type") kind: str
+    supported_parameters: Option<Map<str, ParameterRule>>
+    languages: Option<Vec<str>>
+}
+
+@derive(std.Json)
+pub struct MediaModel {
+    id: str
+    name: str
+    description: Option<str>
+    created: Option<u64>
+    output_modalities: Vec<MediaOutput>
+    /// Video only. US dollars or cents per unit, as each name says.
+    pricing_skus: Option<Map<str, str>>
+}
+
+/// The rule for a request field, such as "size" or "voice". `None` when the model does not take it.
+pub fn MediaModel.parameter(model: MediaModel, name: str) -> Option<ParameterRule> {
+    for output in model.output_modalities {
+        if output.supported_parameters is .Some(rules) && rules.contains(name) { return .Some(rules.get(name) ?? continue) }
+    }
+    .None
+}
+
+/// Allowed values as text, such as "1024x1024" or "8". Empty when the model lists none.
+pub fn MediaModel.options(model: MediaModel, name: str) -> Vec<str> {
+    let .Some(rule) = model.parameter(name) else { return [] }
+    [match value { .Str(text) => text.clone(), _ => std.json.encode(value) } for value in rule.values ?? []]
+}
+
+@derive(std.Json)
+pub struct MediaModels { data: Vec<MediaModel>, headers: Headers = Headers {} }
+
+priv fn fetch_media_models(c: Client, path: str) -> MediaModels needs { Transport, std.sys.Clock } fails { Error } {
+    let received = send(c, path, "")?
+    let models = parse<MediaModels>(received.text)?
+    models.headers = received.headers.clone()
+    models
+}
+
+test "media model options" {
+    let models = std.json.decode<MediaModels>(r#"{"data":[{"id":"a/b","name":"B","supported_parameters":{"n":{"type":"range"}},"endpoints":"/x","output_modalities":[{"type":"video","supported_parameters":{"size":{"type":"enum","values":["1x1"],"default":"1x1"},"duration":{"type":"enum","values":[4,8]},"speed":{"type":"number","min":0.5,"max":2},"seed":{"type":"boolean"}}}],"pricing_skus":{"duration_seconds":"0.1"}},{"id":"c","name":"C","output_modalities":[{"type":"speech"}]}]}"#)?
+    let model = models.data[0]
+    assert model.options("size") == ["1x1"]
+    assert model.options("duration") == ["4", "8"]
+    assert model.options("seed").is_empty() && model.parameter("seed").is_some()
+    assert model.parameter("speed") is .Some(rule) && rule.min == .Some(0.5) && rule.max == .Some(2.0)
+    assert model.parameter("voice").is_none()
+    assert models.data[1].parameter("size").is_none()
+    let .Some(prices) = model.pricing_skus else { fail Error.Decode }
+    assert prices.get("duration_seconds")? == "0.1"
+}

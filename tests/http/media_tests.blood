@@ -1,0 +1,239 @@
+namespace http_tests
+
+const JOB: str = r#"{"id":"job/1","status":"in_progress","progress":12.5,"polling_url":"https://example.org"}"#
+const FILE: str = r#"{"id":"f1","filename":"a.txt","mime_type":"text/plain","size_bytes":3,"created_at":"2026-12-23","downloadable":true}"#
+const BATCH: str = r#"{"id":"b1","object":"batch","status":"validating","endpoint":"/v1/chat/completions","model":"m","created_at":1,"expires_at":null,"error":null,"request_counts":{"total":1,"completed":0,"failed":0},"results":null,"usage":null}"#
+
+/// Sends two binary parts. Fails if the SDK reads on after asking to stop.
+priv layer Binary(mime: str): openrouter.Transport {
+    fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let head = openrouter.Head { status: 200, headers: openrouter.Headers { items: [openrouter.Header { name: "Content-Type", value: mime.clone() }] } }
+        let first: Vec<u8> = [0, 255]
+        let second: Vec<u8> = [10, 128]
+        if !receive(head, first) { return head }
+        if receive(head, second) { return head }
+        fail .Transport(-1)
+    }
+}
+
+test "generate images" {
+    let c = openrouter.Client {}
+    let request = openrouter.ImageRequest { model: "m", prompt: "A cat", references: ["https://example.org/a.png"], n: .Some(1), size: "1024x1024" }
+    provide { std.sys.Clock.Test, Canned(r#"POST images {"model":"m","prompt":"A cat","input_references":[{"type":"image_url","image_url":{"url":"https://example.org/a.png"}}],"n":1,"size":"1024x1024"}"#, r#"{"created":1,"data":[{"b64_json":"AP8=","media_type":"image/png"},{"url":"https://example.org/x"},{"b64_json":"*"}],"usage":{"prompt_tokens":0,"completion_tokens":5,"total_tokens":5,"cost":0.04}}"#) } {
+        let result = c.generate_image(request)?
+        let expected: Vec<u8> = [0, 255]
+        assert result.data[0].bytes()? == expected
+        assert result.data[0].media_type == .Some("image/png")
+        assert (try result.data[1].bytes()) is .Err(.Decode)
+        assert (try result.data[2].bytes()) is .Err(.Decode)
+        assert result.headers.get("content-type").is_some()
+        request.n = .Some(0)
+        assert (try c.generate_image(request)) is .Err(.InvalidConfig)
+    }
+}
+
+test "speech returns whole audio, streams it, and checks the type" {
+    let c = openrouter.Client {}
+    let request = openrouter.SpeechRequest { model: "m", input: "Hello", voice: "v", response_format: "mp3" }
+    provide { std.sys.Clock.Test, Binary("audio/mpeg") } {
+        let speech = c.speak(request)?
+        let expected: Vec<u8> = [0, 255, 10, 128]
+        assert speech.audio == expected
+        assert speech.media_type == "audio/mpeg"
+        let parts: u64 = 0
+        let _ = c.stream_speech(request) { _ => parts = parts + 1; false }?
+        assert parts == 1
+        assert (try c.speak(openrouter.SpeechRequest { model: "m", input: "" })) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Binary("application/json") } {
+        assert (try c.speak(request)) is .Err(.UnexpectedContent)
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST audio/speech {"model":"m","input":"Hello","voice":"v","response_format":"mp3"}"#, "{}") } {
+        // The body matched, then the JSON reply is refused.
+        assert (try c.speak(request)) is .Err(.UnexpectedContent)
+    }
+}
+
+test "transcribe bytes and links" {
+    let c = openrouter.Client {}
+    let request = openrouter.TranscriptionRequest { model: "m", audio: .Data { bytes: [0, 255], format: "wav" }, language: "en", verbose: true }
+    provide { std.sys.Clock.Test, Canned(r#"POST audio/transcriptions {"model":"m","input_audio":{"data":"AP8=","format":"wav"},"language":"en","response_format":"verbose_json"}"#, r#"{"text":"Hi","language":"english","duration":1.5,"segments":[{"id":0,"start":0,"end":1.5,"text":"Hi","speaker":0}],"words":[{"word":"Hi","start":0,"end":0.4,"speaker_label":"a"}],"usage":{"seconds":1.5,"cost":0.001}}"#) } {
+        let result = c.transcribe(request)?
+        assert result.text == "Hi"
+        assert result.duration == .Some(1.5)
+        assert (result.segments ?? [])[0].speaker == .Some(0)
+        assert (result.words ?? [])[0].speaker_label == .Some("a")
+        let .Some(usage) = result.usage else { fail openrouter.Error.Decode }
+        assert usage.cost == .Some(0.001)
+        request.audio = .Data { bytes: [], format: "wav" }
+        assert (try c.transcribe(request)) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST audio/transcriptions {"model":"m","input_audio":{"url":"https://example.org/a.mp3"}}"#, r#"{"text":"Hi"}"#) } {
+        assert c.transcribe(openrouter.TranscriptionRequest { model: "m", audio: .Link { url: "https://example.org/a.mp3" } })?.text == "Hi"
+    }
+}
+
+test "video jobs" {
+    let c = openrouter.Client {}
+    let request = openrouter.VideoRequest { model: "m", prompt: "A cat", duration: .Some(4), last_frame: "https://example.org/z.png", generate_audio: .Some(false) }
+    provide { std.sys.Clock.Test, Canned(r#"POST videos {"model":"m","prompt":"A cat","duration":4,"generate_audio":false,"frame_images":[{"type":"image_url","image_url":{"url":"https://example.org/z.png"},"frame_type":"last_frame"}]}"#, JOB) } {
+        let job = c.create_video(request)?
+        assert job.state() == .Running
+        assert job.progress == .Some(12.5)
+    }
+    provide { std.sys.Clock.Test, Canned("GET videos/job%2F1", r#"{"id":"job/1","status":"expired","error":"Gone","usage":{"cost":0.5}}"#) } {
+        let job = c.get_video("job/1")?
+        assert job.state() == .Failed
+        assert job.error == .Some("Gone")
+        for id in ["", ".", ".."] { assert (try c.get_video(id)) is .Err(.InvalidConfig) }
+    }
+    provide { std.sys.Clock.Test, Canned("GET videos/x", r#"{"id":"x","status":"paused"}"#) } {
+        assert c.get_video("x")?.state() == .Unknown
+    }
+    provide { std.sys.Clock.Test, Binary("video/mp4") } {
+        let size: u64 = 0
+        let headers = c.download_video("x", 0) { part => size = size + part.len(); true }?
+        assert size == 4 && headers.get("content-type") == .Some("video/mp4")
+    }
+}
+
+test "file details and storage" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET files?cursor=a%3D", "{\"data\":[$FILE],\"has_more\":true,\"cursor\":\"b\"}") } {
+        let page = c.list_files("a=")?
+        assert page.data[0].size_bytes == 3
+        assert page.has_more && page.cursor == .Some("b")
+    }
+    provide { std.sys.Clock.Test, Canned("GET files/f1", FILE) } { assert c.get_file("f1")?.downloadable }
+    provide { std.sys.Clock.Test, Canned("DELETE files/f1", r#"{"id":"f1","type":"file_deleted"}"#) } {
+        c.delete_file("f1")?
+        assert (try c.delete_file("..")) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET files/usage", r#"{"used_bytes":3,"limit_bytes":10}"#) } {
+        assert c.get_storage_usage()?.used_bytes == 3
+        assert (try c.upload_file("a", [])) is .Err(.InvalidConfig)
+    }
+}
+
+test "batches" {
+    let c = openrouter.Client {}
+    let batch = openrouter.BatchRequest { model: "m", provider: .Some(openrouter.BatchProvider { only: ["p"] }), callback_url: "https://example.org/done" }
+    batch.chat("one", openrouter.Chat.prompt("m", "Hi"))?
+    assert (try batch.chat("two", openrouter.Chat.prompt("other", "Hi"))) is .Err(.InvalidConfig)
+    let expected = "POST batches {\"endpoint\":\"/v1/chat/completions\",\"model\":\"m\",\"provider\":{\"only\":[\"p\"]},\"callback_url\":\"https://example.org/done\",\"requests\":[{\"custom_id\":\"one\",\"body\":${batch.requests[0].body}}]}"
+    provide { std.sys.Clock.Test, Canned(expected, BATCH) } {
+        let created = c.create_batch(batch)?
+        assert created.state() == .Running && created.request_counts.total == 1
+        for (id, body) in [("one", "{}"), ("", "{}"), ("two", "[]"), ("two", "{")] {
+            let bad = batch.clone()
+            bad.requests.push(openrouter.BatchItem { custom_id: id.clone(), body: body.clone() })
+            assert (try c.create_batch(bad)) is .Err(.InvalidConfig)
+        }
+        assert (try c.create_batch(openrouter.BatchRequest { model: "m" })) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET batches/b1", BATCH) } { assert c.get_batch("b1")?.id == "b1" }
+    provide { std.sys.Clock.Test, Canned("GET batches?after=b0", "{\"data\":[$BATCH],\"has_more\":false,\"last_id\":\"b1\"}") } {
+        assert c.list_batches("b0")?.last_id == .Some("b1")
+    }
+    provide { std.sys.Clock.Test, Canned("POST batches/b1/cancel", BATCH) } { assert c.cancel_batch("b1")?.id == "b1" }
+    provide { std.sys.Clock.Test, Canned("DELETE batches/b1", "{}") } { c.delete_batch("b1")? }
+    let results = "{\"data\":[{\"id\":\"1\",\"custom_id\":\"one\",\"error\":null,\"response\":{\"status_code\":200,\"body\":$EARTH}},{\"id\":\"2\",\"custom_id\":\"two\",\"error\":null,\"response\":{\"status_code\":400,\"body\":{\"error\":{\"message\":\"Bad\"}}}},{\"id\":\"3\",\"custom_id\":\"three\",\"error\":{\"type\":\"t\",\"message\":\"Expired\"},\"response\":null}],\"has_more\":true,\"next_cursor\":\"n\"}"
+    provide { std.sys.Clock.Test, Canned("GET batches/b1/results?cursor=c", results) } {
+        let page = c.get_batch_results("b1", "c")?
+        assert page.data[0].completion()?.text() == .Some("Earth")
+        assert (try page.data[1].completion()) is .Err(.Api { status, .. }) && status == 400
+        assert page.data[2].error is .Some(e) && e.message == "Expired"
+        assert page.next_cursor == .Some("n")
+    }
+}
+
+test "upload raw bytes with libcurl" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        // Over 1 MB, where libcurl would wait for a 100-continue reply.
+        let content = std.bytes.Bytes.new()
+        for i in 0u64..1200000 { content.push_byte((i % 256).to_u8()) }
+        let file = std.bytes.Bytes.into_vec(move content)
+        scope {
+            let server = fork { serve(listener, [reply(200, JSON, FILE)])? }
+            let result = try c.upload_file("a.txt", file)
+            let seen = std.tasks.Task.join(move server)?
+            assert result?.id == "f1"
+            let head = seen[0].head
+            assert head.starts_with("POST /api/v1/files HTTP/1.1\r\n")
+            assert head.contains("\r\nContent-Type: multipart/form-data; boundary=openrouter-blood-0\r\n")
+            assert !head.contains("Expect:")
+            let body = seen[0].body
+            let start = std.bytes.find(body, 0, body.len(), std.bytes.of_str("\r\n\r\n")) + 4
+            assert body[start..start + file.len()] == file[..]
+            assert std.text.from_utf8_lossy(body[start + file.len()..]) == "\r\n--openrouter-blood-0--\r\n"
+        }
+    }
+}
+
+test "DELETE and an empty POST with libcurl" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        scope {
+            let server = fork { serve(listener, [reply(200, JSON, "{}"), reply(200, JSON, BATCH)])? }
+            let deleted = try c.delete_file("f1")
+            let cancelled = try c.cancel_batch("b1")
+            let seen = std.tasks.Task.join(move server)?
+            deleted?
+            assert cancelled?.id == "b1"
+            assert seen[0].head.starts_with("DELETE /api/v1/files/f1 HTTP/1.1\r\n")
+            assert seen[1].head.starts_with("POST /api/v1/batches/b1/cancel HTTP/1.1\r\n")
+            assert seen[1].head.contains("\r\nContent-Length: 0\r\n")
+            for request in seen {
+                assert request.body.is_empty()
+                assert !request.head.contains("Content-Type:")
+            }
+        }
+    }
+}
+
+/// A binary reply that promises `length` bytes and sends 4.
+priv fn binary_reply(length: u64) -> Vec<u8> {
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_str("HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: $length\r\nConnection: close\r\n\r\n")
+    for b in [0u8, 255, 0, 13] { bytes.push_byte(b) }
+    std.bytes.Bytes.into_vec(move bytes)
+}
+
+test "download raw bytes, and never retry a cut download" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        c.max_retries = 2
+        for length in [4u64, 9] {
+            let data = Vec.new<u8>()
+            scope {
+                let server = fork { answer(listener, binary_reply(length))? }
+                let result = try c.download_file("f1") { part => for b in part { data.push(b) }; true }
+                let _ = std.tasks.Task.join(move server)?
+                if length == 4 { assert result.is_ok() } else { assert result is .Err(.Transport(_)) }
+            }
+            let expected: Vec<u8> = [0, 255, 0, 13]
+            assert data == expected
+        }
+        assert idle(listener)?
+    }
+}
+
+test "media model lists" {
+    let c = openrouter.Client {}
+    let body = r#"{"data":[{"id":"a/b","name":"B","output_modalities":[{"type":"x","supported_parameters":{"size":{"type":"enum","values":["1x1"]}}}]}]}"#
+    provide { std.sys.Clock.Test, Canned("GET images/models", body) } {
+        let models = c.list_image_models()?
+        assert models.data[0].options("size") == ["1x1"]
+        assert models.headers.get("content-type").is_some()
+    }
+    provide { std.sys.Clock.Test, Canned("GET audio/speech/models", body) } { assert c.list_speech_models()?.data.len() == 1 }
+    provide { std.sys.Clock.Test, Canned("GET audio/transcriptions/models", body) } { assert c.list_transcription_models()?.data.len() == 1 }
+    provide { std.sys.Clock.Test, Canned("GET videos/models", body) } { assert c.list_video_models()?.data.len() == 1 }
+}
