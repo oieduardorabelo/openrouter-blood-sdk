@@ -13,6 +13,7 @@ blood lint
 ```
 
 - Run one `blood` command at a time in a folder. A second one cancels the first. To run several at once, copy the repo.
+- [bandage](https://github.com/anveld-dev/bandage) finds dead and repeated code. Run it before a commit when you have it.
 - Lint advice about `http.*`, `tls.*` or `.blood/pkgs` comes from Blood's packages. Only fix advice about our code.
 - After a change to a request or a reply, run the [Go comparison](docs/PLAN.md#compatibility-tests).
 

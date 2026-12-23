@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
-      BLOOD_VERSION: "0.0.19" # package.lock pins Blood's own packages to this version
+      BLOOD_VERSION: "0.0.20" # package.lock pins Blood's own packages to this version
     steps:
       - uses: actions/checkout@v7
         with:

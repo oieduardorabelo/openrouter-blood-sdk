@@ -2,7 +2,7 @@
 
 An unofficial [OpenRouter](https://openrouter.ai) SDK for [Blood](https://blood-lang.org/). It covers all 216 operations of [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270): chat, streaming, responses, models, embeddings, rerank, images, audio, video, files, batches and account management. No Go runtime required.
 
-Written only in Blood. HTTPS comes from Blood's own `http` and `http.tls` packages. Tested on macOS with Blood 0.0.19 (54f5e63e).
+Written only in Blood. HTTPS comes from Blood's own `http` and `http.tls` packages. Tested on macOS with Blood 0.0.20.
 
 > [!WARNING]
 > Blood calls its TLS code early, unaudited and not for production. Your API key goes through it. To use something else, write a [custom transport](#custom-transport).
