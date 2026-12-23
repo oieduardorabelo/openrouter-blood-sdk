@@ -44,7 +44,6 @@ The SDK supports 2 of 216 upstream operations, `Models.List` and `Chat.Send`. Bo
 - [ ] Support custom transports
 - [ ] Simplify error handling
 - [ ] Add runnable examples for new features
-- [ ] Run CI with GitHub Actions
 
 ### Phase 4 — Core API coverage
 
