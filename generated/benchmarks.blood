@@ -1,0 +1,268 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub enum GetBenchmarksSource {
+    ArtificialAnalysis
+    DesignArena
+    Openrouter
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetBenchmarksSource.text(x: GetBenchmarksSource) -> str {
+    match x {
+        .ArtificialAnalysis => "artificial-analysis",
+        .DesignArena => "design-arena",
+        .Openrouter => "openrouter",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetBenchmarksSource.parse(text: str) -> GetBenchmarksSource {
+    match text {
+        "artificial-analysis" => .ArtificialAnalysis,
+        "design-arena" => .DesignArena,
+        "openrouter" => .Openrouter,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetBenchmarksSource {
+    fn to_json(x: GetBenchmarksSource, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetBenchmarksSource fails { std.json.Bad } { GetBenchmarksSource.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetBenchmarksSource fails { std.json.Bad } { GetBenchmarksSource.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetBenchmarksSource fails { std.json.Bad } { GetBenchmarksSource.parse(json_missing()?) }
+}
+
+pub enum GetBenchmarksTaskType {
+    Intelligence
+    Coding
+    Agentic
+    FinanceAndAccounting
+    StrategyAndOps
+    Legal
+    HealthcareAndMedical
+    Engineering
+    Economics
+    Cyber
+    Multilingual
+    Decision
+    CodingAgent
+    Search
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetBenchmarksTaskType.text(x: GetBenchmarksTaskType) -> str {
+    match x {
+        .Intelligence => "intelligence",
+        .Coding => "coding",
+        .Agentic => "agentic",
+        .FinanceAndAccounting => "finance-and-accounting",
+        .StrategyAndOps => "strategy-and-ops",
+        .Legal => "legal",
+        .HealthcareAndMedical => "healthcare-and-medical",
+        .Engineering => "engineering",
+        .Economics => "economics",
+        .Cyber => "cyber",
+        .Multilingual => "multilingual",
+        .Decision => "decision",
+        .CodingAgent => "coding-agent",
+        .Search => "search",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetBenchmarksTaskType.parse(text: str) -> GetBenchmarksTaskType {
+    match text {
+        "intelligence" => .Intelligence,
+        "coding" => .Coding,
+        "agentic" => .Agentic,
+        "finance-and-accounting" => .FinanceAndAccounting,
+        "strategy-and-ops" => .StrategyAndOps,
+        "legal" => .Legal,
+        "healthcare-and-medical" => .HealthcareAndMedical,
+        "engineering" => .Engineering,
+        "economics" => .Economics,
+        "cyber" => .Cyber,
+        "multilingual" => .Multilingual,
+        "decision" => .Decision,
+        "coding-agent" => .CodingAgent,
+        "search" => .Search,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetBenchmarksTaskType {
+    fn to_json(x: GetBenchmarksTaskType, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetBenchmarksTaskType fails { std.json.Bad } { GetBenchmarksTaskType.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetBenchmarksTaskType fails { std.json.Bad } { GetBenchmarksTaskType.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetBenchmarksTaskType fails { std.json.Bad } { GetBenchmarksTaskType.parse(json_missing()?) }
+}
+
+pub enum GetBenchmarksBenchmarkType {
+    GpqaDiamond
+    TauBenchVerifiedAirline
+    SearchBrowsecomp
+    SearchHle
+    SearchDsqa
+    SearchWidesearch
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetBenchmarksBenchmarkType.text(x: GetBenchmarksBenchmarkType) -> str {
+    match x {
+        .GpqaDiamond => "gpqa_diamond",
+        .TauBenchVerifiedAirline => "tau_bench_verified_airline",
+        .SearchBrowsecomp => "search_browsecomp",
+        .SearchHle => "search_hle",
+        .SearchDsqa => "search_dsqa",
+        .SearchWidesearch => "search_widesearch",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetBenchmarksBenchmarkType.parse(text: str) -> GetBenchmarksBenchmarkType {
+    match text {
+        "gpqa_diamond" => .GpqaDiamond,
+        "tau_bench_verified_airline" => .TauBenchVerifiedAirline,
+        "search_browsecomp" => .SearchBrowsecomp,
+        "search_hle" => .SearchHle,
+        "search_dsqa" => .SearchDsqa,
+        "search_widesearch" => .SearchWidesearch,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetBenchmarksBenchmarkType {
+    fn to_json(x: GetBenchmarksBenchmarkType, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetBenchmarksBenchmarkType fails { std.json.Bad } { GetBenchmarksBenchmarkType.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetBenchmarksBenchmarkType fails { std.json.Bad } { GetBenchmarksBenchmarkType.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetBenchmarksBenchmarkType fails { std.json.Bad } { GetBenchmarksBenchmarkType.parse(json_missing()?) }
+}
+
+pub enum GetBenchmarksSearchSurface {
+    ServerTool
+    Plugin
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetBenchmarksSearchSurface.text(x: GetBenchmarksSearchSurface) -> str {
+    match x {
+        .ServerTool => "server-tool",
+        .Plugin => "plugin",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetBenchmarksSearchSurface.parse(text: str) -> GetBenchmarksSearchSurface {
+    match text {
+        "server-tool" => .ServerTool,
+        "plugin" => .Plugin,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetBenchmarksSearchSurface {
+    fn to_json(x: GetBenchmarksSearchSurface, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetBenchmarksSearchSurface fails { std.json.Bad } { GetBenchmarksSearchSurface.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetBenchmarksSearchSurface fails { std.json.Bad } { GetBenchmarksSearchSurface.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetBenchmarksSearchSurface fails { std.json.Bad } { GetBenchmarksSearchSurface.parse(json_missing()?) }
+}
+
+pub enum GetBenchmarksArena {
+    Models
+    Builders
+    Agents
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetBenchmarksArena.text(x: GetBenchmarksArena) -> str {
+    match x {
+        .Models => "models",
+        .Builders => "builders",
+        .Agents => "agents",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetBenchmarksArena.parse(text: str) -> GetBenchmarksArena {
+    match text {
+        "models" => .Models,
+        "builders" => .Builders,
+        "agents" => .Agents,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetBenchmarksArena {
+    fn to_json(x: GetBenchmarksArena, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetBenchmarksArena fails { std.json.Bad } { GetBenchmarksArena.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetBenchmarksArena fails { std.json.Bad } { GetBenchmarksArena.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetBenchmarksArena fails { std.json.Bad } { GetBenchmarksArena.parse(json_missing()?) }
+}
+
+pub struct GetBenchmarksFilters {
+    /// Benchmark source to query.
+    source: Option<GetBenchmarksSource> = .None
+    /// Filter results by task type.
+    task_type: Option<GetBenchmarksTaskType> = .None
+    /// Return results for one exact OpenRouter benchmark.
+    benchmark_type: Option<GetBenchmarksBenchmarkType> = .None
+    /// Search benchmarks only: include the published lane configuration whitelist in each search item.
+    include_run_config: Option<bool> = .None
+    /// OpenRouter search benchmarks only: filter by the search engine used.
+    search_engine: str = ""
+    /// OpenRouter search benchmarks only: filter by the request surface the lane ran on.
+    search_surface: Option<GetBenchmarksSearchSurface> = .None
+    /// Design Arena only: arena to query.
+    arena: Option<GetBenchmarksArena> = .None
+    /// Design Arena only: category within the arena (e.g. `codecategories`, `uicomponent`, `gamedev`, `3d`, `dataviz`, `image`, `video`, `svg`).
+    category: str = ""
+    /// Maximum number of items to return.
+    max_results: Option<u64> = .None
+}
+
+@derive(std.Json)
+pub struct UnifiedBenchmarksMeta {
+    /// ISO-8601 timestamp of when this data was last updated.
+    as_of: str
+    /// Required attribution when republishing this data.
+    citation: Option<str>
+    /// Number of unique models in the response.
+    model_count: i64
+    /// The one source the response is limited to: the `source` filter, or Artificial Analysis for a `task_type` only it answers.
+    source: Option<GetBenchmarksSource>
+    /// URL of the upstream data source.
+    source_url: Option<str>
+    /// The task_type filter applied, or null if showing all.
+    task_type: Option<str>
+    /// Dataset version.
+    version: str
+}
+
+@derive(std.Json)
+pub struct UnifiedBenchmarksResponse {
+    data: Vec<std.json.Value>
+    meta: UnifiedBenchmarksMeta
+}
+
+/// Unified benchmark endpoint that aggregates scores from multiple benchmark sources (Artificial Analysis, Design Arena, and OpenRouter's own tau-bench, GPQA, and web-search evals).
+pub fn Client.get_benchmarks(c: Client, filters: GetBenchmarksFilters) -> UnifiedBenchmarksResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "benchmarks"
+    if filters.source is .Some(value) { param(mut path, "source", value.text()) }
+    if filters.task_type is .Some(value) { param(mut path, "task_type", value.text()) }
+    if filters.benchmark_type is .Some(value) { param(mut path, "benchmark_type", value.text()) }
+    if filters.include_run_config is .Some(value) { param(mut path, "include_run_config", "${value}") }
+    param(mut path, "search_engine", filters.search_engine)
+    if filters.search_surface is .Some(value) { param(mut path, "search_surface", value.text()) }
+    if filters.arena is .Some(value) { param(mut path, "arena", value.text()) }
+    param(mut path, "category", filters.category)
+    if filters.max_results is .Some(value) { param(mut path, "max_results", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<UnifiedBenchmarksResponse>(received.text)?
+}

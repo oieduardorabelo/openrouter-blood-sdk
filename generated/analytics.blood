@@ -1,0 +1,373 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub struct GetUserActivityFilters {
+    /// Filter by a single UTC date in the last 30 days (YYYY-MM-DD format).
+    date: str = ""
+    /// Filter by API key hash (SHA-256 hex string, as returned by the keys API).
+    api_key_hash: str = ""
+    /// Filter by org member user ID.
+    user_id: str = ""
+    /// Set to 'workspace' to split each row per workspace and include `workspace_id` on every item.
+    group_by: str = ""
+    /// Filter by workspace ID (UUID).
+    workspace_id: str = ""
+}
+
+@derive(std.Json)
+pub struct ActivityItem {
+    /// BYOK inference cost in USD (external credits spent)
+    byok_usage_inference: f64
+    /// Total prompt tokens read from the provider prompt cache (cache hits).
+    cached_tokens: i64
+    /// Total completion tokens generated
+    completion_tokens: i64
+    /// Date of the activity (YYYY-MM-DD format)
+    date: str
+    /// Unique identifier for the endpoint
+    endpoint_id: str
+    /// Model slug (e.g., "openai/gpt-4.1")
+    model: str
+    /// Model permaslug (e.g., "openai/gpt-4.1-2025-04-14")
+    model_permaslug: str
+    /// Total prompt tokens used
+    prompt_tokens: i64
+    /// Name of the provider serving this endpoint
+    provider_name: str
+    /// Total reasoning tokens used
+    reasoning_tokens: i64
+    /// Number of requests made
+    requests: i64
+    /// Total cost in USD (OpenRouter credits spent)
+    usage: f64
+    /// ID of the workspace this activity is attributed to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+/// Returns user activity data grouped by endpoint for the last 30 (completed) UTC days.
+pub fn Client.get_user_activity(c: Client, filters: GetUserActivityFilters) -> Vec<ActivityItem>
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "activity"
+    param(mut path, "date", filters.date)
+    param(mut path, "api_key_hash", filters.api_key_hash)
+    param(mut path, "user_id", filters.user_id)
+    param(mut path, "group_by", filters.group_by)
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<Vec<ActivityItem>>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct GetAnalyticsMetaReplyDimension {
+    /// Human-readable label
+    display_label: str
+    /// Dimension identifier used in query requests
+    name: str
+}
+
+pub enum GetAnalyticsMetaReplyGranularityName {
+    Minute
+    Hour
+    Day
+    Week
+    Month
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetAnalyticsMetaReplyGranularityName.text(x: GetAnalyticsMetaReplyGranularityName) -> str {
+    match x {
+        .Minute => "minute",
+        .Hour => "hour",
+        .Day => "day",
+        .Week => "week",
+        .Month => "month",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetAnalyticsMetaReplyGranularityName.parse(text: str) -> GetAnalyticsMetaReplyGranularityName {
+    match text {
+        "minute" => .Minute,
+        "hour" => .Hour,
+        "day" => .Day,
+        "week" => .Week,
+        "month" => .Month,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetAnalyticsMetaReplyGranularityName {
+    fn to_json(x: GetAnalyticsMetaReplyGranularityName, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetAnalyticsMetaReplyGranularityName fails { std.json.Bad } { GetAnalyticsMetaReplyGranularityName.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetAnalyticsMetaReplyGranularityName fails { std.json.Bad } { GetAnalyticsMetaReplyGranularityName.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetAnalyticsMetaReplyGranularityName fails { std.json.Bad } { GetAnalyticsMetaReplyGranularityName.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct GetAnalyticsMetaReplyGranularity {
+    /// Human-readable label
+    display_label: str
+    /// Granularity identifier
+    name: GetAnalyticsMetaReplyGranularityName
+}
+
+pub enum GetAnalyticsMetaReplyMetricDisplayFormat {
+    Number
+    Currency
+    Percent
+    Latency
+    Throughput
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetAnalyticsMetaReplyMetricDisplayFormat.text(x: GetAnalyticsMetaReplyMetricDisplayFormat) -> str {
+    match x {
+        .Number => "number",
+        .Currency => "currency",
+        .Percent => "percent",
+        .Latency => "latency",
+        .Throughput => "throughput",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetAnalyticsMetaReplyMetricDisplayFormat.parse(text: str) -> GetAnalyticsMetaReplyMetricDisplayFormat {
+    match text {
+        "number" => .Number,
+        "currency" => .Currency,
+        "percent" => .Percent,
+        "latency" => .Latency,
+        "throughput" => .Throughput,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetAnalyticsMetaReplyMetricDisplayFormat {
+    fn to_json(x: GetAnalyticsMetaReplyMetricDisplayFormat, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetAnalyticsMetaReplyMetricDisplayFormat fails { std.json.Bad } { GetAnalyticsMetaReplyMetricDisplayFormat.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetAnalyticsMetaReplyMetricDisplayFormat fails { std.json.Bad } { GetAnalyticsMetaReplyMetricDisplayFormat.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetAnalyticsMetaReplyMetricDisplayFormat fails { std.json.Bad } { GetAnalyticsMetaReplyMetricDisplayFormat.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct GetAnalyticsMetaReplyMetric {
+    /// How this metric value should be formatted for display (e.g. percent → multiply by 100 and append %, currency → prefix with $)
+    display_format: GetAnalyticsMetaReplyMetricDisplayFormat
+    /// Human-readable label
+    display_label: str
+    /// Whether this metric is a rate/ratio (averaged, not summed)
+    is_rate: bool
+    /// Metric identifier used in query requests
+    name: str
+}
+
+pub enum OperatorName {
+    Eq
+    Neq
+    In
+    NotIn
+    Gt
+    Gte
+    Lt
+    Lte
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn OperatorName.text(x: OperatorName) -> str {
+    match x {
+        .Eq => "eq",
+        .Neq => "neq",
+        .In => "in",
+        .NotIn => "not_in",
+        .Gt => "gt",
+        .Gte => "gte",
+        .Lt => "lt",
+        .Lte => "lte",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn OperatorName.parse(text: str) -> OperatorName {
+    match text {
+        "eq" => .Eq,
+        "neq" => .Neq,
+        "in" => .In,
+        "not_in" => .NotIn,
+        "gt" => .Gt,
+        "gte" => .Gte,
+        "lt" => .Lt,
+        "lte" => .Lte,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for OperatorName {
+    fn to_json(x: OperatorName, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> OperatorName fails { std.json.Bad } { OperatorName.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> OperatorName fails { std.json.Bad } { OperatorName.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> OperatorName fails { std.json.Bad } { OperatorName.parse(json_missing()?) }
+}
+
+pub enum OperatorValueType {
+    Scalar
+    Array
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn OperatorValueType.text(x: OperatorValueType) -> str {
+    match x {
+        .Scalar => "scalar",
+        .Array => "array",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn OperatorValueType.parse(text: str) -> OperatorValueType {
+    match text {
+        "scalar" => .Scalar,
+        "array" => .Array,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for OperatorValueType {
+    fn to_json(x: OperatorValueType, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> OperatorValueType fails { std.json.Bad } { OperatorValueType.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> OperatorValueType fails { std.json.Bad } { OperatorValueType.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> OperatorValueType fails { std.json.Bad } { OperatorValueType.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct Operator {
+    /// Operator identifier used in filter definitions
+    name: OperatorName
+    /// Whether the operator expects a single value or an array
+    value_type: OperatorValueType
+}
+
+@derive(std.Json)
+pub struct GetAnalyticsMetaReply {
+    dimensions: Vec<GetAnalyticsMetaReplyDimension>
+    granularities: Vec<GetAnalyticsMetaReplyGranularity>
+    metrics: Vec<GetAnalyticsMetaReplyMetric>
+    operators: Vec<Operator>
+}
+
+/// Returns the available metrics, dimensions, filter operators, and granularities for the analytics query endpoint.
+pub fn Client.get_analytics_meta(c: Client) -> GetAnalyticsMetaReply
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call { method: .Get, path: "analytics/meta" })?
+    parse<Data<GetAnalyticsMetaReply>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct QueryAnalyticsRequestClassifierDimensions {
+    /// UUID of the classifier whose tags to group by.
+    classifier_id: str
+    @std.Json(omit_empty) dimension_names: Option<Vec<str>> = .None
+    /// When true, also include generations that have no tag from this classifier.
+    @std.Json(omit_empty) include_nulls: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct QueryAnalyticsRequestClassifierFilters {
+    /// UUID of the classifier whose tags to filter by.
+    classifier_id: str
+    filters: Vec<std.json.Value>
+}
+
+pub enum QueryAnalyticsRequestOrderByDirection {
+    Asc
+    Desc
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn QueryAnalyticsRequestOrderByDirection.text(x: QueryAnalyticsRequestOrderByDirection) -> str {
+    match x {
+        .Asc => "asc",
+        .Desc => "desc",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn QueryAnalyticsRequestOrderByDirection.parse(text: str) -> QueryAnalyticsRequestOrderByDirection {
+    match text {
+        "asc" => .Asc,
+        "desc" => .Desc,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for QueryAnalyticsRequestOrderByDirection {
+    fn to_json(x: QueryAnalyticsRequestOrderByDirection, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> QueryAnalyticsRequestOrderByDirection fails { std.json.Bad } { QueryAnalyticsRequestOrderByDirection.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> QueryAnalyticsRequestOrderByDirection fails { std.json.Bad } { QueryAnalyticsRequestOrderByDirection.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> QueryAnalyticsRequestOrderByDirection fails { std.json.Bad } { QueryAnalyticsRequestOrderByDirection.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct QueryAnalyticsRequestOrderBy {
+    direction: QueryAnalyticsRequestOrderByDirection
+    /// Field to order by: a metric included in `metrics` (or "request_count", which may be ordered by without being requested), a requested dimension, or "date".
+    field: str
+}
+
+@derive(std.Json)
+pub struct QueryAnalyticsRequestTimeRange {
+    /// ISO 8601 UTC timestamp.
+    end: str
+    /// ISO 8601 UTC timestamp.
+    start: str
+}
+
+@derive(std.Json)
+pub struct QueryAnalyticsRequest {
+    /// Tag key to group by when `dimensions` includes `api_key_tag`, e.g. `team`.
+    @std.Json(omit_empty) api_key_tag_key: Option<str> = .None
+    /// Group results by custom classifier tags, breaking down metrics by the specified dimension values.
+    @std.Json(omit_empty) classifier_dimensions: Option<QueryAnalyticsRequestClassifierDimensions> = .None
+    /// Filter results to generations with specific classifier tag values.
+    @std.Json(omit_empty) classifier_filters: Option<QueryAnalyticsRequestClassifierFilters> = .None
+    @std.Json(omit_empty) dimensions: Option<Vec<str>> = .None
+    @std.Json(omit_empty) filters: Option<Vec<std.json.Value>> = .None
+    /// Time granularity
+    @std.Json(omit_empty) granularity: Option<str> = .None
+    /// Maximum rows per distinct combination of dimensions.
+    @std.Json(omit_empty) group_limit: Option<i64> = .None
+    /// Maximum total rows returned.
+    @std.Json(omit_empty) limit: Option<i64> = .None
+    metrics: Vec<str>
+    @std.Json(omit_empty) order_by: Option<QueryAnalyticsRequestOrderBy> = .None
+    @std.Json(omit_empty) time_range: Option<QueryAnalyticsRequestTimeRange> = .None
+}
+
+@derive(std.Json, Copy)
+pub struct QueryAnalyticsReplyMetadata {
+    query_time_ms: f64
+    row_count: i64
+    truncated: bool
+}
+
+@derive(std.Json)
+pub struct QueryAnalyticsReply {
+    @std.Json(rename: "cachedAt", omit_empty) cached_at: Option<f64> = .None
+    data: Vec<std.json.Value>
+    metadata: QueryAnalyticsReplyMetadata
+    /// Warnings about filter resolution issues (e.g. unresolvable api_key_id hashes).
+    @std.Json(omit_empty) warnings: Option<Vec<str>> = .None
+}
+
+/// Execute an analytics query with specified metrics, dimensions, filters, and time range.
+/// Never retried.
+pub fn Client.query_analytics(c: Client, request: QueryAnalyticsRequest) -> QueryAnalyticsReply
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "analytics/query"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<QueryAnalyticsReply>>(received.text)?.data.clone()
+}

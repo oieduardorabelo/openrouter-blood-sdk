@@ -1,0 +1,332 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub enum ListToolsApiFormat {
+    Responses
+    ChatCompletions
+    AnthropicMessages
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ListToolsApiFormat.text(x: ListToolsApiFormat) -> str {
+    match x {
+        .Responses => "responses",
+        .ChatCompletions => "chat-completions",
+        .AnthropicMessages => "anthropic-messages",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ListToolsApiFormat.parse(text: str) -> ListToolsApiFormat {
+    match text {
+        "responses" => .Responses,
+        "chat-completions" => .ChatCompletions,
+        "anthropic-messages" => .AnthropicMessages,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ListToolsApiFormat {
+    fn to_json(x: ListToolsApiFormat, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ListToolsApiFormat fails { std.json.Bad } { ListToolsApiFormat.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ListToolsApiFormat fails { std.json.Bad } { ListToolsApiFormat.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ListToolsApiFormat fails { std.json.Bad } { ListToolsApiFormat.parse(json_missing()?) }
+}
+
+pub struct ListToolsFilters {
+    /// Number of records to skip for pagination.
+    offset: Option<u64> = .None
+    /// Maximum number of records to return (max 100).
+    limit: Option<u64> = .None
+    /// Only tools usable on this API format
+    api_format: Option<ListToolsApiFormat> = .None
+}
+
+@derive(std.Json)
+pub struct ServerToolOutputName {
+    api_format: ListToolsApiFormat
+    /// Anthropic Messages `server_tool_use` block `name`, when the call surfaces as one
+    @std.Json(omit_empty) name: Option<str> = .None
+    /// Output item `type` on Responses, content block `type` on Anthropic Messages, `reasoning_details].type` on Chat Completions
+    r#type: str
+}
+
+@derive(std.Json)
+pub struct ServerToolInputName {
+    /// API formats that accept this spelling in `tools].type`
+    api_formats: Vec<ListToolsApiFormat>
+    /// What the call surfaces as on each accepting API format when requested under this spelling; a format is absent when the call is not visible to the caller
+    output_names: Vec<ServerToolOutputName>
+    r#type: str
+}
+
+pub enum ServerToolEngineByok {
+    Required
+    Optional
+    None
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ServerToolEngineByok.text(x: ServerToolEngineByok) -> str {
+    match x {
+        .Required => "required",
+        .Optional => "optional",
+        .None => "none",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ServerToolEngineByok.parse(text: str) -> ServerToolEngineByok {
+    match text {
+        "required" => .Required,
+        "optional" => .Optional,
+        "none" => .None,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ServerToolEngineByok {
+    fn to_json(x: ServerToolEngineByok, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ServerToolEngineByok fails { std.json.Bad } { ServerToolEngineByok.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ServerToolEngineByok fails { std.json.Bad } { ServerToolEngineByok.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ServerToolEngineByok fails { std.json.Bad } { ServerToolEngineByok.parse(json_missing()?) }
+}
+
+pub enum ServerToolExecutedBy {
+    Provider
+    Openrouter
+    Client
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ServerToolExecutedBy.text(x: ServerToolExecutedBy) -> str {
+    match x {
+        .Provider => "provider",
+        .Openrouter => "openrouter",
+        .Client => "client",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ServerToolExecutedBy.parse(text: str) -> ServerToolExecutedBy {
+    match text {
+        "provider" => .Provider,
+        "openrouter" => .Openrouter,
+        "client" => .Client,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ServerToolExecutedBy {
+    fn to_json(x: ServerToolExecutedBy, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ServerToolExecutedBy fails { std.json.Bad } { ServerToolExecutedBy.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ServerToolExecutedBy fails { std.json.Bad } { ServerToolExecutedBy.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ServerToolExecutedBy fails { std.json.Bad } { ServerToolExecutedBy.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ServerToolPrice {
+    max_units_per_call: i64
+    /// The `parameters.mode` this price applies to; null for prices that do not depend on the mode.
+    mode: Option<str>
+    /// USD per unit, as a decimal string
+    price: str
+    unit: str
+}
+
+pub enum ServerToolEnginePricingSource {
+    Openrouter
+    Provider
+    Byok
+    None
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ServerToolEnginePricingSource.text(x: ServerToolEnginePricingSource) -> str {
+    match x {
+        .Openrouter => "openrouter",
+        .Provider => "provider",
+        .Byok => "byok",
+        .None => "none",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ServerToolEnginePricingSource.parse(text: str) -> ServerToolEnginePricingSource {
+    match text {
+        "openrouter" => .Openrouter,
+        "provider" => .Provider,
+        "byok" => .Byok,
+        "none" => .None,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ServerToolEnginePricingSource {
+    fn to_json(x: ServerToolEnginePricingSource, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ServerToolEnginePricingSource fails { std.json.Bad } { ServerToolEnginePricingSource.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ServerToolEnginePricingSource fails { std.json.Bad } { ServerToolEnginePricingSource.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ServerToolEnginePricingSource fails { std.json.Bad } { ServerToolEnginePricingSource.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ServerToolEngine {
+    /// Whether the engine needs the caller's own key, saved in plugin settings: `required` (OpenRouter holds none), `optional` (OpenRouter's key is used unless the caller saved one), or `none`
+    byok: ServerToolEngineByok
+    /// The data regions whose requests this engine serves without leaving the region.
+    data_regions: Vec<ByokKeyDeclaredRegion>
+    /// The `parameters.mode` a request without one runs and bills as; null for engines without modes.
+    default_mode: Option<str>
+    executed_by: ServerToolExecutedBy
+    /// The `parameters.engine` value that selects this engine; null for the single engine of a tool without an engine parameter
+    id: Option<str>
+    name: str
+    /// The rows OpenRouter bills; non-empty exactly when `pricing_source` is `openrouter`
+    pricing: Vec<ServerToolPrice>
+    /// Where the rates are documented when `pricing_source` is `provider` or `byok`; null otherwise
+    pricing_doc_url: Option<str>
+    pricing_source: ServerToolEnginePricingSource
+}
+
+@derive(std.Json, Copy)
+pub struct ServerToolNativeSupport {
+    endpoint_count: i64
+    model_count: i64
+}
+
+pub enum ServerToolStatus {
+    Active
+    Deprecated
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ServerToolStatus.text(x: ServerToolStatus) -> str {
+    match x {
+        .Active => "active",
+        .Deprecated => "deprecated",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ServerToolStatus.parse(text: str) -> ServerToolStatus {
+    match text {
+        "active" => .Active,
+        "deprecated" => .Deprecated,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ServerToolStatus {
+    fn to_json(x: ServerToolStatus, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ServerToolStatus fails { std.json.Bad } { ServerToolStatus.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ServerToolStatus fails { std.json.Bad } { ServerToolStatus.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ServerToolStatus fails { std.json.Bad } { ServerToolStatus.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ServerTool {
+    /// Every spelling accepted in `tools].type` for this tool, including the canonical `id`, and what the call surfaces as under each
+    aliases: Vec<ServerToolInputName>
+    /// The engine a request without `parameters.engine` (or with `engine: "auto"`) runs on; `native` applies where the endpoint runs the tool itself, otherwise `fallback_engine`.
+    default_engine: Option<str>
+    docs_url: str
+    engines: Vec<ServerToolEngine>
+    /// The engine an unpinned request runs on when `default_engine` is `native` and the endpoint does not run the tool itself; null when there is no fallback
+    fallback_engine: Option<str>
+    /// Canonical `openrouter:*` name; the stable `tools].type` on every API format in `supported_api_formats`
+    id: str
+    /// JSON Schema of the arguments the model emits when calling the tool
+    input_schema: std.json.Value
+    name: str
+    native_support: ServerToolNativeSupport
+    /// JSON Schema of the result returned to the model; null when undeclared
+    output_schema: Option<std.json.Value>
+    /// JSON Schema for the caller-side `tools].parameters` object
+    parameters_schema: std.json.Value
+    status: ServerToolStatus
+    /// One sentence for cards and search results; never sent to a model
+    summary: str
+    supported_api_formats: Vec<ListToolsApiFormat>
+    /// The description sent upstream as the function tool description
+    tool_description: str
+}
+
+@derive(std.Json)
+pub struct ListToolsResponseLinks {
+    /// URL for the next page of results, or null if this is the last page
+    next: Option<str>
+}
+
+@derive(std.Json)
+pub struct ListToolsResponse {
+    data: Vec<ServerTool>
+    links: ListToolsResponseLinks
+    /// Total number of tools
+    total_count: i64
+}
+
+/// Lists every server tool OpenRouter can run on behalf of a model: accepted `tools].type` spellings per API format, the engines behind it with their pricing, and how many endpoints run it natively.
+pub fn Client.list_tools(c: Client, filters: ListToolsFilters) -> ListToolsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "tools"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    if filters.api_format is .Some(value) { param(mut path, "api_format", value.text()) }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListToolsResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct ServerToolNativeModel {
+    providers: Vec<str>
+    slug: str
+}
+
+@derive(std.Json)
+pub struct ServerToolDetailsNativeSupport {
+    endpoint_count: i64
+    model_count: i64
+    models: Vec<ServerToolNativeModel>
+}
+
+@derive(std.Json)
+pub struct ServerToolDetails {
+    /// Every spelling accepted in `tools].type` for this tool, including the canonical `id`, and what the call surfaces as under each
+    aliases: Vec<ServerToolInputName>
+    /// The engine a request without `parameters.engine` (or with `engine: "auto"`) runs on; `native` applies where the endpoint runs the tool itself, otherwise `fallback_engine`.
+    default_engine: Option<str>
+    docs_url: str
+    engines: Vec<ServerToolEngine>
+    /// The engine an unpinned request runs on when `default_engine` is `native` and the endpoint does not run the tool itself; null when there is no fallback
+    fallback_engine: Option<str>
+    /// Canonical `openrouter:*` name; the stable `tools].type` on every API format in `supported_api_formats`
+    id: str
+    /// JSON Schema of the arguments the model emits when calling the tool
+    input_schema: std.json.Value
+    name: str
+    /// Endpoints whose provider runs this tool itself during inference.
+    native_support: ServerToolDetailsNativeSupport
+    /// JSON Schema of the result returned to the model; null when undeclared
+    output_schema: Option<std.json.Value>
+    /// JSON Schema for the caller-side `tools].parameters` object
+    parameters_schema: std.json.Value
+    status: ServerToolStatus
+    /// One sentence for cards and search results; never sent to a model
+    summary: str
+    supported_api_formats: Vec<ListToolsApiFormat>
+    /// The description sent upstream as the function tool description
+    tool_description: str
+}
+
+/// One server tool by canonical name or any accepted alias, with the models that run it natively.
+pub fn Client.get_tool(c: Client, name: str) -> ServerToolDetails
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "tools/${segment(name)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<ServerToolDetails>>(received.text)?.data.clone()
+}

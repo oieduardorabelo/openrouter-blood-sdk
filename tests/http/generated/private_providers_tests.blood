@@ -1,0 +1,44 @@
+// Written by tools/generate. Do not edit.
+namespace http_tests
+
+test "list_private_providers" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET private-providers", "", false, "{\"data\":[{\"base_url\":\"https://inference.example.com/v1\",\"created_at\":\"2026-10-06T12:00:00.000Z\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}]}") } {
+        let reply = c.list_private_providers()?
+        assert same_json(std.json.encode(reply), "[{\"base_url\":\"https://inference.example.com/v1\",\"created_at\":\"2026-10-06T12:00:00.000Z\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}]", false)
+    }
+}
+
+test "create_private_provider" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST private-providers", "{\"base_url\":\"https://inference.example.com/v1\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}", false, "{\"data\":{\"base_url\":\"https://inference.example.com/v1\",\"created_at\":\"2026-10-06T12:00:00.000Z\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}}") } {
+        let request = std.json.decode<openrouter.CreatePrivateProviderRequest>("{\"base_url\":\"https://inference.example.com/v1\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}")?
+        let reply = c.create_private_provider(request)?
+        assert same_json(std.json.encode(reply), "{\"base_url\":\"https://inference.example.com/v1\",\"created_at\":\"2026-10-06T12:00:00.000Z\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}", false)
+    }
+}
+
+test "delete_private_provider" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE private-providers/a%2Fb%20c", "", false, "{\"data\":{\"slug\":\"acme\"}}") } {
+        let reply = c.delete_private_provider("a/b c")?
+        assert same_json(std.json.encode(reply), "{\"slug\":\"acme\"}", false)
+    }
+}
+
+test "get_private_provider" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET private-providers/a%2Fb%20c", "", false, "{\"data\":{\"base_url\":\"https://inference.example.com/v1\",\"created_at\":\"2026-10-06T12:00:00.000Z\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}}") } {
+        let reply = c.get_private_provider("a/b c")?
+        assert same_json(std.json.encode(reply), "{\"base_url\":\"https://inference.example.com/v1\",\"created_at\":\"2026-10-06T12:00:00.000Z\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}", false)
+    }
+}
+
+test "update_private_provider" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PATCH private-providers/a%2Fb%20c", "{\"base_url\":\"https://inference.example.com/v1\",\"display_name\":\"Acme\"}", true, "{\"data\":{\"base_url\":\"https://inference.example.com/v1\",\"created_at\":\"2026-10-06T12:00:00.000Z\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}}") } {
+        let request = openrouter.UpdatePrivateProviderRequest { base_url: .Some(std.json.decode<str>("\"https://inference.example.com/v1\"")?), display_name: .Some(std.json.decode<str>("\"Acme\"")?) }
+        let reply = c.update_private_provider("a/b c", request)?
+        assert same_json(std.json.encode(reply), "{\"base_url\":\"https://inference.example.com/v1\",\"created_at\":\"2026-10-06T12:00:00.000Z\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}", false)
+    }
+}

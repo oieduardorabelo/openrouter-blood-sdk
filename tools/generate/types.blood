@@ -1,0 +1,267 @@
+namespace generate
+
+/// How a struct is used. It decides what its optional fields look like.
+@derive(Copy, std.Eq)
+priv enum Role {
+    Reply
+    Request
+    /// The body of a PATCH, where null clears a field.
+    Patch
+}
+
+priv struct Shape { name: str, nullable: bool }
+
+priv struct Field { json: str, name: str, kind: str, value: std.json.Value }
+
+priv struct Gen {
+    schemas: Map<str, std.json.Value>
+    /// Blood names that exist already, by hand or generated.
+    taken: Set<str>
+    /// Finished types by content, so equal schemas share one type.
+    known: Map<str, str>
+    /// Types made only of values that copy.
+    copies: Set<str>
+    /// Fields of each PATCH body.
+    patches: Map<str, Vec<Field>>
+    /// Components being written, to stop at recursion.
+    open: Vec<str> = []
+    code: str = ""
+    /// Places where a mixed type became raw JSON.
+    raw: Vec<str> = []
+}
+
+priv fn component(schema: std.json.Value) -> str {
+    let r = text(schema, "$$ref")
+    if r.is_empty() { "" } else { r.replace("#/components/schemas/", "") }
+}
+
+priv fn resolve(g: Gen, schema: std.json.Value) -> std.json.Value {
+    let now = schema.clone()
+    while !component(now).is_empty() { now = g.schemas.get(component(now)) ?? std.json.Value.Null }
+    now
+}
+
+/// Every property and required name, with `allOf` merged. Later parts win.
+priv fn flatten(g: Gen, schema: std.json.Value) -> (Vec<(str, std.json.Value)>, Vec<str>) {
+    let v = resolve(g, schema)
+    let names = Vec.new<str>()
+    let values = Vec.new<std.json.Value>()
+    let required = Vec.new<str>()
+    let parts = Vec.new<(Vec<(str, std.json.Value)>, Vec<str>)>()
+    for part in list(v, "allOf") { parts.push(flatten(g, part)) }
+    parts.push((members(get(v, "properties") ?? std.json.Value.Null), strings(list(v, "required"))))
+    for (props, needed) in parts {
+        for (name, value) in props {
+            let at = names.len()
+            for i in 0..names.len() { if names[i] == name { at = i } }
+            if at < names.len() { values[at] = value.clone() } else { names.push(name.clone()); values.push(value.clone()) }
+        }
+        for n in needed { required.push(n.clone()) }
+    }
+    ([(names[i].clone(), values[i].clone()) for i in 0..names.len()], required)
+}
+
+priv fn variants(schema: std.json.Value) -> Vec<std.json.Value> {
+    let all = list(schema, "anyOf")
+    for v in list(schema, "oneOf") { all.push(v.clone()) }
+    all
+}
+
+priv fn nullable(g: Gen, schema: std.json.Value) -> bool {
+    let v = resolve(g, schema)
+    for t in strings(list(v, "type")) { if t == "null" { return true } }
+    for x in variants(v) { if is_null_type(resolve(g, x)) { return true } }
+    for e in list(v, "enum") { if e is .Null { return true } }
+    false
+}
+
+/// The only value a string can have.
+priv fn constant(g: Gen, schema: std.json.Value) -> Option<str> {
+    let values = strings(list(resolve(g, schema), "enum"))
+    if values.len() == 1 && !nullable(g, schema) { .Some(values[0].clone()) } else { .None }
+}
+
+/// Clear names for types that several calls share, or that the spec leaves unnamed.
+priv fn better(name: str) -> str {
+    match name {
+        "ScimGroupMappingRole" => "WorkspaceRole",
+        "CreateWorkspaceRequestDisabledServerTool" => "WorkspaceServerTool",
+        "GetApiKeyPolicyAssignmentPolicyType" => "GuardrailPolicyType",
+        "ListOrganizationMembersReplyDataItem" => "OrganizationMember",
+        "ListOrganizationMembersReplyDataItemRole" => "OrganizationMemberRole",
+        "ListInternConnectionsReplyDataItem" => "InternConnection",
+        "CreateObservabilityDestinationRequestType" => "ObservabilityDestinationType",
+        "ObservabilityFilterRulesConfigNullable" => "ObservabilityFilterRules",
+        _ => name.clone()
+    }
+}
+
+priv fn claim(mut g: Gen, wanted: str) -> str {
+    let base = better(wanted)
+    let name = base.clone()
+    let n: u64 = 2
+    while g.taken.contains(name) {
+        name = "$base$n"
+        n = n + 1
+    }
+    let _ = g.taken.insert(name.clone())
+    name
+}
+
+/// The Blood type for a schema. Writes any struct or enum it needs. `hint` names inline types.
+priv fn shape(mut g: Gen, schema: std.json.Value, hint: str, role: Role) -> Shape {
+    let name = component(schema)
+    if !name.is_empty() {
+        if g.open.contains(name) {
+            g.raw.push("$hint repeats $name")
+            return Shape { name: "std.json.Value", nullable: true }
+        }
+        g.open.push(name.clone())
+        let target = g.schemas.get(name) ?? std.json.Value.Null
+        let found = shape(mut g, target, pascal(name), role)
+        let _ = g.open.pop() ?? ""
+        return found
+    }
+    let null = nullable(g, schema)
+    let choices = [x.clone() for x in variants(schema) if !is_null_type(resolve(g, x))]
+    if choices.len() == 1 {
+        let inner = shape(mut g, choices[0], hint, role)
+        return Shape { name: inner.name.clone(), nullable: true }
+    }
+    if choices.len() > 1 {
+        let all_text = true
+        for x in choices { if types(resolve(g, x)) != ["string"] { all_text = false } }
+        if all_text { return Shape { name: "str", nullable: null } }
+        g.raw.push(hint.clone())
+        return Shape { name: "std.json.Value", nullable: null }
+    }
+    let kinds = types(schema)
+    let merged = !list(schema, "allOf").is_empty()
+    if merged || kinds == ["object"] {
+        let (props, required) = flatten(g, schema)
+        if props.is_empty() {
+            let rest = get(schema, "additionalProperties") ?? std.json.Value.Null
+            if rest is .Object { keys, .. } && keys.len() > 0 {
+                let inner = shape(mut g, rest, "${hint}Value", role)
+                return Shape { name: "Map<str, ${wrap(inner)}>", nullable: null }
+            }
+            return Shape { name: "std.json.Value", nullable: null }
+        }
+        return Shape { name: structure(mut g, props, required, hint, role), nullable: null }
+    }
+    if kinds == ["string"] {
+        let values = strings(list(schema, "enum"))
+        // One value is a fixed text. A very long list is kept as text too.
+        if values.len() < 2 || values.len() > 40 { return Shape { name: "str", nullable: null } }
+        return Shape { name: enumeration(mut g, values, hint), nullable: null }
+    }
+    if kinds == ["array"] {
+        let inner = shape(mut g, get(schema, "items") ?? std.json.Value.Null, singular(hint), role)
+        return Shape { name: "Vec<${wrap(inner)}>", nullable: null }
+    }
+    if kinds == ["integer"] {
+        let whole = get(schema, "minimum") is .Some(.Number { value }) && !value.text.starts_with("-")
+        return Shape { name: if whole { "u64" } else { "i64" }, nullable: null }
+    }
+    if kinds == ["number"] { return Shape { name: "f64", nullable: null } }
+    if kinds == ["boolean"] { return Shape { name: "bool", nullable: null } }
+    g.raw.push(hint.clone())
+    Shape { name: "std.json.Value", nullable: null }
+}
+
+priv fn wrap(s: Shape) -> str { if s.nullable { "Option<${s.name}>" } else { s.name.clone() } }
+
+priv fn singular(name: str) -> str {
+    if name.ends_with("ies") { "${name[..name.len() - 3]}y" }
+    else if name.ends_with("s") && !name.ends_with("ss") && !name.ends_with("us") { name[..name.len() - 1].clone() }
+    else { "${name}Item" }
+}
+
+priv fn copies(g: Gen, kind: str) -> bool {
+    if kind.starts_with("Option<") { return copies(g, kind[7..kind.len() - 1]) }
+    kind == "u64" || kind == "i64" || kind == "f64" || kind == "bool" || g.copies.contains(kind)
+}
+
+priv fn doc(schema: std.json.Value) -> str {
+    let line = summary(text(schema, "description"))
+    if line.is_empty() { "" } else { "    /// $line\n" }
+}
+
+priv fn structure(mut g: Gen, props: Vec<(str, std.json.Value)>, required: Vec<str>, hint: str, role: Role) -> str {
+    let body = ""
+    let fields = Vec.new<Field>()
+    let copy = true
+    let fixed = false
+    for (json, value) in props {
+        let name = ident(json)
+        let kind = shape(mut g, value, "$hint${pascal(json)}", if role == .Patch { .Request } else { role })
+        let needed = required.contains(json)
+        let changes = role == .Patch && kind.nullable && !needed
+        let full = if changes { "Change<${kind.name}>" }
+            else if needed { wrap(kind) }
+            else { "Option<${kind.name}>" }
+        if !copies(g, full) { copy = false }
+        let only: Option<str> = if role != .Reply && needed { constant(g, value) } else { .None }
+        let attr = if snake(json) == json { "" } else { "rename: ${quote(json)}" }
+        if !needed { attr = if attr.is_empty() { "omit_empty" } else { "$attr, omit_empty" } }
+        body.push(doc(value))
+        body.push("    ")
+        if role != .Patch && !attr.is_empty() { body.push("@std.Json($attr) ") }
+        if only is .Some(word) {
+            // A fixed value is not a choice, so callers cannot set it.
+            fixed = true
+            body.push("priv $name: $full = ${quote(word)}\n")
+        } else {
+            body.push("$name: $full")
+            if changes { body.push(" = .Keep") } else if !needed { body.push(" = .None") }
+            body.push("\n")
+        }
+        fields.push(Field { json: json.clone(), name, kind: full, value: value.clone() })
+    }
+    let key = "$body${if fixed { "fixed" } else { "" }}${if role == .Patch { "patch" } else { "" }}"
+    let found = g.known.get(key) ?? ""
+    if !found.is_empty() { return found }
+    let name = claim(mut g, hint)
+    let _ = g.known.insert(key, name.clone())
+    if copy { let _ = g.copies.insert(name.clone()) }
+    if role == .Patch {
+        let _ = g.patches.insert(name.clone(), fields.clone())
+        g.code.push("${if copy { "@derive(Copy)\n" } else { "" }}pub struct $name {\n$body}\n\n")
+        g.code.push("priv fn ${snake(name)}_body(x: $name) -> str {\n    let out = \"\"\n")
+        for f in fields {
+            let call = if f.kind.starts_with("Change<") { "change_field" } else if required.contains(f.json) { "field" } else { "some_field" }
+            g.code.push("    $call(mut out, ${quote(f.json)}, x.${f.name})\n")
+        }
+        g.code.push("    \"{$$out}\"\n}\n\n")
+    } else {
+        g.code.push("@derive(std.Json${if copy { ", Copy" } else { "" }})\npub struct $name {\n$body}\n\n")
+    }
+    name
+}
+
+priv fn enumeration(mut g: Gen, values: Vec<str>, hint: str) -> str {
+    let key = "enum"
+    for v in values { key.push(" $v") }
+    let found = g.known.get(key) ?? ""
+    if !found.is_empty() { return found }
+    let name = claim(mut g, hint)
+    let _ = g.known.insert(key, name.clone())
+    let cases = ""
+    let texts = ""
+    let parses = ""
+    for v in values {
+        let case_name = pascal(v)
+        cases.push("    $case_name\n")
+        texts.push("        .$case_name => ${quote(v)},\n")
+        parses.push("        ${quote(v)} => .$case_name,\n")
+    }
+    g.code.push("pub enum $name {\n$cases    /// A value this SDK does not know.\n    Unrecognized { value: str }\n}\n\n")
+    g.code.push("pub fn $name.text(x: $name) -> str {\n    match x {\n$texts        .Unrecognized { value } => value.clone()\n    }\n}\n\n")
+    g.code.push("pub fn $name.parse(text: str) -> $name {\n    match text {\n$parses        _ => .Unrecognized { value: text.clone() }\n    }\n}\n\n")
+    g.code.push("impl std.Json for $name {\n")
+    g.code.push("    fn to_json(x: $name, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }\n")
+    g.code.push("    fn from_json(bytes: [u8], mut at: u64) -> $name fails { std.json.Bad } { $name.parse(json_text(bytes, mut at, 0)?) }\n")
+    g.code.push("    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> $name fails { std.json.Bad } { $name.parse(json_text(bytes, mut at, depth)?) }\n")
+    g.code.push("    fn absent() -> $name fails { std.json.Bad } { $name.parse(json_missing()?) }\n}\n\n")
+    name
+}

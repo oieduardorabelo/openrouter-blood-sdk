@@ -1,0 +1,70 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub struct GetTaskClassificationsFilters {
+    /// Trailing time window for the classification data.
+    window: str = ""
+}
+
+@derive(std.Json)
+pub struct TaskClassificationModel {
+    /// Model identifier (permaslug).
+    id: str
+    /// Fraction of this classification's sampled token volume attributed to this model (0–1).
+    tag_token_share: f64
+    /// Fraction of this classification's sampled requests attributed to this model (0–1).
+    tag_usage_share: f64
+}
+
+@derive(std.Json)
+pub struct TaskClassificationItem {
+    /// Fraction of this classification's token volume within its macro-category (0–1).
+    category_token_share: f64
+    /// Fraction of this classification's usage within its macro-category (0–1).
+    category_usage_share: f64
+    /// Human-readable label for the classification.
+    display_name: str
+    /// Coarse grouping derived from the tag prefix: `code`, `data`, `agent`, or `general`.
+    macro_category: str
+    /// Top models for this classification by request volume, sorted descending.
+    models: Vec<TaskClassificationModel>
+    /// Classification tag identifier (e.g. `code:general_impl`, `agent:web_search`).
+    tag: str
+    /// Fraction of classified sampled token volume (prompt + completion) attributed to this classification (0–1).
+    token_share: f64
+    /// Fraction of classified sampled requests attributed to this classification (0–1).
+    usage_share: f64
+}
+
+@derive(std.Json)
+pub struct TaskClassificationMacroCategory {
+    /// Macro-category identifier.
+    key: str
+    /// Human-readable label for the macro-category.
+    label: str
+    /// Combined token share of all classifications in this macro-category (0–1).
+    token_share: f64
+    /// Combined usage share of all classifications in this macro-category (0–1).
+    usage_share: f64
+}
+
+@derive(std.Json)
+pub struct GetTaskClassificationsReply {
+    /// UTC date (YYYY-MM-DD) of the window upper bound (yesterday).
+    as_of: str
+    /// Per-task classification market-share data, sorted by usage_share descending.
+    classifications: Vec<TaskClassificationItem>
+    /// Aggregate market-share data per macro-category (code, data, agent, general).
+    macro_categories: Vec<TaskClassificationMacroCategory>
+    /// Number of trailing days covered by this snapshot.
+    window_days: i64
+}
+
+/// Returns the market-share breakdown of OpenRouter traffic by task classification
+pub fn Client.get_task_classifications(c: Client, filters: GetTaskClassificationsFilters) -> GetTaskClassificationsReply
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "classifications/task"
+    param(mut path, "window", filters.window)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<GetTaskClassificationsReply>>(received.text)?.data.clone()
+}

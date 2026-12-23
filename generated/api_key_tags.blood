@@ -1,0 +1,87 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+@derive(std.Json)
+pub struct ApiKeyTag {
+    /// Approved values for the key, sorted.
+    allowed_values: Vec<str>
+    /// When true, members may give this key only a value from `allowed_values`.
+    is_values_locked: bool
+    /// The tag key, as API keys carry it (for example `team` in `team:search`).
+    key: str
+}
+
+/// List the organization's defined API key tag keys with their locks and approved values.
+pub fn Client.list_api_key_tags(c: Client) -> Vec<ApiKeyTag>
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call { method: .Get, path: "api-key-tags" })?
+    parse<Data<Vec<ApiKeyTag>>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct CreateApiKeyTagRequest {
+    /// Approved values for the key, at most 100.
+    @std.Json(omit_empty) allowed_values: Option<Vec<str>> = .None
+    /// When true, members may give this key only a value from `allowed_values`.
+    @std.Json(omit_empty) is_values_locked: Option<bool> = .None
+    /// The tag key, as API keys carry it (for example `team` in `team:search`).
+    key: str
+}
+
+/// Define a tag key for the whole organization, optionally locking it to approved values.
+/// Never retried.
+pub fn Client.create_api_key_tag(c: Client, request: CreateApiKeyTagRequest) -> ApiKeyTag
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "api-key-tags"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<ApiKeyTag>>(received.text)?.data.clone()
+}
+
+@derive(std.Json, Copy)
+pub struct DeleteApiKeyTagResponse {
+    /// Confirmation that the tag key was deleted
+    deleted: bool
+    /// How many API keys carried the tag key and had it removed
+    removed_from_key_count: i64
+}
+
+/// Delete a defined tag key.
+pub fn Client.delete_api_key_tag(c: Client, key: str) -> DeleteApiKeyTagResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "api-key-tags/${segment(key)?}"
+    let received = perform(c, Call { method: .Delete, path })?
+    parse<DeleteApiKeyTagResponse>(received.text)?
+}
+
+/// Get one defined API key tag key.
+pub fn Client.get_api_key_tag(c: Client, key: str) -> ApiKeyTag
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "api-key-tags/${segment(key)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<ApiKeyTag>>(received.text)?.data.clone()
+}
+
+pub struct UpdateApiKeyTagRequest {
+    /// Approved values for the key, at most 100.
+    allowed_values: Option<Vec<str>> = .None
+    /// When true, members may give this key only a value from `allowed_values`.
+    is_values_locked: Option<bool> = .None
+}
+
+priv fn update_api_key_tag_request_body(x: UpdateApiKeyTagRequest) -> str {
+    let out = ""
+    some_field(mut out, "allowed_values", x.allowed_values)
+    some_field(mut out, "is_values_locked", x.is_values_locked)
+    "{$out}"
+}
+
+/// Update a defined tag key's lock or approved values.
+pub fn Client.update_api_key_tag(c: Client, key: str, request: UpdateApiKeyTagRequest) -> ApiKeyTag
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "api-key-tags/${segment(key)?}"
+    let body = update_api_key_tag_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<ApiKeyTag>>(received.text)?.data.clone()
+}

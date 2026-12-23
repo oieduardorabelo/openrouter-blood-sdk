@@ -1,0 +1,56 @@
+namespace http_tests
+
+/// Answers with `reply` when the target and the JSON body match. An empty `reply` is HTTP 204.
+priv layer Checked(target: str, body: str, strict: bool, reply: str): openrouter.Transport {
+    fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let got = "${request.method.name()} ${request.url.replace(API, "")}"
+        if got != target { fail .Failed("sent $got") }
+        let sent = std.text.from_utf8_lossy(request.body)
+        if body.is_empty() != sent.is_empty() || (!sent.is_empty() && !same_json(sent, body, strict)) { fail .Failed("sent $sent") }
+        if reply.is_empty() { return openrouter.Head { status: 204, headers: openrouter.Headers {} } }
+        let head = json_head(200)
+        let _ = receive(head, std.bytes.of_str(reply))
+        head
+    }
+}
+
+/// Ignores member order and number format. Unless `strict`, a null member equals a missing one.
+priv fn same_json(a: str, b: str, strict: bool) -> bool {
+    let left = try std.json.decode<std.json.Value>(a)
+    let right = try std.json.decode<std.json.Value>(b)
+    left is .Ok(x) && right is .Ok(y) && same_value(x, y, strict)
+}
+
+priv fn same_value(a: std.json.Value, b: std.json.Value, strict: bool) -> bool {
+    match a {
+        .Object { .. } => b is .Object { .. } && covers(a, b, strict) && covers(b, a, strict),
+        .List { items } => {
+            let .List { items: others } = b else { return false }
+            if items.len() != others.len() { return false }
+            for i in 0..items.len() { if !same_value(items.get(i), others.get(i), strict) { return false } }
+            true
+        },
+        .Number { value } => b is .Number { value: other } && (std.num.parse_f64(value.text) ?? 0.0) == (std.num.parse_f64(other.text) ?? 1.0),
+        _ => a == b
+    }
+}
+
+/// Every member of `a` is in `b` with the same value.
+priv fn covers(a: std.json.Value, b: std.json.Value, strict: bool) -> bool {
+    let .Object { keys, values } = a else { return false }
+    for i in 0..keys.len() {
+        match (try b.get(keys.get(i))) {
+            .Ok(other) => { if !same_value(values.get(i), other, strict) { return false } },
+            .Err(_) => { if strict || !(values.get(i) is .Null) { return false } }
+        }
+    }
+    true
+}
+
+test "JSON comparison" {
+    assert same_json(r#"{"a":1,"b":[{"c":null}]}"#, r#"{"b":[{}],"a":1.0}"#, false)
+    assert !same_json(r#"{"a":null}"#, "{}", true)
+    for (x, y) in [("{\"a\":1}", "{\"a\":2}"), ("{\"a\":1}", "{}"), ("{}", "{\"a\":1}"), ("[1]", "[1,2]"), ("{\"a\":\"1\"}", "{\"a\":1}")] {
+        assert !same_json(x, y, false)
+    }
+}

@@ -1,0 +1,832 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub enum PrivateEndpointStatus {
+    Draft
+    Active
+    Disabled
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn PrivateEndpointStatus.text(x: PrivateEndpointStatus) -> str {
+    match x {
+        .Draft => "draft",
+        .Active => "active",
+        .Disabled => "disabled",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn PrivateEndpointStatus.parse(text: str) -> PrivateEndpointStatus {
+    match text {
+        "draft" => .Draft,
+        "active" => .Active,
+        "disabled" => .Disabled,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for PrivateEndpointStatus {
+    fn to_json(x: PrivateEndpointStatus, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> PrivateEndpointStatus fails { std.json.Bad } { PrivateEndpointStatus.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> PrivateEndpointStatus fails { std.json.Bad } { PrivateEndpointStatus.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> PrivateEndpointStatus fails { std.json.Bad } { PrivateEndpointStatus.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct PrivateEndpointListItem {
+    /// ISO timestamp of when the endpoint was created.
+    created_at: str
+    /// Stable identifier of the private endpoint.
+    id: str
+    /// Display name of the model, or `null` when the model is no longer listed.
+    model_name: Option<str>
+    /// Permanent slug of the model this endpoint serves.
+    model_permaslug: str
+    /// Public model slug, or `null` when the model is no longer listed.
+    model_slug: Option<str>
+    /// Display name of the upstream provider.
+    provider_name: str
+    status: PrivateEndpointStatus
+    is_owner: bool
+}
+
+/// List the organization's private endpoints, including drafts, plus non-draft endpoints it has a routing grant for but does not manage (`is_owner: false`).
+pub fn Client.list_private_endpoints(c: Client) -> Vec<PrivateEndpointListItem>
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call { method: .Get, path: "private-endpoints" })?
+    parse<Data<Vec<PrivateEndpointListItem>>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct PrivateEndpointActivation {
+    /// Workspace whose BYOK credential is used for the live validation call.
+    workspace_id: str
+}
+
+pub enum PrivateEndpointDeclaredParameter {
+    Temperature
+    TopP
+    TopK
+    MinP
+    TopA
+    FrequencyPenalty
+    PresencePenalty
+    RepetitionPenalty
+    MaxTokens
+    MaxCompletionTokens
+    LogitBias
+    Logprobs
+    TopLogprobs
+    Prediction
+    Seed
+    ResponseFormat
+    StructuredOutputs
+    StrictToolSchemas
+    Stop
+    Tools
+    ToolChoice
+    ParallelToolCalls
+    Reasoning
+    ReasoningEffort
+    WebSearchOptions
+    Verbosity
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn PrivateEndpointDeclaredParameter.text(x: PrivateEndpointDeclaredParameter) -> str {
+    match x {
+        .Temperature => "temperature",
+        .TopP => "top_p",
+        .TopK => "top_k",
+        .MinP => "min_p",
+        .TopA => "top_a",
+        .FrequencyPenalty => "frequency_penalty",
+        .PresencePenalty => "presence_penalty",
+        .RepetitionPenalty => "repetition_penalty",
+        .MaxTokens => "max_tokens",
+        .MaxCompletionTokens => "max_completion_tokens",
+        .LogitBias => "logit_bias",
+        .Logprobs => "logprobs",
+        .TopLogprobs => "top_logprobs",
+        .Prediction => "prediction",
+        .Seed => "seed",
+        .ResponseFormat => "response_format",
+        .StructuredOutputs => "structured_outputs",
+        .StrictToolSchemas => "strict_tool_schemas",
+        .Stop => "stop",
+        .Tools => "tools",
+        .ToolChoice => "tool_choice",
+        .ParallelToolCalls => "parallel_tool_calls",
+        .Reasoning => "reasoning",
+        .ReasoningEffort => "reasoning_effort",
+        .WebSearchOptions => "web_search_options",
+        .Verbosity => "verbosity",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn PrivateEndpointDeclaredParameter.parse(text: str) -> PrivateEndpointDeclaredParameter {
+    match text {
+        "temperature" => .Temperature,
+        "top_p" => .TopP,
+        "top_k" => .TopK,
+        "min_p" => .MinP,
+        "top_a" => .TopA,
+        "frequency_penalty" => .FrequencyPenalty,
+        "presence_penalty" => .PresencePenalty,
+        "repetition_penalty" => .RepetitionPenalty,
+        "max_tokens" => .MaxTokens,
+        "max_completion_tokens" => .MaxCompletionTokens,
+        "logit_bias" => .LogitBias,
+        "logprobs" => .Logprobs,
+        "top_logprobs" => .TopLogprobs,
+        "prediction" => .Prediction,
+        "seed" => .Seed,
+        "response_format" => .ResponseFormat,
+        "structured_outputs" => .StructuredOutputs,
+        "strict_tool_schemas" => .StrictToolSchemas,
+        "stop" => .Stop,
+        "tools" => .Tools,
+        "tool_choice" => .ToolChoice,
+        "parallel_tool_calls" => .ParallelToolCalls,
+        "reasoning" => .Reasoning,
+        "reasoning_effort" => .ReasoningEffort,
+        "web_search_options" => .WebSearchOptions,
+        "verbosity" => .Verbosity,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for PrivateEndpointDeclaredParameter {
+    fn to_json(x: PrivateEndpointDeclaredParameter, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> PrivateEndpointDeclaredParameter fails { std.json.Bad } { PrivateEndpointDeclaredParameter.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> PrivateEndpointDeclaredParameter fails { std.json.Bad } { PrivateEndpointDeclaredParameter.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> PrivateEndpointDeclaredParameter fails { std.json.Bad } { PrivateEndpointDeclaredParameter.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct PrivateEndpointPricing {
+    /// USD per cache-read prompt token, as a decimal string.
+    @std.Json(omit_empty) cache_read: Option<str> = .None
+    /// USD per cache-write prompt token, as a decimal string.
+    @std.Json(omit_empty) cache_write: Option<str> = .None
+    /// USD per completion token, as a decimal string.
+    completion: str
+    /// USD per prompt token, as a decimal string.
+    prompt: str
+}
+
+@derive(std.Json, Copy)
+pub struct UpdatePrivateEndpointSettingsRequestCompletions {
+    /// Serves `/chat/completions`; `null` uses the provider default.
+    @std.Json(omit_empty) chat: Option<bool> = .None
+    /// Serves `/completions`; `null` uses the provider default.
+    @std.Json(omit_empty) text: Option<bool> = .None
+}
+
+pub enum UpdatePrivateEndpointSettingsRequestExcludedParameter {
+    Temperature
+    TopP
+    TopK
+    MinP
+    TopA
+    FrequencyPenalty
+    PresencePenalty
+    RepetitionPenalty
+    MaxTokens
+    MaxCompletionTokens
+    LogitBias
+    Logprobs
+    TopLogprobs
+    Prediction
+    Seed
+    ResponseFormat
+    StructuredOutputs
+    StrictToolSchemas
+    Stop
+    Tools
+    ToolChoice
+    ParallelToolCalls
+    IncludeReasoning
+    Reasoning
+    ReasoningEffort
+    WebSearchOptions
+    Verbosity
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn UpdatePrivateEndpointSettingsRequestExcludedParameter.text(x: UpdatePrivateEndpointSettingsRequestExcludedParameter) -> str {
+    match x {
+        .Temperature => "temperature",
+        .TopP => "top_p",
+        .TopK => "top_k",
+        .MinP => "min_p",
+        .TopA => "top_a",
+        .FrequencyPenalty => "frequency_penalty",
+        .PresencePenalty => "presence_penalty",
+        .RepetitionPenalty => "repetition_penalty",
+        .MaxTokens => "max_tokens",
+        .MaxCompletionTokens => "max_completion_tokens",
+        .LogitBias => "logit_bias",
+        .Logprobs => "logprobs",
+        .TopLogprobs => "top_logprobs",
+        .Prediction => "prediction",
+        .Seed => "seed",
+        .ResponseFormat => "response_format",
+        .StructuredOutputs => "structured_outputs",
+        .StrictToolSchemas => "strict_tool_schemas",
+        .Stop => "stop",
+        .Tools => "tools",
+        .ToolChoice => "tool_choice",
+        .ParallelToolCalls => "parallel_tool_calls",
+        .IncludeReasoning => "include_reasoning",
+        .Reasoning => "reasoning",
+        .ReasoningEffort => "reasoning_effort",
+        .WebSearchOptions => "web_search_options",
+        .Verbosity => "verbosity",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn UpdatePrivateEndpointSettingsRequestExcludedParameter.parse(text: str) -> UpdatePrivateEndpointSettingsRequestExcludedParameter {
+    match text {
+        "temperature" => .Temperature,
+        "top_p" => .TopP,
+        "top_k" => .TopK,
+        "min_p" => .MinP,
+        "top_a" => .TopA,
+        "frequency_penalty" => .FrequencyPenalty,
+        "presence_penalty" => .PresencePenalty,
+        "repetition_penalty" => .RepetitionPenalty,
+        "max_tokens" => .MaxTokens,
+        "max_completion_tokens" => .MaxCompletionTokens,
+        "logit_bias" => .LogitBias,
+        "logprobs" => .Logprobs,
+        "top_logprobs" => .TopLogprobs,
+        "prediction" => .Prediction,
+        "seed" => .Seed,
+        "response_format" => .ResponseFormat,
+        "structured_outputs" => .StructuredOutputs,
+        "strict_tool_schemas" => .StrictToolSchemas,
+        "stop" => .Stop,
+        "tools" => .Tools,
+        "tool_choice" => .ToolChoice,
+        "parallel_tool_calls" => .ParallelToolCalls,
+        "include_reasoning" => .IncludeReasoning,
+        "reasoning" => .Reasoning,
+        "reasoning_effort" => .ReasoningEffort,
+        "web_search_options" => .WebSearchOptions,
+        "verbosity" => .Verbosity,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for UpdatePrivateEndpointSettingsRequestExcludedParameter {
+    fn to_json(x: UpdatePrivateEndpointSettingsRequestExcludedParameter, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> UpdatePrivateEndpointSettingsRequestExcludedParameter fails { std.json.Bad } { UpdatePrivateEndpointSettingsRequestExcludedParameter.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> UpdatePrivateEndpointSettingsRequestExcludedParameter fails { std.json.Bad } { UpdatePrivateEndpointSettingsRequestExcludedParameter.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> UpdatePrivateEndpointSettingsRequestExcludedParameter fails { std.json.Bad } { UpdatePrivateEndpointSettingsRequestExcludedParameter.parse(json_missing()?) }
+}
+
+@derive(std.Json, Copy)
+pub struct UpdatePrivateEndpointSettingsRequestInputs {
+    /// Accepts audio input. `null` keeps the provider default.
+    @std.Json(omit_empty) audio: Option<bool> = .None
+    /// Accepts base64 file data. `null` keeps the provider default.
+    @std.Json(omit_empty) base64_files: Option<bool> = .None
+    /// Accepts base64 image data. `null` keeps the provider default.
+    @std.Json(omit_empty) base64_images: Option<bool> = .None
+    /// Accepts file URLs. `null` keeps the provider default.
+    @std.Json(omit_empty) file_urls: Option<bool> = .None
+    /// Accepts image URLs. `null` keeps the provider default.
+    @std.Json(omit_empty) image_urls: Option<bool> = .None
+}
+
+@derive(std.Json, Copy)
+pub struct UpdatePrivateEndpointPromptCaching {
+    /// Forward top-level, message, and tool cache_control markers.
+    @std.Json(omit_empty) cache_control: Option<bool> = .None
+    /// Send an OpenRouter-derived, customer-isolated prompt_cache_key, not the caller-supplied key.
+    @std.Json(omit_empty) prompt_cache_key: Option<bool> = .None
+}
+
+pub enum PrivateEndpointQuantization {
+    Int4
+    Int8
+    Fp4
+    Mxfp4
+    Nvfp4
+    Fp6
+    Fp8
+    Mxfp8
+    Fp16
+    Bf16
+    Fp32
+    Unknown
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn PrivateEndpointQuantization.text(x: PrivateEndpointQuantization) -> str {
+    match x {
+        .Int4 => "int4",
+        .Int8 => "int8",
+        .Fp4 => "fp4",
+        .Mxfp4 => "mxfp4",
+        .Nvfp4 => "nvfp4",
+        .Fp6 => "fp6",
+        .Fp8 => "fp8",
+        .Mxfp8 => "mxfp8",
+        .Fp16 => "fp16",
+        .Bf16 => "bf16",
+        .Fp32 => "fp32",
+        .Unknown => "unknown",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn PrivateEndpointQuantization.parse(text: str) -> PrivateEndpointQuantization {
+    match text {
+        "int4" => .Int4,
+        "int8" => .Int8,
+        "fp4" => .Fp4,
+        "mxfp4" => .Mxfp4,
+        "nvfp4" => .Nvfp4,
+        "fp6" => .Fp6,
+        "fp8" => .Fp8,
+        "mxfp8" => .Mxfp8,
+        "fp16" => .Fp16,
+        "bf16" => .Bf16,
+        "fp32" => .Fp32,
+        "unknown" => .Unknown,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for PrivateEndpointQuantization {
+    fn to_json(x: PrivateEndpointQuantization, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> PrivateEndpointQuantization fails { std.json.Bad } { PrivateEndpointQuantization.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> PrivateEndpointQuantization fails { std.json.Bad } { PrivateEndpointQuantization.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> PrivateEndpointQuantization fails { std.json.Bad } { PrivateEndpointQuantization.parse(json_missing()?) }
+}
+
+pub enum PrivateEndpointReasoningReturnMechanism {
+    ContentString
+    ReasoningContent
+    Reasoning
+    None
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn PrivateEndpointReasoningReturnMechanism.text(x: PrivateEndpointReasoningReturnMechanism) -> str {
+    match x {
+        .ContentString => "content-string",
+        .ReasoningContent => "reasoning-content",
+        .Reasoning => "reasoning",
+        .None => "none",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn PrivateEndpointReasoningReturnMechanism.parse(text: str) -> PrivateEndpointReasoningReturnMechanism {
+    match text {
+        "content-string" => .ContentString,
+        "reasoning-content" => .ReasoningContent,
+        "reasoning" => .Reasoning,
+        "none" => .None,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for PrivateEndpointReasoningReturnMechanism {
+    fn to_json(x: PrivateEndpointReasoningReturnMechanism, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> PrivateEndpointReasoningReturnMechanism fails { std.json.Bad } { PrivateEndpointReasoningReturnMechanism.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> PrivateEndpointReasoningReturnMechanism fails { std.json.Bad } { PrivateEndpointReasoningReturnMechanism.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> PrivateEndpointReasoningReturnMechanism fails { std.json.Bad } { PrivateEndpointReasoningReturnMechanism.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct UpdatePrivateEndpointSettingsRequestReasoning {
+    @std.Json(omit_empty) return_mechanism: Option<PrivateEndpointReasoningReturnMechanism> = .None
+    /// Whether requests with `reasoning` route to this endpoint.
+    @std.Json(omit_empty) supported: Option<bool> = .None
+}
+
+@derive(std.Json, Copy)
+pub struct UpdatePrivateEndpointSettingsRequestToolChoice {
+    /// Accepts `tool_choice: "auto"`.
+    @std.Json(omit_empty) auto: Option<bool> = .None
+    /// Accepts a named function in `tool_choice`.
+    @std.Json(omit_empty) function: Option<bool> = .None
+    /// Accepts `tool_choice: "none"`.
+    @std.Json(omit_empty) none: Option<bool> = .None
+    /// Accepts `tool_choice: "required"`.
+    @std.Json(omit_empty) required: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct UpdatePrivateEndpointSettingsRequest {
+    @std.Json(omit_empty) completions: Option<UpdatePrivateEndpointSettingsRequestCompletions> = .None
+    /// Longest prompt plus completion, in tokens, or `null` to keep the model default.
+    @std.Json(omit_empty) context_length: Option<u64> = .None
+    /// Request parameters the upstream rejects even though the model supports them; requests using one do not route here.
+    @std.Json(omit_empty) excluded_parameters: Option<Vec<UpdatePrivateEndpointSettingsRequestExcludedParameter>> = .None
+    @std.Json(omit_empty) inputs: Option<UpdatePrivateEndpointSettingsRequestInputs> = .None
+    /// Longest completion the upstream returns, in tokens, or `null` to keep the model default.
+    @std.Json(omit_empty) max_completion_tokens: Option<u64> = .None
+    /// Longest prompt, in tokens, or `null` for no cap below the context length.
+    @std.Json(omit_empty) max_prompt_tokens: Option<u64> = .None
+    @std.Json(omit_empty) prompt_caching: Option<UpdatePrivateEndpointPromptCaching> = .None
+    @std.Json(omit_empty) quantization: Option<PrivateEndpointQuantization> = .None
+    @std.Json(omit_empty) reasoning: Option<UpdatePrivateEndpointSettingsRequestReasoning> = .None
+    @std.Json(omit_empty) tool_choice: Option<UpdatePrivateEndpointSettingsRequestToolChoice> = .None
+}
+
+@derive(std.Json)
+pub struct CreatePrivateEndpointRequest {
+    @std.Json(omit_empty) activate: Option<PrivateEndpointActivation> = .None
+    /// HTTPS base URL of your deployment.
+    @std.Json(omit_empty) base_url: Option<str> = .None
+    /// Parameters the upstream supports beyond the tested ones.
+    @std.Json(omit_empty) declared_parameters: Option<Vec<PrivateEndpointDeclaredParameter>> = .None
+    /// Attest where this deployment processes data.
+    @std.Json(omit_empty) declared_region: Option<ByokKeyDeclaredRegion> = .None
+    /// Attest that this deployment retains no prompt or completion data.
+    @std.Json(omit_empty) declared_zdr: Option<bool> = .None
+    /// Permanent slug of the model this endpoint serves.
+    model_permaslug: str
+    @std.Json(omit_empty) pricing: Option<PrivateEndpointPricing> = .None
+    /// Slug of the upstream provider.
+    provider_slug: str
+    @std.Json(omit_empty) settings: Option<UpdatePrivateEndpointSettingsRequest> = .None
+    /// Model or deployment identifier sent to the upstream provider.
+    upstream_model_id: str
+}
+
+@derive(std.Json)
+pub struct ManagedPrivateEndpoint {
+    /// ISO timestamp of when the endpoint was created.
+    created_at: str
+    /// Stable identifier of the private endpoint.
+    id: str
+    /// Display name of the model, or `null` when the model is no longer listed.
+    model_name: Option<str>
+    /// Permanent slug of the model this endpoint serves.
+    model_permaslug: str
+    /// Public model slug, or `null` when the model is no longer listed.
+    model_slug: Option<str>
+    /// Display name of the upstream provider.
+    provider_name: str
+    status: PrivateEndpointStatus
+    declared_region: Option<ByokKeyDeclaredRegion>
+    /// Whether you attest this deployment retains no prompt or completion data. `null` means undeclared.
+    declared_zdr: Option<bool>
+    /// Most completion tokens a request routed to this endpoint can produce, or `null` when the endpoint sets no cap beyond the model context length.
+    @std.Json(omit_empty) max_completion_tokens: Option<i64> = .None
+}
+
+/// Create a private endpoint as a draft.
+/// Never retried.
+pub fn Client.create_private_endpoint(c: Client, idempotency_key: str, request: CreatePrivateEndpointRequest) -> ManagedPrivateEndpoint
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-endpoints"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, idempotency_key: idempotency_key.clone(), body: std.bytes.of_str(body) })?
+    parse<Data<ManagedPrivateEndpoint>>(received.text)?.data.clone()
+}
+
+pub enum DeletePrivateEndpointDraftOnly {
+    True
+    False
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn DeletePrivateEndpointDraftOnly.text(x: DeletePrivateEndpointDraftOnly) -> str {
+    match x {
+        .True => "true",
+        .False => "false",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn DeletePrivateEndpointDraftOnly.parse(text: str) -> DeletePrivateEndpointDraftOnly {
+    match text {
+        "true" => .True,
+        "false" => .False,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for DeletePrivateEndpointDraftOnly {
+    fn to_json(x: DeletePrivateEndpointDraftOnly, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> DeletePrivateEndpointDraftOnly fails { std.json.Bad } { DeletePrivateEndpointDraftOnly.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> DeletePrivateEndpointDraftOnly fails { std.json.Bad } { DeletePrivateEndpointDraftOnly.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> DeletePrivateEndpointDraftOnly fails { std.json.Bad } { DeletePrivateEndpointDraftOnly.parse(json_missing()?) }
+}
+
+pub struct DeletePrivateEndpointFilters {
+    /// When `true`, only delete the endpoint if it is still a draft (409 otherwise).
+    draft_only: Option<DeletePrivateEndpointDraftOnly> = .None
+}
+
+@derive(std.Json)
+pub struct DeletePrivateEndpointReply {
+    /// Stable identifier of the private endpoint.
+    id: str
+}
+
+/// Delete a private endpoint and stop routing to it.
+pub fn Client.delete_private_endpoint(c: Client, id: str, filters: DeletePrivateEndpointFilters) -> DeletePrivateEndpointReply
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-endpoints/${segment(id)?}"
+    if filters.draft_only is .Some(value) { param(mut path, "draft_only", value.text()) }
+    let received = perform(c, Call { method: .Delete, path })?
+    parse<Data<DeletePrivateEndpointReply>>(received.text)?.data.clone()
+}
+
+@derive(std.Json, Copy)
+pub struct PrivateEndpointSettingsCompletions {
+    /// Serves `/chat/completions`; `null` uses the provider default.
+    chat: Option<bool>
+    /// Serves `/completions`; `null` uses the provider default.
+    text: Option<bool>
+}
+
+@derive(std.Json, Copy)
+pub struct PrivateEndpointSettingsInputs {
+    /// Accepts audio input. `null` keeps the provider default.
+    audio: Option<bool>
+    /// Accepts base64 file data. `null` keeps the provider default.
+    base64_files: Option<bool>
+    /// Accepts base64 image data. `null` keeps the provider default.
+    base64_images: Option<bool>
+    /// Accepts file URLs. `null` keeps the provider default.
+    file_urls: Option<bool>
+    /// Accepts image URLs. `null` keeps the provider default.
+    image_urls: Option<bool>
+}
+
+@derive(std.Json, Copy)
+pub struct PrivateEndpointPromptCaching {
+    /// Forward top-level, message, and tool cache_control markers.
+    cache_control: bool
+    /// Send an OpenRouter-derived, customer-isolated prompt_cache_key, not the caller-supplied key.
+    prompt_cache_key: bool
+}
+
+@derive(std.Json)
+pub struct PrivateEndpointSettingsReasoning {
+    return_mechanism: Option<PrivateEndpointReasoningReturnMechanism>
+    /// Whether requests with `reasoning` route to this endpoint.
+    supported: bool
+}
+
+@derive(std.Json, Copy)
+pub struct PrivateEndpointSettingsToolChoice {
+    /// Accepts `tool_choice: "auto"`.
+    auto: bool
+    /// Accepts a named function in `tool_choice`.
+    function: bool
+    /// Accepts `tool_choice: "none"`.
+    none: bool
+    /// Accepts `tool_choice: "required"`.
+    required: bool
+}
+
+@derive(std.Json)
+pub struct PrivateEndpointSettings {
+    completions: PrivateEndpointSettingsCompletions
+    /// Longest prompt plus completion, in tokens, or `null` to keep the model default.
+    context_length: Option<u64>
+    /// Request parameters the upstream rejects even though the model supports them; requests using one do not route here.
+    excluded_parameters: Vec<UpdatePrivateEndpointSettingsRequestExcludedParameter>
+    inputs: PrivateEndpointSettingsInputs
+    /// Longest completion the upstream returns, in tokens, or `null` to keep the model default.
+    max_completion_tokens: Option<u64>
+    /// Longest prompt, in tokens, or `null` for no cap below the context length.
+    max_prompt_tokens: Option<u64>
+    @std.Json(omit_empty) prompt_caching: Option<PrivateEndpointPromptCaching> = .None
+    quantization: PrivateEndpointQuantization
+    reasoning: PrivateEndpointSettingsReasoning
+    tool_choice: PrivateEndpointSettingsToolChoice
+}
+
+@derive(std.Json)
+pub struct PrivateEndpoint {
+    /// HTTPS base URL of your deployment, or `null` for providers whose URL is derived from the BYOK credential (Azure, Amazon Bedrock, Google Vertex).
+    base_url: Option<str>
+    /// Parameters you declared the upstream supports.
+    declared_parameters: Vec<str>
+    declared_region: Option<ByokKeyDeclaredRegion>
+    /// Whether you attest this deployment retains no prompt or completion data. `null` means undeclared.
+    declared_zdr: Option<bool>
+    /// Stable identifier of the private endpoint.
+    id: str
+    /// Most completion tokens a request routed to this endpoint can produce, or `null` when the endpoint sets no cap beyond the model context length.
+    @std.Json(omit_empty) max_completion_tokens: Option<i64> = .None
+    /// Display name of the model, or `null` when the model is no longer listed.
+    model_name: Option<str>
+    /// Permanent slug of the model this endpoint serves.
+    model_permaslug: str
+    /// Public model slug, or `null` when the model is no longer listed.
+    model_slug: Option<str>
+    pricing: PrivateEndpointPricing
+    /// Display name of the upstream provider.
+    provider_name: str
+    /// Slug of the upstream provider, or `null` when the provider is no longer listed.
+    provider_slug: Option<str>
+    settings: PrivateEndpointSettings
+    status: PrivateEndpointStatus
+    /// Parameters a validation run proved the upstream honors (`tools`, `tool_choice`, `response_format`, `structured_outputs`, `stop`).
+    tested_parameters: Vec<str>
+    /// Model or deployment identifier sent to the upstream provider.
+    upstream_model_id: str
+}
+
+/// Get one private endpoint your organization manages, with its upstream configuration and current pricing.
+pub fn Client.get_private_endpoint(c: Client, id: str) -> PrivateEndpoint
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-endpoints/${segment(id)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<PrivateEndpoint>>(received.text)?.data.clone()
+}
+
+pub struct UpdatePrivateEndpointRequest {
+    /// HTTPS base URL of your deployment.
+    base_url: Option<str> = .None
+    /// Parameters the upstream supports beyond the tested ones.
+    declared_parameters: Option<Vec<PrivateEndpointDeclaredParameter>> = .None
+    /// Attest where this deployment processes data.
+    declared_region: Change<ByokKeyDeclaredRegion> = .Keep
+    /// Attest that this deployment retains no prompt or completion data.
+    declared_zdr: Change<bool> = .Keep
+    pricing: Option<PrivateEndpointPricing> = .None
+    settings: Option<UpdatePrivateEndpointSettingsRequest> = .None
+    /// Model or deployment identifier sent to the upstream provider.
+    upstream_model_id: Option<str> = .None
+}
+
+priv fn update_private_endpoint_request_body(x: UpdatePrivateEndpointRequest) -> str {
+    let out = ""
+    some_field(mut out, "base_url", x.base_url)
+    some_field(mut out, "declared_parameters", x.declared_parameters)
+    change_field(mut out, "declared_region", x.declared_region)
+    change_field(mut out, "declared_zdr", x.declared_zdr)
+    some_field(mut out, "pricing", x.pricing)
+    some_field(mut out, "settings", x.settings)
+    some_field(mut out, "upstream_model_id", x.upstream_model_id)
+    "{$out}"
+}
+
+pub fn Client.update_private_endpoint(c: Client, id: str, request: UpdatePrivateEndpointRequest) -> PrivateEndpoint
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-endpoints/${segment(id)?}"
+    let body = update_private_endpoint_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<PrivateEndpoint>>(received.text)?.data.clone()
+}
+
+/// Make a validated draft routable.
+/// Never retried.
+pub fn Client.activate_private_endpoint(c: Client, id: str) -> ManagedPrivateEndpoint
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-endpoints/${segment(id)?}/activate"
+    let received = perform(without_retries(c), Call { method: .Post, path })?
+    parse<Data<ManagedPrivateEndpoint>>(received.text)?.data.clone()
+}
+
+/// Stop routing to an active endpoint without deleting it. Management key required.
+/// Never retried.
+pub fn Client.disable_private_endpoint(c: Client, id: str) -> ManagedPrivateEndpoint
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-endpoints/${segment(id)?}/disable"
+    let received = perform(without_retries(c), Call { method: .Post, path })?
+    parse<Data<ManagedPrivateEndpoint>>(received.text)?.data.clone()
+}
+
+/// Resume routing to a disabled endpoint. Management key required.
+/// Never retried.
+pub fn Client.enable_private_endpoint(c: Client, id: str) -> ManagedPrivateEndpoint
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-endpoints/${segment(id)?}/enable"
+    let received = perform(without_retries(c), Call { method: .Post, path })?
+    parse<Data<ManagedPrivateEndpoint>>(received.text)?.data.clone()
+}
+
+pub enum PrivateEndpointCheckReason {
+    DatabaseError
+    EndpointLimitReached
+    InvalidBaseUrl
+    ModelNotFound
+    ProviderNotFound
+    EndpointNotFound
+    WorkspaceNotFound
+    NoByokKey
+    KeyDecryptionFailed
+    UpstreamError
+    InvalidResponse
+    InvalidStream
+    MissingUsage
+    ModelMismatch
+    NotValidated
+    ValidationStale
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn PrivateEndpointCheckReason.text(x: PrivateEndpointCheckReason) -> str {
+    match x {
+        .DatabaseError => "database_error",
+        .EndpointLimitReached => "endpoint_limit_reached",
+        .InvalidBaseUrl => "invalid_base_url",
+        .ModelNotFound => "model_not_found",
+        .ProviderNotFound => "provider_not_found",
+        .EndpointNotFound => "endpoint_not_found",
+        .WorkspaceNotFound => "workspace_not_found",
+        .NoByokKey => "no_byok_key",
+        .KeyDecryptionFailed => "key_decryption_failed",
+        .UpstreamError => "upstream_error",
+        .InvalidResponse => "invalid_response",
+        .InvalidStream => "invalid_stream",
+        .MissingUsage => "missing_usage",
+        .ModelMismatch => "model_mismatch",
+        .NotValidated => "not_validated",
+        .ValidationStale => "validation_stale",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn PrivateEndpointCheckReason.parse(text: str) -> PrivateEndpointCheckReason {
+    match text {
+        "database_error" => .DatabaseError,
+        "endpoint_limit_reached" => .EndpointLimitReached,
+        "invalid_base_url" => .InvalidBaseUrl,
+        "model_not_found" => .ModelNotFound,
+        "provider_not_found" => .ProviderNotFound,
+        "endpoint_not_found" => .EndpointNotFound,
+        "workspace_not_found" => .WorkspaceNotFound,
+        "no_byok_key" => .NoByokKey,
+        "key_decryption_failed" => .KeyDecryptionFailed,
+        "upstream_error" => .UpstreamError,
+        "invalid_response" => .InvalidResponse,
+        "invalid_stream" => .InvalidStream,
+        "missing_usage" => .MissingUsage,
+        "model_mismatch" => .ModelMismatch,
+        "not_validated" => .NotValidated,
+        "validation_stale" => .ValidationStale,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for PrivateEndpointCheckReason {
+    fn to_json(x: PrivateEndpointCheckReason, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> PrivateEndpointCheckReason fails { std.json.Bad } { PrivateEndpointCheckReason.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> PrivateEndpointCheckReason fails { std.json.Bad } { PrivateEndpointCheckReason.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> PrivateEndpointCheckReason fails { std.json.Bad } { PrivateEndpointCheckReason.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct PrivateEndpointCheck {
+    /// Deprecated: validation no longer compares the model the upstream reports, so this field is never returned.
+    @std.Json(omit_empty) actual_model: Option<str> = .None
+    /// Check name.
+    name: str
+    passed: bool
+    @std.Json(omit_empty) reason: Option<PrivateEndpointCheckReason> = .None
+    /// Error message returned by your deployment when the call failed.
+    @std.Json(omit_empty) upstream_message: Option<str> = .None
+    /// HTTP status returned by your deployment when the call failed.
+    @std.Json(omit_empty) upstream_status: Option<u64> = .None
+}
+
+@derive(std.Json)
+pub struct PrivateEndpointParameterCheck {
+    parameter: str
+    supported: bool
+}
+
+@derive(std.Json)
+pub struct PrivateEndpointValidation {
+    checks: Vec<PrivateEndpointCheck>
+    /// Request parameters probed after the checks passed, each with whether the upstream honored it.
+    @std.Json(omit_empty) parameters: Option<Vec<PrivateEndpointParameterCheck>> = .None
+    /// Whether every check passed.
+    passed: bool
+}
+
+/// Send a live test request to the draft endpoint using the given workspace's BYOK credential for its provider.
+/// Never retried.
+pub fn Client.validate_private_endpoint(c: Client, id: str, request: PrivateEndpointActivation) -> PrivateEndpointValidation
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-endpoints/${segment(id)?}/validate"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<PrivateEndpointValidation>>(received.text)?.data.clone()
+}

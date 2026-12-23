@@ -1,0 +1,1344 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+@derive(Copy)
+pub struct PageFilters {
+    /// Number of records to skip for pagination.
+    offset: Option<u64> = .None
+    /// Maximum number of records to return (max 100).
+    limit: Option<u64> = .None
+}
+
+@derive(std.Json)
+pub struct ListAccountGuardrailPoliciesResponse {
+    data: Vec<std.json.Value>
+    /// Total number of policies
+    total_count: u64
+}
+
+/// List the workspace-wide policies that apply across workspaces in the account. Management key required.
+pub fn Client.list_account_policies(c: Client, filters: PageFilters) -> ListAccountGuardrailPoliciesResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/account"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListAccountGuardrailPoliciesResponse>(received.text)?
+}
+
+/// Create a workspace-wide budget, moderation, or model availability policy. Management key required.
+/// Never retried.
+pub fn Client.create_account_policy(c: Client, request: std.json.Value) -> std.json.Value
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/account"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<std.json.Value>>(received.text)?.data.clone()
+}
+
+/// Delete a workspace-wide policy. Management key required.
+pub fn Client.delete_account_policy(c: Client, id: str) -> bool
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/account/${segment(id)?}"
+    let received = perform(c, Call { method: .Delete, path })?
+    parse<Data<bool>>(received.text)?.data
+}
+
+/// Replace a workspace-wide policy and its workspace coverage. Management key required.
+pub fn Client.update_account_policy(c: Client, id: str, request: std.json.Value) -> std.json.Value
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/account/${segment(id)?}"
+    let body = std.json.encode(request)
+    let received = perform(c, Call { method: .Put, path, body: std.bytes.of_str(body) })?
+    parse<Data<std.json.Value>>(received.text)?.data.clone()
+}
+
+pub enum GuardrailPolicyType {
+    Budget
+    ModelAvailability
+    Moderation
+    RateLimit
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailPolicyType.text(x: GuardrailPolicyType) -> str {
+    match x {
+        .Budget => "budget",
+        .ModelAvailability => "model_availability",
+        .Moderation => "moderation",
+        .RateLimit => "rate_limit",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailPolicyType.parse(text: str) -> GuardrailPolicyType {
+    match text {
+        "budget" => .Budget,
+        "model_availability" => .ModelAvailability,
+        "moderation" => .Moderation,
+        "rate_limit" => .RateLimit,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailPolicyType {
+    fn to_json(x: GuardrailPolicyType, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailPolicyType fails { std.json.Bad } { GuardrailPolicyType.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailPolicyType fails { std.json.Bad } { GuardrailPolicyType.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailPolicyType fails { std.json.Bad } { GuardrailPolicyType.parse(json_missing()?) }
+}
+
+pub struct WorkspaceFilter {
+    /// Workspace the policy belongs to.
+    workspace_id: str = ""
+}
+
+@derive(std.Json)
+pub struct GuardrailPolicyAssignmentState {
+    /// Whether the subject is opted out of the workspace default
+    opted_out: bool
+    /// Policies of this type assigned directly to the subject
+    policy_ids: Vec<str>
+    /// Workspace default policies of this type the subject inherits
+    workspace_default_policy_ids: Vec<str>
+}
+
+/// Get the policies of one type that apply to an API key in a workspace.
+pub fn Client.get_api_key_policy_assignment(c: Client, hash: str, policy_type: GuardrailPolicyType, filters: WorkspaceFilter) -> GuardrailPolicyAssignmentState
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/assignments/api-keys/${segment(hash)?}"
+    param(mut path, "policy_type", policy_type.text())
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<GuardrailPolicyAssignmentState>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct ChangeGuardrailPolicyAssignmentRequest {
+    /// `true` assigns the policy to the subject, `false` removes it
+    assigned: bool
+    expected_assignment: GuardrailPolicyAssignmentState
+    /// Policy ID
+    policy_id: str
+    /// Policy type the assignment is read or changed for. `rate_limit` requires capacity policy access, which is included with the Enterprise plan.
+    policy_type: GuardrailPolicyType
+    /// Workspace the policy belongs to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+/// Assign or unassign one policy for an API key.
+pub fn Client.change_api_key_policy_assignment(c: Client, hash: str, request: ChangeGuardrailPolicyAssignmentRequest) -> bool
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/assignments/api-keys/${segment(hash)?}"
+    let body = std.json.encode(request)
+    let received = perform(c, Call { method: .Put, path, body: std.bytes.of_str(body) })?
+    parse<Data<bool>>(received.text)?.data
+}
+
+/// Get the policies of one type that apply to a member in a workspace.
+pub fn Client.get_member_policy_assignment(c: Client, member_id: str, policy_type: GuardrailPolicyType, filters: WorkspaceFilter) -> GuardrailPolicyAssignmentState
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/assignments/members/${segment(member_id)?}"
+    param(mut path, "policy_type", policy_type.text())
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<GuardrailPolicyAssignmentState>>(received.text)?.data.clone()
+}
+
+/// Assign or unassign one policy for a member.
+pub fn Client.change_member_policy_assignment(c: Client, member_id: str, request: ChangeGuardrailPolicyAssignmentRequest) -> bool
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/assignments/members/${segment(member_id)?}"
+    let body = std.json.encode(request)
+    let received = perform(c, Call { method: .Put, path, body: std.bytes.of_str(body) })?
+    parse<Data<bool>>(received.text)?.data
+}
+
+@derive(std.Json)
+pub struct ScimGroupPolicyAssignment {
+    budget: Option<str>
+    model_availability: Option<str>
+    moderation: Option<str>
+    rate_limit: Option<str>
+    scim_group_id: str
+    scim_group_mapping_id: str
+    workspace_id: str
+}
+
+/// List the guardrail policies attached to each SCIM group mapping in the organization.
+pub fn Client.list_scim_group_policy_assignments(c: Client) -> Vec<ScimGroupPolicyAssignment>
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call { method: .Get, path: "guardrails/policies/assignments/scim-groups" })?
+    parse<Data<Vec<ScimGroupPolicyAssignment>>>(received.text)?.data.clone()
+}
+
+/// Get the guardrail policies attached to one SCIM group mapping.
+pub fn Client.get_scim_group_policy_assignment(c: Client, mapping_id: str) -> ScimGroupPolicyAssignment
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/assignments/scim-groups/${segment(mapping_id)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<ScimGroupPolicyAssignment>>(received.text)?.data.clone()
+}
+
+pub struct UpdateScimGroupPolicyAssignmentRequest {
+    budget: Change<str> = .Keep
+    model_availability: Change<str> = .Keep
+    moderation: Change<str> = .Keep
+    rate_limit: Change<str> = .Keep
+}
+
+priv fn update_scim_group_policy_assignment_request_body(x: UpdateScimGroupPolicyAssignmentRequest) -> str {
+    let out = ""
+    change_field(mut out, "budget", x.budget)
+    change_field(mut out, "model_availability", x.model_availability)
+    change_field(mut out, "moderation", x.moderation)
+    change_field(mut out, "rate_limit", x.rate_limit)
+    "{$out}"
+}
+
+/// Attach or remove guardrail policies on one SCIM group mapping, then update its members' policies.
+pub fn Client.update_scim_group_policy_assignment(c: Client, mapping_id: str, request: UpdateScimGroupPolicyAssignmentRequest) -> ScimGroupPolicyAssignment
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/assignments/scim-groups/${segment(mapping_id)?}"
+    let body = update_scim_group_policy_assignment_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<ScimGroupPolicyAssignment>>(received.text)?.data.clone()
+}
+
+/// Remove a member's opt-out for one policy type, so the member receives their groups' policy again right away.
+pub fn Client.delete_scim_group_policy_opt_out(c: Client, mapping_id: str, user_id: str, policy_type: GuardrailPolicyType)
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/assignments/scim-groups/${segment(mapping_id)?}/opt-outs"
+    param(mut path, "user_id", user_id)
+    param(mut path, "policy_type", policy_type.text())
+    let _ = perform(c, Call { method: .Delete, path })?
+}
+
+@derive(std.Json)
+pub struct ScimGroupOptOut {
+    policy_type: GuardrailPolicyType
+    /// Member who opted out of the group policy.
+    user_id: str
+}
+
+/// List the group's members who opted out of a guardrail policy this mapping sets, per policy type.
+pub fn Client.list_scim_group_policy_opt_outs(c: Client, mapping_id: str) -> Vec<ScimGroupOptOut>
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/assignments/scim-groups/${segment(mapping_id)?}/opt-outs"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<Vec<ScimGroupOptOut>>>(received.text)?.data.clone()
+}
+
+pub struct WorkspacePageFilters {
+    /// Number of records to skip for pagination.
+    offset: Option<u64> = .None
+    /// Maximum number of records to return (max 100).
+    limit: Option<u64> = .None
+    /// Workspace the policy belongs to.
+    workspace_id: str = ""
+}
+
+pub enum GuardrailInterval {
+    Daily
+    Weekly
+    Monthly
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailInterval.text(x: GuardrailInterval) -> str {
+    match x {
+        .Daily => "daily",
+        .Weekly => "weekly",
+        .Monthly => "monthly",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailInterval.parse(text: str) -> GuardrailInterval {
+    match text {
+        "daily" => .Daily,
+        "weekly" => .Weekly,
+        "monthly" => .Monthly,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailInterval {
+    fn to_json(x: GuardrailInterval, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailInterval fails { std.json.Bad } { GuardrailInterval.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailInterval fails { std.json.Bad } { GuardrailInterval.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailInterval fails { std.json.Bad } { GuardrailInterval.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct GuardrailBudgetPolicyConfig {
+    /// Whether BYOK (bring-your-own-key) inference spend counts toward this guardrail's limit_usd, in addition to OpenRouter credit spend.
+    @std.Json(omit_empty) include_byok_in_budgets: Option<bool> = .None
+    /// Spending limit in USD
+    @std.Json(omit_empty) limit_usd: Option<f64> = .None
+    @std.Json(omit_empty) reset_interval: Option<GuardrailInterval> = .None
+}
+
+@derive(std.Json)
+pub struct BudgetGuardrailPolicySummary {
+    api_key_count: u64
+    config: GuardrailBudgetPolicyConfig
+    /// Policy ID
+    id: str
+    /// Whether the policy is kept in sync with a v1 guardrail
+    @std.Json(omit_empty) is_legacy_mapped: Option<bool> = .None
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// IDs of the v1 guardrails this policy was migrated from
+    @std.Json(omit_empty) legacy_guardrail_ids: Option<Vec<str>> = .None
+    member_count: u64
+    /// Policy name
+    name: str
+    policy_type: str
+    /// IDs of the v1 guardrails this policy replaced
+    @std.Json(omit_empty) replaced_legacy_guardrail_ids: Option<Vec<str>> = .None
+    updated_at: Option<str>
+}
+
+@derive(std.Json)
+pub struct ListBudgetGuardrailPoliciesResponse {
+    data: Vec<BudgetGuardrailPolicySummary>
+    /// Total number of policies
+    total_count: u64
+}
+
+/// List the budget policies in a workspace. Management key required.
+pub fn Client.list_budget_policies(c: Client, filters: WorkspacePageFilters) -> ListBudgetGuardrailPoliciesResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/budget"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListBudgetGuardrailPoliciesResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct GuardrailBudgetPolicyAuthoringConfig {
+    include_byok_in_budgets: bool
+    limit_usd: Option<f64>
+    reset_interval: Option<GuardrailInterval>
+}
+
+@derive(std.Json)
+pub struct CreateBudgetGuardrailPolicyRequest {
+    /// API key hashes
+    @std.Json(omit_empty) api_key_hashes: Option<Vec<str>> = .None
+    config: GuardrailBudgetPolicyAuthoringConfig
+    /// Make this the workspace default for its policy type.
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Organization member user IDs
+    @std.Json(omit_empty) member_ids: Option<Vec<str>> = .None
+    /// When creating a new workspace default, also move the replaced default policy's explicit member and API key assignments onto this policy.
+    @std.Json(omit_empty) move_existing_assignments: Option<bool> = .None
+    /// Policy name
+    name: str
+    /// API keys that should not inherit the policy when it is the workspace default
+    @std.Json(omit_empty) opted_out_api_key_hashes: Option<Vec<str>> = .None
+    /// Members that should not inherit the policy when it is the workspace default
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    priv policy_type: str = "budget"
+    /// Workspace the policy belongs to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+@derive(std.Json)
+pub struct BudgetGuardrailPolicy {
+    config: GuardrailBudgetPolicyConfig
+    /// Policy ID
+    id: str
+    /// Policy name
+    name: str
+    policy_type: str
+}
+
+/// Create a budget policy in a workspace. Management key required.
+/// Never retried.
+pub fn Client.create_budget_policy(c: Client, request: CreateBudgetGuardrailPolicyRequest) -> BudgetGuardrailPolicy
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/budget"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<BudgetGuardrailPolicy>>(received.text)?.data.clone()
+}
+
+/// Delete a budget policy. Management key required.
+pub fn Client.delete_budget_policy(c: Client, id: str, filters: WorkspaceFilter) -> bool
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/budget/${segment(id)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Delete, path })?
+    parse<Data<bool>>(received.text)?.data
+}
+
+pub enum BudgetGuardrailPolicyDetailReference {
+    LegacyMapping
+    AccountDefault
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn BudgetGuardrailPolicyDetailReference.text(x: BudgetGuardrailPolicyDetailReference) -> str {
+    match x {
+        .LegacyMapping => "legacy_mapping",
+        .AccountDefault => "account_default",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn BudgetGuardrailPolicyDetailReference.parse(text: str) -> BudgetGuardrailPolicyDetailReference {
+    match text {
+        "legacy_mapping" => .LegacyMapping,
+        "account_default" => .AccountDefault,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for BudgetGuardrailPolicyDetailReference {
+    fn to_json(x: BudgetGuardrailPolicyDetailReference, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> BudgetGuardrailPolicyDetailReference fails { std.json.Bad } { BudgetGuardrailPolicyDetailReference.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> BudgetGuardrailPolicyDetailReference fails { std.json.Bad } { BudgetGuardrailPolicyDetailReference.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> BudgetGuardrailPolicyDetailReference fails { std.json.Bad } { BudgetGuardrailPolicyDetailReference.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct BudgetGuardrailPolicyDetail {
+    /// API key hashes
+    api_key_hashes: Vec<str>
+    config: GuardrailBudgetPolicyConfig
+    /// Policy ID
+    id: str
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Organization member user IDs
+    member_ids: Vec<str>
+    /// Policy name
+    name: str
+    /// API key hashes
+    opted_out_api_key_hashes: Vec<str>
+    /// Organization member user IDs
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    /// API keys that have a different policy of this type assigned directly
+    overridden_api_key_hashes: Vec<str>
+    /// Members that have a different policy of this type assigned directly
+    @std.Json(omit_empty) overridden_member_ids: Option<Vec<str>> = .None
+    policy_type: str
+    /// `legacy_mapping` when the policy is synced from a v1 guardrail, `account_default` when it is an account-wide default, otherwise `null`
+    @std.Json(omit_empty) reference: Option<BudgetGuardrailPolicyDetailReference> = .None
+    /// Whether this workspace copy replaced a v1 workspace default guardrail that still exists; it cannot be deleted
+    @std.Json(omit_empty) replaces_legacy_default: Option<bool> = .None
+    updated_at: Option<str>
+}
+
+/// Get a budget policy with its member and API key assignments. Management key required.
+pub fn Client.get_budget_policy(c: Client, id: str, filters: WorkspaceFilter) -> BudgetGuardrailPolicyDetail
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/budget/${segment(id)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<BudgetGuardrailPolicyDetail>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct UpdateBudgetGuardrailPolicyRequest {
+    /// Complete new list of assigned API keys.
+    @std.Json(omit_empty) api_key_hashes: Option<Vec<str>> = .None
+    config: GuardrailBudgetPolicyAuthoringConfig
+    /// Omit to keep the stored default status; `false` unsets the policy as the workspace default.
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Complete new list of assigned members.
+    @std.Json(omit_empty) member_ids: Option<Vec<str>> = .None
+    /// Policy name
+    name: str
+    /// API key hashes
+    @std.Json(omit_empty) opted_out_api_key_hashes: Option<Vec<str>> = .None
+    /// Organization member user IDs
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    /// Workspace the policy belongs to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+/// Replace a budget policy's name and config, and optionally its assignments. Management key required.
+pub fn Client.update_budget_policy(c: Client, id: str, request: UpdateBudgetGuardrailPolicyRequest) -> BudgetGuardrailPolicy
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/budget/${segment(id)?}"
+    let body = std.json.encode(request)
+    let received = perform(c, Call { method: .Put, path, body: std.bytes.of_str(body) })?
+    parse<Data<BudgetGuardrailPolicy>>(received.text)?.data.clone()
+}
+
+pub enum GuardrailCapacityPolicyConfigBucketByItem {
+    Workspace
+    Member
+    ApiKey
+    Model
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailCapacityPolicyConfigBucketByItem.text(x: GuardrailCapacityPolicyConfigBucketByItem) -> str {
+    match x {
+        .Workspace => "workspace",
+        .Member => "member",
+        .ApiKey => "api_key",
+        .Model => "model",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailCapacityPolicyConfigBucketByItem.parse(text: str) -> GuardrailCapacityPolicyConfigBucketByItem {
+    match text {
+        "workspace" => .Workspace,
+        "member" => .Member,
+        "api_key" => .ApiKey,
+        "model" => .Model,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailCapacityPolicyConfigBucketByItem {
+    fn to_json(x: GuardrailCapacityPolicyConfigBucketByItem, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailCapacityPolicyConfigBucketByItem fails { std.json.Bad } { GuardrailCapacityPolicyConfigBucketByItem.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailCapacityPolicyConfigBucketByItem fails { std.json.Bad } { GuardrailCapacityPolicyConfigBucketByItem.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailCapacityPolicyConfigBucketByItem fails { std.json.Bad } { GuardrailCapacityPolicyConfigBucketByItem.parse(json_missing()?) }
+}
+
+pub enum GuardrailCapacityLimitUnit {
+    Tokens
+    Requests
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailCapacityLimitUnit.text(x: GuardrailCapacityLimitUnit) -> str {
+    match x {
+        .Tokens => "tokens",
+        .Requests => "requests",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailCapacityLimitUnit.parse(text: str) -> GuardrailCapacityLimitUnit {
+    match text {
+        "tokens" => .Tokens,
+        "requests" => .Requests,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailCapacityLimitUnit {
+    fn to_json(x: GuardrailCapacityLimitUnit, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailCapacityLimitUnit fails { std.json.Bad } { GuardrailCapacityLimitUnit.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailCapacityLimitUnit fails { std.json.Bad } { GuardrailCapacityLimitUnit.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailCapacityLimitUnit fails { std.json.Bad } { GuardrailCapacityLimitUnit.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct GuardrailCapacityLimit {
+    /// Bucket capacity and per-minute refill rate.
+    limit: u64
+    models: std.json.Value
+    /// Rate-limit unit: per-minute tokens (`tokens`) or requests (`requests`).
+    unit: GuardrailCapacityLimitUnit
+}
+
+@derive(std.Json)
+pub struct GuardrailCapacityPolicyConfig {
+    /// Distinct dimensions defining each rate-limit bucket.
+    bucket_by: Vec<GuardrailCapacityPolicyConfigBucketByItem>
+    /// One or more per-minute token or request limits (up to 200 entries and 200 listed models total).
+    limits: Vec<GuardrailCapacityLimit>
+}
+
+@derive(std.Json)
+pub struct CapacityGuardrailPolicySummary {
+    api_key_count: u64
+    config: GuardrailCapacityPolicyConfig
+    /// Policy ID
+    id: str
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    member_count: u64
+    /// Policy name
+    name: str
+    policy_type: str
+    updated_at: Option<str>
+}
+
+@derive(std.Json)
+pub struct ListCapacityGuardrailPoliciesResponse {
+    data: Vec<CapacityGuardrailPolicySummary>
+    /// Total number of policies
+    total_count: u64
+}
+
+/// List the capacity policies in a workspace.
+pub fn Client.list_capacity_policies(c: Client, filters: WorkspacePageFilters) -> ListCapacityGuardrailPoliciesResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/capacity"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListCapacityGuardrailPoliciesResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct CreateCapacityGuardrailPolicyRequest {
+    /// API key hashes
+    @std.Json(omit_empty) api_key_hashes: Option<Vec<str>> = .None
+    config: GuardrailCapacityPolicyConfig
+    /// Make this the workspace default for its policy type.
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Organization member user IDs
+    @std.Json(omit_empty) member_ids: Option<Vec<str>> = .None
+    /// When creating a new workspace default, also move the replaced default policy's explicit member and API key assignments onto this policy.
+    @std.Json(omit_empty) move_existing_assignments: Option<bool> = .None
+    /// Policy name
+    name: str
+    /// API keys that should not inherit the policy when it is the workspace default
+    @std.Json(omit_empty) opted_out_api_key_hashes: Option<Vec<str>> = .None
+    /// Members that should not inherit the policy when it is the workspace default
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    priv policy_type: str = "rate_limit"
+    /// Workspace the policy belongs to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+@derive(std.Json)
+pub struct CapacityGuardrailPolicy {
+    config: GuardrailCapacityPolicyConfig
+    /// Policy ID
+    id: str
+    /// Policy name
+    name: str
+    policy_type: str
+}
+
+/// Create a capacity policy in a workspace.
+/// Never retried.
+pub fn Client.create_capacity_policy(c: Client, request: CreateCapacityGuardrailPolicyRequest) -> CapacityGuardrailPolicy
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/capacity"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<CapacityGuardrailPolicy>>(received.text)?.data.clone()
+}
+
+/// Delete a capacity policy.
+pub fn Client.delete_capacity_policy(c: Client, id: str, filters: WorkspaceFilter) -> bool
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/capacity/${segment(id)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Delete, path })?
+    parse<Data<bool>>(received.text)?.data
+}
+
+@derive(std.Json)
+pub struct CapacityGuardrailPolicyDetail {
+    /// API key hashes
+    api_key_hashes: Vec<str>
+    config: GuardrailCapacityPolicyConfig
+    /// Policy ID
+    id: str
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Organization member user IDs
+    member_ids: Vec<str>
+    /// Policy name
+    name: str
+    /// API key hashes
+    opted_out_api_key_hashes: Vec<str>
+    /// Organization member user IDs
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    /// API keys that have a different policy of this type assigned directly
+    overridden_api_key_hashes: Vec<str>
+    /// Members that have a different policy of this type assigned directly
+    @std.Json(omit_empty) overridden_member_ids: Option<Vec<str>> = .None
+    policy_type: str
+    /// `legacy_mapping` when the policy is synced from a v1 guardrail, `account_default` when it is an account-wide default, otherwise `null`
+    @std.Json(omit_empty) reference: Option<BudgetGuardrailPolicyDetailReference> = .None
+    updated_at: Option<str>
+}
+
+/// Get a capacity policy with its member and API key assignments.
+pub fn Client.get_capacity_policy(c: Client, id: str, filters: WorkspaceFilter) -> CapacityGuardrailPolicyDetail
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/capacity/${segment(id)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<CapacityGuardrailPolicyDetail>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct UpdateCapacityGuardrailPolicyRequest {
+    /// Complete new list of assigned API keys.
+    @std.Json(omit_empty) api_key_hashes: Option<Vec<str>> = .None
+    config: GuardrailCapacityPolicyConfig
+    /// Omit to keep the stored default status; `false` unsets the policy as the workspace default.
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Complete new list of assigned members.
+    @std.Json(omit_empty) member_ids: Option<Vec<str>> = .None
+    /// Policy name
+    name: str
+    /// API key hashes
+    @std.Json(omit_empty) opted_out_api_key_hashes: Option<Vec<str>> = .None
+    /// Organization member user IDs
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    /// Workspace the policy belongs to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+/// Replace a capacity policy's name and config, and optionally its assignments.
+pub fn Client.update_capacity_policy(c: Client, id: str, request: UpdateCapacityGuardrailPolicyRequest) -> CapacityGuardrailPolicy
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/capacity/${segment(id)?}"
+    let body = std.json.encode(request)
+    let received = perform(c, Call { method: .Put, path, body: std.bytes.of_str(body) })?
+    parse<Data<CapacityGuardrailPolicy>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct GuardrailModelAvailabilityPolicyConfig {
+    @std.Json(omit_empty) allow_provisional_providers: Option<bool> = .None
+    @std.Json(omit_empty) allow_safety_retention_google: Option<bool> = .None
+    @std.Json(omit_empty) allow_safety_retention_openai: Option<bool> = .None
+    @std.Json(omit_empty) allow_safety_retention_other: Option<bool> = .None
+    @std.Json(omit_empty) allowed_data_regions: Option<Vec<str>> = .None
+    @std.Json(omit_empty) allowed_models: Option<Vec<str>> = .None
+    @std.Json(omit_empty) allowed_providers: Option<Vec<str>> = .None
+    @std.Json(omit_empty) enable_free_model_publication: Option<bool> = .None
+    @std.Json(omit_empty) enable_free_model_training: Option<bool> = .None
+    @std.Json(omit_empty) enable_paid_model_training: Option<bool> = .None
+    @std.Json(omit_empty) enforce_first_party_harness_models: Option<bool> = .None
+    @std.Json(omit_empty) enforce_verified_zdr: Option<bool> = .None
+    @std.Json(omit_empty) enforce_zdr: Option<bool> = .None
+    @std.Json(omit_empty) enforce_zdr_anthropic: Option<bool> = .None
+    @std.Json(omit_empty) enforce_zdr_google: Option<bool> = .None
+    @std.Json(omit_empty) enforce_zdr_openai: Option<bool> = .None
+    @std.Json(omit_empty) enforce_zdr_other: Option<bool> = .None
+    @std.Json(omit_empty) enforce_zdr_xai: Option<bool> = .None
+    /// Model identifiers to exclude from routing (slug or canonical_slug accepted). `"all"]` blocks every model wherever this policy applies; `all` must be the only entry.
+    @std.Json(omit_empty) ignored_models: Option<Vec<str>> = .None
+    @std.Json(omit_empty) ignored_providers: Option<Vec<str>> = .None
+    @std.Json(omit_empty) platform_banned_authors: Option<Vec<str>> = .None
+    @std.Json(omit_empty) platform_banned_models: Option<Vec<str>> = .None
+    @std.Json(omit_empty) platform_banned_providers: Option<Vec<str>> = .None
+    @std.Json(omit_empty) require_eu_data_region: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct ModelAvailabilityGuardrailPolicySummary {
+    api_key_count: u64
+    config: GuardrailModelAvailabilityPolicyConfig
+    /// Policy ID
+    id: str
+    /// Whether the policy is kept in sync with a v1 guardrail
+    @std.Json(omit_empty) is_legacy_mapped: Option<bool> = .None
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// IDs of the v1 guardrails this policy was migrated from
+    @std.Json(omit_empty) legacy_guardrail_ids: Option<Vec<str>> = .None
+    member_count: u64
+    /// Policy name
+    name: str
+    policy_type: str
+    /// IDs of the v1 guardrails this policy replaced
+    @std.Json(omit_empty) replaced_legacy_guardrail_ids: Option<Vec<str>> = .None
+    updated_at: Option<str>
+}
+
+@derive(std.Json)
+pub struct ListModelAvailabilityGuardrailPoliciesResponse {
+    data: Vec<ModelAvailabilityGuardrailPolicySummary>
+    /// Total number of policies
+    total_count: u64
+}
+
+/// List the model availability policies in a workspace. Management key required.
+pub fn Client.list_model_availability_policies(c: Client, filters: WorkspacePageFilters) -> ListModelAvailabilityGuardrailPoliciesResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/model-availability"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListModelAvailabilityGuardrailPoliciesResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct CreateModelAvailabilityGuardrailPolicyRequest {
+    /// API key hashes
+    @std.Json(omit_empty) api_key_hashes: Option<Vec<str>> = .None
+    config: GuardrailModelAvailabilityPolicyConfig
+    /// Make this the workspace default for its policy type.
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Organization member user IDs
+    @std.Json(omit_empty) member_ids: Option<Vec<str>> = .None
+    /// When creating a new workspace default, also move the replaced default policy's explicit member and API key assignments onto this policy.
+    @std.Json(omit_empty) move_existing_assignments: Option<bool> = .None
+    /// Policy name
+    name: str
+    /// API keys that should not inherit the policy when it is the workspace default
+    @std.Json(omit_empty) opted_out_api_key_hashes: Option<Vec<str>> = .None
+    /// Members that should not inherit the policy when it is the workspace default
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    priv policy_type: str = "model_availability"
+    /// Workspace the policy belongs to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+@derive(std.Json)
+pub struct ModelAvailabilityGuardrailPolicy {
+    config: GuardrailModelAvailabilityPolicyConfig
+    /// Policy ID
+    id: str
+    /// Policy name
+    name: str
+    policy_type: str
+}
+
+/// Create a model availability policy in a workspace. Management key required.
+/// Never retried.
+pub fn Client.create_model_availability_policy(c: Client, request: CreateModelAvailabilityGuardrailPolicyRequest) -> ModelAvailabilityGuardrailPolicy
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/model-availability"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<ModelAvailabilityGuardrailPolicy>>(received.text)?.data.clone()
+}
+
+/// Delete a model availability policy. Management key required.
+pub fn Client.delete_model_availability_policy(c: Client, id: str, filters: WorkspaceFilter) -> bool
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/model-availability/${segment(id)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Delete, path })?
+    parse<Data<bool>>(received.text)?.data
+}
+
+@derive(std.Json)
+pub struct ModelAvailabilityGuardrailPolicyDetail {
+    /// API key hashes
+    api_key_hashes: Vec<str>
+    config: GuardrailModelAvailabilityPolicyConfig
+    /// Policy ID
+    id: str
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Organization member user IDs
+    member_ids: Vec<str>
+    /// Policy name
+    name: str
+    /// API key hashes
+    opted_out_api_key_hashes: Vec<str>
+    /// Organization member user IDs
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    /// API keys that have a different policy of this type assigned directly
+    overridden_api_key_hashes: Vec<str>
+    /// Members that have a different policy of this type assigned directly
+    @std.Json(omit_empty) overridden_member_ids: Option<Vec<str>> = .None
+    policy_type: str
+    /// `legacy_mapping` when the policy is synced from a v1 guardrail, `account_default` when it is an account-wide default, otherwise `null`
+    @std.Json(omit_empty) reference: Option<BudgetGuardrailPolicyDetailReference> = .None
+    /// Whether this workspace copy replaced a v1 workspace default guardrail that still exists; it cannot be deleted
+    @std.Json(omit_empty) replaces_legacy_default: Option<bool> = .None
+    updated_at: Option<str>
+}
+
+/// Get a model availability policy with its member and API key assignments. Management key required.
+pub fn Client.get_model_availability_policy(c: Client, id: str, filters: WorkspaceFilter) -> ModelAvailabilityGuardrailPolicyDetail
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/model-availability/${segment(id)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<ModelAvailabilityGuardrailPolicyDetail>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct UpdateModelAvailabilityGuardrailPolicyRequest {
+    /// Complete new list of assigned API keys.
+    @std.Json(omit_empty) api_key_hashes: Option<Vec<str>> = .None
+    config: GuardrailModelAvailabilityPolicyConfig
+    /// Omit to keep the stored default status; `false` unsets the policy as the workspace default.
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Complete new list of assigned members.
+    @std.Json(omit_empty) member_ids: Option<Vec<str>> = .None
+    /// Policy name
+    name: str
+    /// API key hashes
+    @std.Json(omit_empty) opted_out_api_key_hashes: Option<Vec<str>> = .None
+    /// Organization member user IDs
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    /// Workspace the policy belongs to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+/// Replace a model availability policy's name and config, and optionally its assignments. Management key required.
+pub fn Client.update_model_availability_policy(c: Client, id: str, request: UpdateModelAvailabilityGuardrailPolicyRequest) -> ModelAvailabilityGuardrailPolicy
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/model-availability/${segment(id)?}"
+    let body = std.json.encode(request)
+    let received = perform(c, Call { method: .Put, path, body: std.bytes.of_str(body) })?
+    parse<Data<ModelAvailabilityGuardrailPolicy>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct ArmorAutoMode {
+    @std.Json(omit_empty) allow: Option<Vec<std.json.Value>> = .None
+    @std.Json(omit_empty) environment: Option<Vec<std.json.Value>> = .None
+    @std.Json(omit_empty) hard_deny: Option<Vec<std.json.Value>> = .None
+    @std.Json(omit_empty) soft_deny: Option<Vec<std.json.Value>> = .None
+}
+
+@derive(std.Json)
+pub struct ArmorContext {
+    @std.Json(omit_empty) auto_mode: Option<ArmorAutoMode> = .None
+    v: f64
+}
+
+pub enum GuardrailModerationPolicyConfigArmorMode {
+    Enforce
+    Audit
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailModerationPolicyConfigArmorMode.text(x: GuardrailModerationPolicyConfigArmorMode) -> str {
+    match x {
+        .Enforce => "enforce",
+        .Audit => "audit",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailModerationPolicyConfigArmorMode.parse(text: str) -> GuardrailModerationPolicyConfigArmorMode {
+    match text {
+        "enforce" => .Enforce,
+        "audit" => .Audit,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailModerationPolicyConfigArmorMode {
+    fn to_json(x: GuardrailModerationPolicyConfigArmorMode, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailModerationPolicyConfigArmorMode fails { std.json.Bad } { GuardrailModerationPolicyConfigArmorMode.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailModerationPolicyConfigArmorMode fails { std.json.Bad } { GuardrailModerationPolicyConfigArmorMode.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailModerationPolicyConfigArmorMode fails { std.json.Bad } { GuardrailModerationPolicyConfigArmorMode.parse(json_missing()?) }
+}
+
+pub enum GuardrailModerationPolicyConfigArmorOnError {
+    Log
+    Block
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailModerationPolicyConfigArmorOnError.text(x: GuardrailModerationPolicyConfigArmorOnError) -> str {
+    match x {
+        .Log => "log",
+        .Block => "block",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailModerationPolicyConfigArmorOnError.parse(text: str) -> GuardrailModerationPolicyConfigArmorOnError {
+    match text {
+        "log" => .Log,
+        "block" => .Block,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailModerationPolicyConfigArmorOnError {
+    fn to_json(x: GuardrailModerationPolicyConfigArmorOnError, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailModerationPolicyConfigArmorOnError fails { std.json.Bad } { GuardrailModerationPolicyConfigArmorOnError.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailModerationPolicyConfigArmorOnError fails { std.json.Bad } { GuardrailModerationPolicyConfigArmorOnError.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailModerationPolicyConfigArmorOnError fails { std.json.Bad } { GuardrailModerationPolicyConfigArmorOnError.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct GuardrailModerationPolicyConfigArmor {
+    @std.Json(omit_empty) classifier_context: Option<ArmorContext> = .None
+    /// `enforce` withholds blocked calls; `audit` evaluates and reports the same verdicts without withholding any calls, regardless of `on_error`.
+    @std.Json(omit_empty) mode: Option<GuardrailModerationPolicyConfigArmorMode> = .None
+    /// When the classifier cannot answer (timeout, upstream error, context too long) the call is reported `unavailable`; `block` rejects it and `log` releases it.
+    @std.Json(omit_empty) on_error: Option<GuardrailModerationPolicyConfigArmorOnError> = .None
+    /// Prepend Claude Code's built-in auto-mode rule set (1 hard-deny, 72 soft-deny, 17 allow, 21 environment slots) ahead of every configured rule.
+    @std.Json(omit_empty) use_cc_style_default_rules: Option<bool> = .None
+}
+
+pub enum GuardrailModerationPolicyConfigContentFilterBuiltinAction {
+    Redact
+    Block
+    Flag
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailModerationPolicyConfigContentFilterBuiltinAction.text(x: GuardrailModerationPolicyConfigContentFilterBuiltinAction) -> str {
+    match x {
+        .Redact => "redact",
+        .Block => "block",
+        .Flag => "flag",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailModerationPolicyConfigContentFilterBuiltinAction.parse(text: str) -> GuardrailModerationPolicyConfigContentFilterBuiltinAction {
+    match text {
+        "redact" => .Redact,
+        "block" => .Block,
+        "flag" => .Flag,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailModerationPolicyConfigContentFilterBuiltinAction {
+    fn to_json(x: GuardrailModerationPolicyConfigContentFilterBuiltinAction, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailModerationPolicyConfigContentFilterBuiltinAction fails { std.json.Bad } { GuardrailModerationPolicyConfigContentFilterBuiltinAction.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailModerationPolicyConfigContentFilterBuiltinAction fails { std.json.Bad } { GuardrailModerationPolicyConfigContentFilterBuiltinAction.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailModerationPolicyConfigContentFilterBuiltinAction fails { std.json.Bad } { GuardrailModerationPolicyConfigContentFilterBuiltinAction.parse(json_missing()?) }
+}
+
+pub enum GuardrailModerationPolicyConfigContentFilterBuiltinScanScope {
+    UserOnly
+    AllMessages
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailModerationPolicyConfigContentFilterBuiltinScanScope.text(x: GuardrailModerationPolicyConfigContentFilterBuiltinScanScope) -> str {
+    match x {
+        .UserOnly => "user_only",
+        .AllMessages => "all_messages",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailModerationPolicyConfigContentFilterBuiltinScanScope.parse(text: str) -> GuardrailModerationPolicyConfigContentFilterBuiltinScanScope {
+    match text {
+        "user_only" => .UserOnly,
+        "all_messages" => .AllMessages,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailModerationPolicyConfigContentFilterBuiltinScanScope {
+    fn to_json(x: GuardrailModerationPolicyConfigContentFilterBuiltinScanScope, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailModerationPolicyConfigContentFilterBuiltinScanScope fails { std.json.Bad } { GuardrailModerationPolicyConfigContentFilterBuiltinScanScope.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailModerationPolicyConfigContentFilterBuiltinScanScope fails { std.json.Bad } { GuardrailModerationPolicyConfigContentFilterBuiltinScanScope.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailModerationPolicyConfigContentFilterBuiltinScanScope fails { std.json.Bad } { GuardrailModerationPolicyConfigContentFilterBuiltinScanScope.parse(json_missing()?) }
+}
+
+pub enum GuardrailModerationPolicyConfigContentFilterBuiltinSlug {
+    Email
+    Phone
+    Ssn
+    CreditCard
+    IpAddress
+    Secrets
+    PersonName
+    Address
+    RegexPromptInjection
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailModerationPolicyConfigContentFilterBuiltinSlug.text(x: GuardrailModerationPolicyConfigContentFilterBuiltinSlug) -> str {
+    match x {
+        .Email => "email",
+        .Phone => "phone",
+        .Ssn => "ssn",
+        .CreditCard => "credit-card",
+        .IpAddress => "ip-address",
+        .Secrets => "secrets",
+        .PersonName => "person-name",
+        .Address => "address",
+        .RegexPromptInjection => "regex-prompt-injection",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailModerationPolicyConfigContentFilterBuiltinSlug.parse(text: str) -> GuardrailModerationPolicyConfigContentFilterBuiltinSlug {
+    match text {
+        "email" => .Email,
+        "phone" => .Phone,
+        "ssn" => .Ssn,
+        "credit-card" => .CreditCard,
+        "ip-address" => .IpAddress,
+        "secrets" => .Secrets,
+        "person-name" => .PersonName,
+        "address" => .Address,
+        "regex-prompt-injection" => .RegexPromptInjection,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailModerationPolicyConfigContentFilterBuiltinSlug {
+    fn to_json(x: GuardrailModerationPolicyConfigContentFilterBuiltinSlug, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailModerationPolicyConfigContentFilterBuiltinSlug fails { std.json.Bad } { GuardrailModerationPolicyConfigContentFilterBuiltinSlug.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailModerationPolicyConfigContentFilterBuiltinSlug fails { std.json.Bad } { GuardrailModerationPolicyConfigContentFilterBuiltinSlug.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailModerationPolicyConfigContentFilterBuiltinSlug fails { std.json.Bad } { GuardrailModerationPolicyConfigContentFilterBuiltinSlug.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct GuardrailModerationPolicyConfigContentFilterBuiltin {
+    action: GuardrailModerationPolicyConfigContentFilterBuiltinAction
+    @std.Json(omit_empty) label: Option<str> = .None
+    @std.Json(omit_empty) scan_scope: Option<GuardrailModerationPolicyConfigContentFilterBuiltinScanScope> = .None
+    slug: GuardrailModerationPolicyConfigContentFilterBuiltinSlug
+}
+
+@derive(std.Json)
+pub struct GuardrailModerationPolicyConfigContentFilter {
+    action: GuardrailModerationPolicyConfigContentFilterBuiltinAction
+    @std.Json(omit_empty) label: Option<str> = .None
+    @std.Json(omit_empty) name: Option<str> = .None
+    pattern: str
+}
+
+pub enum GuardrailModerationPolicyConfigLakeraInjectionProtectionMode {
+    Block
+    Flag
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailModerationPolicyConfigLakeraInjectionProtectionMode.text(x: GuardrailModerationPolicyConfigLakeraInjectionProtectionMode) -> str {
+    match x {
+        .Block => "block",
+        .Flag => "flag",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailModerationPolicyConfigLakeraInjectionProtectionMode.parse(text: str) -> GuardrailModerationPolicyConfigLakeraInjectionProtectionMode {
+    match text {
+        "block" => .Block,
+        "flag" => .Flag,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailModerationPolicyConfigLakeraInjectionProtectionMode {
+    fn to_json(x: GuardrailModerationPolicyConfigLakeraInjectionProtectionMode, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailModerationPolicyConfigLakeraInjectionProtectionMode fails { std.json.Bad } { GuardrailModerationPolicyConfigLakeraInjectionProtectionMode.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailModerationPolicyConfigLakeraInjectionProtectionMode fails { std.json.Bad } { GuardrailModerationPolicyConfigLakeraInjectionProtectionMode.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailModerationPolicyConfigLakeraInjectionProtectionMode fails { std.json.Bad } { GuardrailModerationPolicyConfigLakeraInjectionProtectionMode.parse(json_missing()?) }
+}
+
+pub enum GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel {
+    Low
+    Medium
+    High
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel.text(x: GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel) -> str {
+    match x {
+        .Low => "low",
+        .Medium => "medium",
+        .High => "high",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel.parse(text: str) -> GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel {
+    match text {
+        "low" => .Low,
+        "medium" => .Medium,
+        "high" => .High,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel {
+    fn to_json(x: GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel fails { std.json.Bad } { GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel fails { std.json.Bad } { GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel fails { std.json.Bad } { GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct GuardrailModerationPolicyConfigPiiFilter {
+    action: GuardrailModerationPolicyConfigContentFilterBuiltinAction
+    entity_type: str
+    @std.Json(omit_empty) score_threshold: Option<f64> = .None
+}
+
+@derive(std.Json)
+pub struct GuardrailModerationPolicyConfig {
+    @std.Json(omit_empty) armor: Option<GuardrailModerationPolicyConfigArmor> = .None
+    @std.Json(omit_empty) broadcast_model_armor_flagged_requests: Option<bool> = .None
+    @std.Json(omit_empty) content_filter_blocks_requests: Option<bool> = .None
+    @std.Json(omit_empty) content_filter_builtins: Option<Vec<GuardrailModerationPolicyConfigContentFilterBuiltin>> = .None
+    @std.Json(omit_empty) content_filter_patterns: Option<Vec<str>> = .None
+    @std.Json(omit_empty) content_filters: Option<Vec<GuardrailModerationPolicyConfigContentFilter>> = .None
+    @std.Json(omit_empty) enable_model_armor_injection_protection: Option<bool> = .None
+    @std.Json(omit_empty) lakera_injection_protection_mode: Option<GuardrailModerationPolicyConfigLakeraInjectionProtectionMode> = .None
+    @std.Json(omit_empty) model_armor_injection_confidence_level: Option<GuardrailModerationPolicyConfigModelArmorInjectionConfidenceLevel> = .None
+    @std.Json(omit_empty) model_armor_injection_protection_mode: Option<GuardrailModerationPolicyConfigLakeraInjectionProtectionMode> = .None
+    @std.Json(omit_empty) pii_filters: Option<Vec<GuardrailModerationPolicyConfigPiiFilter>> = .None
+    @std.Json(omit_empty) platform_image_moderated_providers: Option<Vec<str>> = .None
+    @std.Json(omit_empty) platform_moderated_providers: Option<Vec<str>> = .None
+}
+
+@derive(std.Json)
+pub struct ModerationGuardrailPolicySummary {
+    api_key_count: u64
+    config: GuardrailModerationPolicyConfig
+    /// Policy ID
+    id: str
+    /// Whether the policy is kept in sync with a v1 guardrail
+    @std.Json(omit_empty) is_legacy_mapped: Option<bool> = .None
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// IDs of the v1 guardrails this policy was migrated from
+    @std.Json(omit_empty) legacy_guardrail_ids: Option<Vec<str>> = .None
+    member_count: u64
+    /// Policy name
+    name: str
+    policy_type: str
+    /// IDs of the v1 guardrails this policy replaced
+    @std.Json(omit_empty) replaced_legacy_guardrail_ids: Option<Vec<str>> = .None
+    updated_at: Option<str>
+}
+
+@derive(std.Json)
+pub struct ListModerationGuardrailPoliciesResponse {
+    data: Vec<ModerationGuardrailPolicySummary>
+    /// Total number of policies
+    total_count: u64
+}
+
+/// List the moderation policies in a workspace. Management key required.
+pub fn Client.list_moderation_policies(c: Client, filters: WorkspacePageFilters) -> ListModerationGuardrailPoliciesResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/moderation"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListModerationGuardrailPoliciesResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct CreateModerationGuardrailPolicyRequest {
+    /// API key hashes
+    @std.Json(omit_empty) api_key_hashes: Option<Vec<str>> = .None
+    config: GuardrailModerationPolicyConfig
+    /// Make this the workspace default for its policy type.
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Organization member user IDs
+    @std.Json(omit_empty) member_ids: Option<Vec<str>> = .None
+    /// When creating a new workspace default, also move the replaced default policy's explicit member and API key assignments onto this policy.
+    @std.Json(omit_empty) move_existing_assignments: Option<bool> = .None
+    /// Policy name
+    name: str
+    /// API keys that should not inherit the policy when it is the workspace default
+    @std.Json(omit_empty) opted_out_api_key_hashes: Option<Vec<str>> = .None
+    /// Members that should not inherit the policy when it is the workspace default
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    priv policy_type: str = "moderation"
+    /// Workspace the policy belongs to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+@derive(std.Json)
+pub struct ModerationGuardrailPolicy {
+    config: GuardrailModerationPolicyConfig
+    /// Policy ID
+    id: str
+    /// Policy name
+    name: str
+    policy_type: str
+}
+
+/// Create a moderation policy in a workspace. Management key required.
+/// Never retried.
+pub fn Client.create_moderation_policy(c: Client, request: CreateModerationGuardrailPolicyRequest) -> ModerationGuardrailPolicy
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/moderation"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<ModerationGuardrailPolicy>>(received.text)?.data.clone()
+}
+
+/// Delete a moderation policy. Management key required.
+pub fn Client.delete_moderation_policy(c: Client, id: str, filters: WorkspaceFilter) -> bool
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/moderation/${segment(id)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Delete, path })?
+    parse<Data<bool>>(received.text)?.data
+}
+
+@derive(std.Json)
+pub struct ModerationGuardrailPolicyDetail {
+    /// API key hashes
+    api_key_hashes: Vec<str>
+    config: GuardrailModerationPolicyConfig
+    /// Policy ID
+    id: str
+    /// Whether this is an account-owned policy rather than a workspace policy
+    @std.Json(omit_empty) is_account_policy: Option<bool> = .None
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Organization member user IDs
+    member_ids: Vec<str>
+    /// Policy name
+    name: str
+    /// API key hashes
+    opted_out_api_key_hashes: Vec<str>
+    /// Organization member user IDs
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    /// API keys that have a different policy of this type assigned directly
+    overridden_api_key_hashes: Vec<str>
+    /// Members that have a different policy of this type assigned directly
+    @std.Json(omit_empty) overridden_member_ids: Option<Vec<str>> = .None
+    policy_type: str
+    /// `legacy_mapping` when the policy is synced from a v1 guardrail, `account_default` when it is an account-wide default, otherwise `null`
+    @std.Json(omit_empty) reference: Option<BudgetGuardrailPolicyDetailReference> = .None
+    /// Whether this workspace copy replaced a v1 workspace default guardrail that still exists; it cannot be deleted
+    @std.Json(omit_empty) replaces_legacy_default: Option<bool> = .None
+    updated_at: Option<str>
+}
+
+/// Get a moderation policy with its member and API key assignments. Management key required.
+pub fn Client.get_moderation_policy(c: Client, id: str, filters: WorkspaceFilter) -> ModerationGuardrailPolicyDetail
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/moderation/${segment(id)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<ModerationGuardrailPolicyDetail>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct UpdateModerationGuardrailPolicyRequest {
+    /// Complete new list of assigned API keys.
+    @std.Json(omit_empty) api_key_hashes: Option<Vec<str>> = .None
+    config: GuardrailModerationPolicyConfig
+    /// Omit to keep the stored default status; `false` unsets the policy as the workspace default.
+    @std.Json(omit_empty) is_workspace_default: Option<bool> = .None
+    /// Complete new list of assigned members.
+    @std.Json(omit_empty) member_ids: Option<Vec<str>> = .None
+    /// Policy name
+    name: str
+    /// API key hashes
+    @std.Json(omit_empty) opted_out_api_key_hashes: Option<Vec<str>> = .None
+    /// Organization member user IDs
+    @std.Json(omit_empty) opted_out_member_ids: Option<Vec<str>> = .None
+    /// Workspace the policy belongs to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+/// Replace a moderation policy's name and config, and optionally its assignments. Management key required.
+pub fn Client.update_moderation_policy(c: Client, id: str, request: UpdateModerationGuardrailPolicyRequest) -> ModerationGuardrailPolicy
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/policies/moderation/${segment(id)?}"
+    let body = std.json.encode(request)
+    let received = perform(c, Call { method: .Put, path, body: std.bytes.of_str(body) })?
+    parse<Data<ModerationGuardrailPolicy>>(received.text)?.data.clone()
+}

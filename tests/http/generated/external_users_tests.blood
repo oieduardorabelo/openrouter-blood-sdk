@@ -1,0 +1,43 @@
+// Written by tools/generate. Do not edit.
+namespace http_tests
+
+test "list_external_users" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET external-users?offset=7&limit=7&user=a%2Fb%20c&include_inactive=true", "", false, "{\"data\":[{\"created_at\":\"2026-09-16T12:00:00Z\",\"is_active\":true,\"updated_at\":\"2026-09-16T12:00:00Z\",\"user\":\"employee_123\"}],\"total_count\":1}") } {
+        let reply = c.list_external_users(openrouter.ListExternalUsersFilters { offset: .Some(7), limit: .Some(7), user: "a/b c", include_inactive: .Some(true) })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"created_at\":\"2026-09-16T12:00:00Z\",\"is_active\":true,\"updated_at\":\"2026-09-16T12:00:00Z\",\"user\":\"employee_123\"}],\"total_count\":1}", false)
+    }
+}
+
+test "create_external_user" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST external-users", "{\"user\":\"employee_123\"}", false, "{\"data\":{\"created_at\":\"2026-09-16T12:00:00Z\",\"is_active\":true,\"updated_at\":\"2026-09-16T12:00:00Z\",\"user\":\"employee_123\"}}") } {
+        let request = std.json.decode<openrouter.CreateExternalUserRequest>("{\"user\":\"employee_123\"}")?
+        let reply = c.create_external_user(request)?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"2026-09-16T12:00:00Z\",\"is_active\":true,\"updated_at\":\"2026-09-16T12:00:00Z\",\"user\":\"employee_123\"}", false)
+    }
+}
+
+test "delete_external_user" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE external-users/a%2Fb%20c", "", false, "") } {
+        c.delete_external_user("a/b c")?
+    }
+}
+
+test "get_external_user" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET external-users/a%2Fb%20c", "", false, "{\"data\":{\"created_at\":\"2026-09-16T12:00:00Z\",\"is_active\":true,\"updated_at\":\"2026-09-16T12:00:00Z\",\"user\":\"employee_123\"}}") } {
+        let reply = c.get_external_user("a/b c")?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"2026-09-16T12:00:00Z\",\"is_active\":true,\"updated_at\":\"2026-09-16T12:00:00Z\",\"user\":\"employee_123\"}", false)
+    }
+}
+
+test "update_external_user" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PATCH external-users/a%2Fb%20c", "{\"is_active\":true}", true, "{\"data\":{\"created_at\":\"2026-09-16T12:00:00Z\",\"is_active\":true,\"updated_at\":\"2026-09-16T12:00:00Z\",\"user\":\"employee_123\"}}") } {
+        let request = openrouter.UpdateExternalUserRequest { is_active: std.json.decode<bool>("true")? }
+        let reply = c.update_external_user("a/b c", request)?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"2026-09-16T12:00:00Z\",\"is_active\":true,\"updated_at\":\"2026-09-16T12:00:00Z\",\"user\":\"employee_123\"}", false)
+    }
+}

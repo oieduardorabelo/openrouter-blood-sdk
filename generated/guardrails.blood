@@ -1,0 +1,481 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+@derive(std.Json)
+pub struct ContentFilterBuiltinEntry {
+    action: GuardrailModerationPolicyConfigContentFilterBuiltinAction
+    /// Read-only, system-assigned redaction placeholder derived from the slug (e.g. "EMAIL]", "PHONE]").
+    @std.Json(omit_empty) label: Option<str> = .None
+    @std.Json(omit_empty) scan_scope: Option<GuardrailModerationPolicyConfigContentFilterBuiltinScanScope> = .None
+    slug: GuardrailModerationPolicyConfigContentFilterBuiltinSlug
+}
+
+@derive(std.Json)
+pub struct ContentFilterReadEntry {
+    action: GuardrailModerationPolicyConfigContentFilterBuiltinAction
+    /// Optional label used in redaction placeholders or error messages
+    @std.Json(omit_empty) label: Option<str> = .None
+    /// Optional name for this pattern, reported in guardrail events as `custom_patterns_detected` so you can tell which pattern matched.
+    @std.Json(omit_empty) name: Option<str> = .None
+    /// A regex pattern to match against request content
+    pattern: str
+    /// Whether inference applies this pattern.
+    is_enforced: bool
+}
+
+@derive(std.Json)
+pub struct Guardrail {
+    /// Whether requests may use provisional providers, whose security practices have not been reviewed by OpenRouter. false excludes them. true and null never override an account that excludes them.
+    @std.Json(omit_empty) allow_provisional_providers: Option<bool> = .None
+    @std.Json(omit_empty) allow_safety_retention_google: Option<bool> = .None
+    @std.Json(omit_empty) allow_safety_retention_openai: Option<bool> = .None
+    @std.Json(omit_empty) allow_safety_retention_other: Option<bool> = .None
+    /// Data regions through which requests governed by this guardrail must arrive. `global` is https://openrouter.ai, `europe` is https://eu.openrouter.ai, and `us` is https://us.openrouter.ai.
+    @std.Json(omit_empty) allowed_data_regions: Option<Vec<ByokKeyDeclaredRegion>> = .None
+    /// Array of model canonical_slugs (immutable identifiers)
+    @std.Json(omit_empty) allowed_models: Option<Vec<str>> = .None
+    /// List of allowed provider IDs
+    @std.Json(omit_empty) allowed_providers: Option<Vec<str>> = .None
+    /// Builtin content filters applied to requests.
+    @std.Json(omit_empty) content_filter_builtins: Option<Vec<ContentFilterBuiltinEntry>> = .None
+    /// Custom regex content filters applied to request messages
+    @std.Json(omit_empty) content_filters: Option<Vec<ContentFilterReadEntry>> = .None
+    /// ISO 8601 timestamp of when the guardrail was created
+    created_at: str
+    /// Description of the guardrail
+    @std.Json(omit_empty) description: Option<str> = .None
+    /// Whether this guardrail allows free endpoints that publish prompts.
+    @std.Json(omit_empty) enable_free_model_publication: Option<bool> = .None
+    /// Whether this guardrail allows free endpoints that train on request data.
+    @std.Json(omit_empty) enable_free_model_training: Option<bool> = .None
+    /// Whether this guardrail allows paid endpoints that train on request data.
+    @std.Json(omit_empty) enable_paid_model_training: Option<bool> = .None
+    /// Whether coding harnesses list only their vendor's own models: Codex lists OpenAI models and Claude Code and Claude Desktop list Anthropic models.
+    @std.Json(omit_empty) enforce_first_party_harness_models: Option<bool> = .None
+    /// Route every model only to ZDR endpoints whose provider has independently verified zero data retention.
+    @std.Json(omit_empty) enforce_verified_zdr: Option<bool> = .None
+    /// Deprecated.
+    @std.Json(omit_empty) enforce_zdr: Option<bool> = .None
+    /// Whether to enforce zero data retention for Anthropic models.
+    @std.Json(omit_empty) enforce_zdr_anthropic: Option<bool> = .None
+    /// Whether to enforce zero data retention for Google models.
+    @std.Json(omit_empty) enforce_zdr_google: Option<bool> = .None
+    /// Whether to enforce zero data retention for OpenAI models.
+    @std.Json(omit_empty) enforce_zdr_openai: Option<bool> = .None
+    /// Whether to enforce zero data retention for models that are not from Anthropic, OpenAI, Google, or xAI.
+    @std.Json(omit_empty) enforce_zdr_other: Option<bool> = .None
+    /// Whether to enforce zero data retention for xAI models.
+    @std.Json(omit_empty) enforce_zdr_xai: Option<bool> = .None
+    /// Unique identifier for the guardrail
+    id: str
+    /// Array of model canonical_slugs to exclude from routing. `"all"]` blocks every model.
+    @std.Json(omit_empty) ignored_models: Option<Vec<str>> = .None
+    /// List of provider IDs to exclude from routing
+    @std.Json(omit_empty) ignored_providers: Option<Vec<str>> = .None
+    /// Whether BYOK (bring-your-own-key) inference spend counts toward this guardrail's limit_usd, in addition to OpenRouter credit spend.
+    include_byok_in_budgets: bool
+    /// Spending limit in USD
+    @std.Json(omit_empty) limit_usd: Option<f64> = .None
+    /// Name of the guardrail
+    name: str
+    @std.Json(omit_empty) reset_interval: Option<GuardrailInterval> = .None
+    /// ISO 8601 timestamp of when the guardrail was last updated
+    @std.Json(omit_empty) updated_at: Option<str> = .None
+    /// The workspace this guardrail belongs to, or `null` for an unscoped legacy guardrail predating workspaces.
+    workspace_id: Option<str>
+}
+
+@derive(std.Json)
+pub struct ListGuardrailsResponse {
+    /// List of guardrails
+    data: Vec<Guardrail>
+    /// Total number of guardrails
+    total_count: i64
+}
+
+/// List all guardrails for the authenticated user.
+pub fn Client.list_guardrails(c: Client, filters: WorkspacePageFilters) -> ListGuardrailsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListGuardrailsResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct ContentFilterBuiltinEntryInput {
+    action: GuardrailModerationPolicyConfigContentFilterBuiltinAction
+    /// Deprecated: labels are system-assigned and cannot be set by the caller.
+    @std.Json(omit_empty) label: Option<str> = .None
+    @std.Json(omit_empty) scan_scope: Option<GuardrailModerationPolicyConfigContentFilterBuiltinScanScope> = .None
+    slug: GuardrailModerationPolicyConfigContentFilterBuiltinSlug
+}
+
+@derive(std.Json)
+pub struct ContentFilterEntry {
+    action: GuardrailModerationPolicyConfigContentFilterBuiltinAction
+    /// Optional label used in redaction placeholders or error messages
+    @std.Json(omit_empty) label: Option<str> = .None
+    /// Optional name for this pattern, reported in guardrail events as `custom_patterns_detected` so you can tell which pattern matched.
+    @std.Json(omit_empty) name: Option<str> = .None
+    /// A regex pattern to match against request content
+    pattern: str
+}
+
+@derive(std.Json)
+pub struct CreateGuardrailRequest {
+    /// Whether requests may use provisional providers, whose security practices have not been reviewed by OpenRouter. false excludes them. true and null never override an account that excludes them.
+    @std.Json(omit_empty) allow_provisional_providers: Option<bool> = .None
+    @std.Json(omit_empty) allow_safety_retention_google: Option<bool> = .None
+    @std.Json(omit_empty) allow_safety_retention_openai: Option<bool> = .None
+    @std.Json(omit_empty) allow_safety_retention_other: Option<bool> = .None
+    /// Data regions through which requests governed by this guardrail must arrive. `global` is https://openrouter.ai, `europe` is https://eu.openrouter.ai, and `us` is https://us.openrouter.ai.
+    @std.Json(omit_empty) allowed_data_regions: Option<Vec<ByokKeyDeclaredRegion>> = .None
+    /// Array of model identifiers (slug or canonical_slug accepted)
+    @std.Json(omit_empty) allowed_models: Option<Vec<str>> = .None
+    /// List of allowed provider IDs
+    @std.Json(omit_empty) allowed_providers: Option<Vec<str>> = .None
+    /// Builtin content filters to apply.
+    @std.Json(omit_empty) content_filter_builtins: Option<Vec<ContentFilterBuiltinEntryInput>> = .None
+    /// Custom regex content filters to apply to request messages
+    @std.Json(omit_empty) content_filters: Option<Vec<ContentFilterEntry>> = .None
+    /// Description of the guardrail
+    @std.Json(omit_empty) description: Option<str> = .None
+    /// Whether this guardrail allows free endpoints that publish prompts.
+    @std.Json(omit_empty) enable_free_model_publication: Option<bool> = .None
+    /// Whether this guardrail allows free endpoints that train on request data.
+    @std.Json(omit_empty) enable_free_model_training: Option<bool> = .None
+    /// Whether this guardrail allows paid endpoints that train on request data.
+    @std.Json(omit_empty) enable_paid_model_training: Option<bool> = .None
+    /// Whether coding harnesses list only their vendor's own models: Codex lists OpenAI models and Claude Code and Claude Desktop list Anthropic models.
+    @std.Json(omit_empty) enforce_first_party_harness_models: Option<bool> = .None
+    /// Route every model only to ZDR endpoints whose provider has independently verified zero data retention.
+    @std.Json(omit_empty) enforce_verified_zdr: Option<bool> = .None
+    /// Deprecated.
+    @std.Json(omit_empty) enforce_zdr: Option<bool> = .None
+    /// Whether to enforce zero data retention for Anthropic models.
+    @std.Json(omit_empty) enforce_zdr_anthropic: Option<bool> = .None
+    /// Whether to enforce zero data retention for Google models.
+    @std.Json(omit_empty) enforce_zdr_google: Option<bool> = .None
+    /// Whether to enforce zero data retention for OpenAI models.
+    @std.Json(omit_empty) enforce_zdr_openai: Option<bool> = .None
+    /// Whether to enforce zero data retention for models that are not from Anthropic, OpenAI, Google, or xAI.
+    @std.Json(omit_empty) enforce_zdr_other: Option<bool> = .None
+    /// Whether to enforce zero data retention for xAI models.
+    @std.Json(omit_empty) enforce_zdr_xai: Option<bool> = .None
+    /// Array of model identifiers to exclude from routing (slug or canonical_slug accepted). `"all"]` blocks every model; `all` must be the only entry.
+    @std.Json(omit_empty) ignored_models: Option<Vec<str>> = .None
+    /// List of provider IDs to exclude from routing
+    @std.Json(omit_empty) ignored_providers: Option<Vec<str>> = .None
+    /// Whether BYOK (bring-your-own-key) inference spend counts toward this guardrail's limit_usd, in addition to OpenRouter credit spend.
+    @std.Json(omit_empty) include_byok_in_budgets: Option<bool> = .None
+    /// Spending limit in USD.
+    @std.Json(omit_empty) limit_usd: Option<f64> = .None
+    /// Name for the new guardrail
+    name: str
+    @std.Json(omit_empty) reset_interval: Option<GuardrailInterval> = .None
+    /// The workspace to create the guardrail in.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+/// Create a new guardrail for the authenticated user.
+/// Never retried.
+pub fn Client.create_guardrail(c: Client, request: CreateGuardrailRequest) -> Guardrail
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<Guardrail>>(received.text)?.data.clone()
+}
+
+/// Delete an existing guardrail.
+pub fn Client.delete_guardrail(c: Client, id: str)
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/${segment(id)?}"
+    let _ = perform(c, Call { method: .Delete, path })?
+}
+
+/// Get a single guardrail by ID.
+pub fn Client.get_guardrail(c: Client, id: str) -> Guardrail
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/${segment(id)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<Guardrail>>(received.text)?.data.clone()
+}
+
+pub struct UpdateGuardrailRequest {
+    /// Whether requests may use provisional providers, whose security practices have not been reviewed by OpenRouter. false excludes them. true and null never override an account that excludes them.
+    allow_provisional_providers: Change<bool> = .Keep
+    allow_safety_retention_google: Change<bool> = .Keep
+    allow_safety_retention_openai: Change<bool> = .Keep
+    allow_safety_retention_other: Change<bool> = .Keep
+    /// Data regions through which requests governed by this guardrail must arrive. `global` is https://openrouter.ai, `europe` is https://eu.openrouter.ai, and `us` is https://us.openrouter.ai.
+    allowed_data_regions: Change<Vec<ByokKeyDeclaredRegion>> = .Keep
+    /// Array of model identifiers (slug or canonical_slug accepted)
+    allowed_models: Change<Vec<str>> = .Keep
+    /// New list of allowed provider IDs
+    allowed_providers: Change<Vec<str>> = .Keep
+    /// Builtin content filters to apply.
+    content_filter_builtins: Change<Vec<ContentFilterBuiltinEntryInput>> = .Keep
+    /// Custom regex content filters to apply.
+    content_filters: Change<Vec<ContentFilterEntry>> = .Keep
+    /// New description for the guardrail
+    description: Change<str> = .Keep
+    /// Whether this guardrail allows free endpoints that publish prompts.
+    enable_free_model_publication: Change<bool> = .Keep
+    /// Whether this guardrail allows free endpoints that train on request data.
+    enable_free_model_training: Change<bool> = .Keep
+    /// Whether this guardrail allows paid endpoints that train on request data.
+    enable_paid_model_training: Change<bool> = .Keep
+    /// Whether coding harnesses list only their vendor's own models: Codex lists OpenAI models and Claude Code and Claude Desktop list Anthropic models.
+    enforce_first_party_harness_models: Change<bool> = .Keep
+    /// Route every model only to ZDR endpoints whose provider has independently verified zero data retention.
+    enforce_verified_zdr: Change<bool> = .Keep
+    /// Deprecated.
+    enforce_zdr: Change<bool> = .Keep
+    /// Whether to enforce zero data retention for Anthropic models.
+    enforce_zdr_anthropic: Change<bool> = .Keep
+    /// Whether to enforce zero data retention for Google models.
+    enforce_zdr_google: Change<bool> = .Keep
+    /// Whether to enforce zero data retention for OpenAI models.
+    enforce_zdr_openai: Change<bool> = .Keep
+    /// Whether to enforce zero data retention for models that are not from Anthropic, OpenAI, Google, or xAI.
+    enforce_zdr_other: Change<bool> = .Keep
+    /// Whether to enforce zero data retention for xAI models.
+    enforce_zdr_xai: Change<bool> = .Keep
+    /// Array of model identifiers to exclude from routing (slug or canonical_slug accepted). `"all"]` blocks every model; `all` must be the only entry.
+    ignored_models: Change<Vec<str>> = .Keep
+    /// List of provider IDs to exclude from routing
+    ignored_providers: Change<Vec<str>> = .Keep
+    /// Whether BYOK (bring-your-own-key) inference spend counts toward this guardrail's limit_usd, in addition to OpenRouter credit spend.
+    include_byok_in_budgets: Option<bool> = .None
+    /// New spending limit in USD
+    limit_usd: Change<f64> = .Keep
+    /// New name for the guardrail
+    name: Option<str> = .None
+    reset_interval: Change<GuardrailInterval> = .Keep
+}
+
+priv fn update_guardrail_request_body(x: UpdateGuardrailRequest) -> str {
+    let out = ""
+    change_field(mut out, "allow_provisional_providers", x.allow_provisional_providers)
+    change_field(mut out, "allow_safety_retention_google", x.allow_safety_retention_google)
+    change_field(mut out, "allow_safety_retention_openai", x.allow_safety_retention_openai)
+    change_field(mut out, "allow_safety_retention_other", x.allow_safety_retention_other)
+    change_field(mut out, "allowed_data_regions", x.allowed_data_regions)
+    change_field(mut out, "allowed_models", x.allowed_models)
+    change_field(mut out, "allowed_providers", x.allowed_providers)
+    change_field(mut out, "content_filter_builtins", x.content_filter_builtins)
+    change_field(mut out, "content_filters", x.content_filters)
+    change_field(mut out, "description", x.description)
+    change_field(mut out, "enable_free_model_publication", x.enable_free_model_publication)
+    change_field(mut out, "enable_free_model_training", x.enable_free_model_training)
+    change_field(mut out, "enable_paid_model_training", x.enable_paid_model_training)
+    change_field(mut out, "enforce_first_party_harness_models", x.enforce_first_party_harness_models)
+    change_field(mut out, "enforce_verified_zdr", x.enforce_verified_zdr)
+    change_field(mut out, "enforce_zdr", x.enforce_zdr)
+    change_field(mut out, "enforce_zdr_anthropic", x.enforce_zdr_anthropic)
+    change_field(mut out, "enforce_zdr_google", x.enforce_zdr_google)
+    change_field(mut out, "enforce_zdr_openai", x.enforce_zdr_openai)
+    change_field(mut out, "enforce_zdr_other", x.enforce_zdr_other)
+    change_field(mut out, "enforce_zdr_xai", x.enforce_zdr_xai)
+    change_field(mut out, "ignored_models", x.ignored_models)
+    change_field(mut out, "ignored_providers", x.ignored_providers)
+    some_field(mut out, "include_byok_in_budgets", x.include_byok_in_budgets)
+    change_field(mut out, "limit_usd", x.limit_usd)
+    some_field(mut out, "name", x.name)
+    change_field(mut out, "reset_interval", x.reset_interval)
+    "{$out}"
+}
+
+/// Update an existing guardrail, or materialize an unconfigured workspace default guardrail.
+pub fn Client.update_guardrail(c: Client, id: str, request: UpdateGuardrailRequest) -> Guardrail
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/${segment(id)?}"
+    let body = update_guardrail_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<Guardrail>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct KeyAssignment {
+    /// User ID of who made the assignment
+    assigned_by: Option<str>
+    /// ISO 8601 timestamp of when the assignment was created
+    created_at: str
+    /// ID of the guardrail
+    guardrail_id: str
+    /// Unique identifier for the assignment
+    id: str
+    /// Hash of the assigned API key
+    key_hash: str
+    /// Label of the API key
+    key_label: str
+    /// Name of the API key
+    key_name: str
+}
+
+@derive(std.Json)
+pub struct ListKeyAssignmentsResponse {
+    /// List of key assignments
+    data: Vec<KeyAssignment>
+    /// Total number of key assignments for this guardrail
+    total_count: i64
+}
+
+/// List all API key assignments for a specific guardrail.
+pub fn Client.list_guardrail_key_assignments(c: Client, id: str, filters: PageFilters) -> ListKeyAssignmentsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/${segment(id)?}/assignments/keys"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListKeyAssignmentsResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct BulkAssignKeysRequest {
+    /// Array of API key hashes to assign to the guardrail
+    key_hashes: Vec<str>
+}
+
+@derive(std.Json, Copy)
+pub struct BulkAssignKeysResponse {
+    /// Number of keys successfully assigned
+    assigned_count: i64
+}
+
+/// Assign multiple API keys to a specific guardrail.
+/// Never retried.
+pub fn Client.bulk_assign_keys_to_guardrail(c: Client, id: str, request: BulkAssignKeysRequest) -> BulkAssignKeysResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/${segment(id)?}/assignments/keys"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<BulkAssignKeysResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct BulkUnassignKeysRequest {
+    /// Array of API key hashes to unassign from the guardrail
+    key_hashes: Vec<str>
+}
+
+@derive(std.Json, Copy)
+pub struct BulkUnassignKeysResponse {
+    /// Number of keys successfully unassigned
+    unassigned_count: i64
+}
+
+/// Unassign multiple API keys from a specific guardrail.
+/// Never retried.
+pub fn Client.bulk_unassign_keys_from_guardrail(c: Client, id: str, request: BulkUnassignKeysRequest) -> BulkUnassignKeysResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/${segment(id)?}/assignments/keys/remove"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<BulkUnassignKeysResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct MemberAssignment {
+    /// User ID of who made the assignment
+    assigned_by: Option<str>
+    /// ISO 8601 timestamp of when the assignment was created
+    created_at: str
+    /// ID of the guardrail
+    guardrail_id: str
+    /// Unique identifier for the assignment
+    id: str
+    /// Organization ID
+    organization_id: str
+    /// Clerk user ID of the assigned member
+    user_id: str
+}
+
+@derive(std.Json)
+pub struct ListMemberAssignmentsResponse {
+    /// List of member assignments
+    data: Vec<MemberAssignment>
+    /// Total number of member assignments
+    total_count: i64
+}
+
+/// List all organization member assignments for a specific guardrail.
+pub fn Client.list_guardrail_member_assignments(c: Client, id: str, filters: PageFilters) -> ListMemberAssignmentsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/${segment(id)?}/assignments/members"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListMemberAssignmentsResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct BulkAssignMembersRequest {
+    /// Array of member user IDs to assign to the guardrail
+    member_user_ids: Vec<str>
+}
+
+@derive(std.Json, Copy)
+pub struct BulkAssignMembersResponse {
+    /// Number of members successfully assigned
+    assigned_count: i64
+}
+
+/// Assign multiple organization members to a specific guardrail.
+/// Never retried.
+pub fn Client.bulk_assign_members_to_guardrail(c: Client, id: str, request: BulkAssignMembersRequest) -> BulkAssignMembersResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/${segment(id)?}/assignments/members"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<BulkAssignMembersResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct BulkUnassignMembersRequest {
+    /// Array of member user IDs to unassign from the guardrail
+    member_user_ids: Vec<str>
+}
+
+@derive(std.Json, Copy)
+pub struct BulkUnassignMembersResponse {
+    /// Number of members successfully unassigned
+    unassigned_count: i64
+}
+
+/// Unassign multiple organization members from a specific guardrail.
+/// Never retried.
+pub fn Client.bulk_unassign_members_from_guardrail(c: Client, id: str, request: BulkUnassignMembersRequest) -> BulkUnassignMembersResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/${segment(id)?}/assignments/members/remove"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<BulkUnassignMembersResponse>(received.text)?
+}
+
+/// List all API key guardrail assignments for the authenticated user.
+pub fn Client.list_key_assignments(c: Client, filters: WorkspacePageFilters) -> ListKeyAssignmentsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/assignments/keys"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListKeyAssignmentsResponse>(received.text)?
+}
+
+/// List all organization member guardrail assignments for the authenticated user.
+pub fn Client.list_member_assignments(c: Client, filters: WorkspacePageFilters) -> ListMemberAssignmentsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "guardrails/assignments/members"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListMemberAssignmentsResponse>(received.text)?
+}

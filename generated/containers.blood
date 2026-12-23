@@ -1,0 +1,72 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub struct ListContainerFilesFilters {
+    /// Maximum number of files to return (1-1000).
+    limit: Option<u64> = .None
+    /// Forward cursor: the previous page’s `last_id` (or any container file id); listing resumes strictly after that path.
+    after: str = ""
+}
+
+@derive(std.Json)
+pub struct ContainerFile {
+    /// File size in bytes.
+    bytes: i64
+    /// The container the file belongs to — echoes the `container_id` path parameter (OpenAI field name).
+    container_id: str
+    /// Unix timestamp (seconds) when the file was last synced.
+    created_at: i64
+    /// Container file id: `cfile_` + base64url of the file path.
+    id: str
+    object: str
+    /// Container-relative file path.
+    path: str
+    /// Container files are always produced by the assistant sandbox.
+    source: str
+}
+
+@derive(std.Json)
+pub struct ContainerFileListResponse {
+    data: Vec<ContainerFile>
+    first_id: Option<str>
+    /// True when another page can be fetched by passing `after=last_id`; `last_id` is non-null whenever this is true.
+    has_more: bool
+    /// Cursor for the next page (pass as `after`).
+    last_id: Option<str>
+    object: str
+}
+
+/// Lists the files in a container, in lexicographic path order.
+pub fn Client.list_container_files(c: Client, container_id: str, filters: ListContainerFilesFilters) -> ContainerFileListResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "containers/${segment(container_id)?}/files"
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "after", filters.after)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ContainerFileListResponse>(received.text)?
+}
+
+/// Returns the metadata of a single file in a container.
+pub fn Client.get_container_file(c: Client, container_id: str, file_id: str) -> ContainerFile
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "containers/${segment(container_id)?}/files/${segment(file_id)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ContainerFile>(received.text)?
+}
+
+/// Streams the raw bytes of a file in a container.
+/// Calls `receive` with each part. Return false to stop early.
+pub fn Client.download_container_file_content(c: Client, container_id: str, file_id: str, receive: [u8] -> bool) -> Headers
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "containers/${segment(container_id)?}/files/${segment(file_id)?}/content"
+    download(c, Call { method: .Get, path, expect: .Bytes { kind: "" } }, receive)?
+}
+
+/// Copies a file from the container's sandbox prefix into the workspace's durable document storage, so it outlives the container.
+/// Never retried.
+pub fn Client.promote_container_file(c: Client, container_id: str, file_id: str) -> std.json.Value
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "containers/${segment(container_id)?}/files/${segment(file_id)?}/promote"
+    let received = perform(without_retries(c), Call { method: .Post, path })?
+    parse<std.json.Value>(received.text)?
+}

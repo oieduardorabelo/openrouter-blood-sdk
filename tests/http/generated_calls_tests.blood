@@ -1,0 +1,43 @@
+namespace http_tests
+
+// Rules that the generated tests do not reach.
+
+priv layer Keyed(key: str): openrouter.Transport {
+    fn send(request: openrouter.Request, _receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        fail .Failed(if request.headers.get("Idempotency-Key") == .Some(key.clone()) { "key sent" } else { "key missing" })
+    }
+}
+
+test "a PATCH sends only what changed" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PATCH workspaces/w", r#"{"description":null,"name":"New"}"#, true, "{}") } {
+        let update = openrouter.UpdateWorkspaceRequest { description: .Clear, name: .Some("New") }
+        // The request matched, then the empty reply is refused.
+        assert (try c.update_workspace("w", update)) is .Err(.Decode)
+        assert (try c.update_workspace("w", openrouter.UpdateWorkspaceRequest {})) is .Err(.InvalidConfig)
+    }
+}
+
+test "values this SDK does not know" {
+    let member = r#"{"created_at":"","id":"m","role":"owner","user_id":"u","workspace_id":"w"}"#
+    let found = std.json.decode<openrouter.WorkspaceMember>(member)?
+    assert found.role is .Unrecognized { value } && value == "owner"
+    assert same_json(std.json.encode(found), member, true)
+    assert (try std.json.decode<openrouter.WorkspaceMember>(member.replace("\"role\":\"owner\",", ""))).is_err()
+    for word in ["admin", "member", "viewer", "restricted_viewer"] {
+        let role = openrouter.WorkspaceRole.parse(word)
+        assert !(role is .Unrecognized { .. }) && role.text() == word
+    }
+}
+
+test "download path and idempotency key" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("", "", false, "") } {
+        let result = try c.download_container_file_content("a/b", "f") { _ => true }
+        assert result is .Err(.Failed { message }) && message == "sent GET containers/a%2Fb/files/f/content"
+    }
+    provide { std.sys.Clock.Test, Keyed("k1") } {
+        let request = openrouter.CreatePrivateEndpointRequest { model_permaslug: "m", provider_slug: "p", upstream_model_id: "u" }
+        assert (try c.create_private_endpoint("k1", request)) is .Err(.Failed { message }) && message == "key sent"
+    }
+}

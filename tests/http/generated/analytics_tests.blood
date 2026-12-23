@@ -1,0 +1,27 @@
+// Written by tools/generate. Do not edit.
+namespace http_tests
+
+test "get_user_activity" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET activity?date=a%2Fb%20c&api_key_hash=a%2Fb%20c&user_id=a%2Fb%20c&group_by=a%2Fb%20c&workspace_id=a%2Fb%20c", "", false, "{\"data\":[{\"byok_usage_inference\":0.012,\"cached_tokens\":10,\"completion_tokens\":125,\"date\":\"2025-08-24\",\"endpoint_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"model\":\"openai/gpt-4.1\",\"model_permaslug\":\"openai/gpt-4.1-2025-04-14\",\"prompt_tokens\":50,\"provider_name\":\"OpenAI\",\"reasoning_tokens\":25,\"requests\":5,\"usage\":0.015}]}") } {
+        let reply = c.get_user_activity(openrouter.GetUserActivityFilters { date: "a/b c", api_key_hash: "a/b c", user_id: "a/b c", group_by: "a/b c", workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "[{\"byok_usage_inference\":0.012,\"cached_tokens\":10,\"completion_tokens\":125,\"date\":\"2025-08-24\",\"endpoint_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"model\":\"openai/gpt-4.1\",\"model_permaslug\":\"openai/gpt-4.1-2025-04-14\",\"prompt_tokens\":50,\"provider_name\":\"OpenAI\",\"reasoning_tokens\":25,\"requests\":5,\"usage\":0.015}]", false)
+    }
+}
+
+test "get_analytics_meta" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET analytics/meta", "", false, "{\"data\":{\"dimensions\":[{\"display_label\":\"Model\",\"name\":\"model\"}],\"granularities\":[{\"display_label\":\"Day\",\"name\":\"day\"}],\"metrics\":[{\"display_format\":\"number\",\"display_label\":\"Request Count\",\"is_rate\":false,\"name\":\"request_count\"}],\"operators\":[{\"name\":\"eq\",\"value_type\":\"scalar\"}]}}") } {
+        let reply = c.get_analytics_meta()?
+        assert same_json(std.json.encode(reply), "{\"dimensions\":[{\"display_label\":\"Model\",\"name\":\"model\"}],\"granularities\":[{\"display_label\":\"Day\",\"name\":\"day\"}],\"metrics\":[{\"display_format\":\"number\",\"display_label\":\"Request Count\",\"is_rate\":false,\"name\":\"request_count\"}],\"operators\":[{\"name\":\"eq\",\"value_type\":\"scalar\"}]}", false)
+    }
+}
+
+test "query_analytics" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST analytics/query", "{\"dimensions\":[\"model\"],\"granularity\":\"day\",\"limit\":100,\"metrics\":[\"request_count\"],\"time_range\":{\"end\":\"2025-01-08T00:00:00Z\",\"start\":\"2025-01-01T00:00:00Z\"}}", false, "{\"data\":{\"data\":[{\"date__day\":\"2025-01-01T00:00:00.000Z\",\"request_count\":1500}],\"metadata\":{\"query_time_ms\":42,\"row_count\":1,\"truncated\":false}}}") } {
+        let request = std.json.decode<openrouter.QueryAnalyticsRequest>("{\"dimensions\":[\"model\"],\"granularity\":\"day\",\"limit\":100,\"metrics\":[\"request_count\"],\"time_range\":{\"end\":\"2025-01-08T00:00:00Z\",\"start\":\"2025-01-01T00:00:00Z\"}}")?
+        let reply = c.query_analytics(request)?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"date__day\":\"2025-01-01T00:00:00.000Z\",\"request_count\":1500}],\"metadata\":{\"query_time_ms\":42,\"row_count\":1,\"truncated\":false}}", false)
+    }
+}

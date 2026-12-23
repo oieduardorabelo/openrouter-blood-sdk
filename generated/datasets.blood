@@ -1,0 +1,576 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub enum GetAppRankingsCategory {
+    Coding
+    Creative
+    Productivity
+    Entertainment
+    Business
+    DeveloperTools
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetAppRankingsCategory.text(x: GetAppRankingsCategory) -> str {
+    match x {
+        .Coding => "coding",
+        .Creative => "creative",
+        .Productivity => "productivity",
+        .Entertainment => "entertainment",
+        .Business => "business",
+        .DeveloperTools => "developer-tools",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetAppRankingsCategory.parse(text: str) -> GetAppRankingsCategory {
+    match text {
+        "coding" => .Coding,
+        "creative" => .Creative,
+        "productivity" => .Productivity,
+        "entertainment" => .Entertainment,
+        "business" => .Business,
+        "developer-tools" => .DeveloperTools,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetAppRankingsCategory {
+    fn to_json(x: GetAppRankingsCategory, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetAppRankingsCategory fails { std.json.Bad } { GetAppRankingsCategory.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetAppRankingsCategory fails { std.json.Bad } { GetAppRankingsCategory.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetAppRankingsCategory fails { std.json.Bad } { GetAppRankingsCategory.parse(json_missing()?) }
+}
+
+pub enum GetAppRankingsSubcategory {
+    CliAgent
+    IdeExtension
+    CloudAgent
+    ProgrammingApp
+    NativeAppBuilder
+    AgentFramework
+    Security
+    CreativeWriting
+    VideoGen
+    ImageGen
+    AudioGen
+    Design
+    Roleplay
+    Game
+    WritingAssistant
+    GeneralChat
+    PersonalAgent
+    Legal
+    Research
+    Education
+    WorkflowAutomation
+    MeetingAssistant
+    SalesMarketing
+    CustomerSupport
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetAppRankingsSubcategory.text(x: GetAppRankingsSubcategory) -> str {
+    match x {
+        .CliAgent => "cli-agent",
+        .IdeExtension => "ide-extension",
+        .CloudAgent => "cloud-agent",
+        .ProgrammingApp => "programming-app",
+        .NativeAppBuilder => "native-app-builder",
+        .AgentFramework => "agent-framework",
+        .Security => "security",
+        .CreativeWriting => "creative-writing",
+        .VideoGen => "video-gen",
+        .ImageGen => "image-gen",
+        .AudioGen => "audio-gen",
+        .Design => "design",
+        .Roleplay => "roleplay",
+        .Game => "game",
+        .WritingAssistant => "writing-assistant",
+        .GeneralChat => "general-chat",
+        .PersonalAgent => "personal-agent",
+        .Legal => "legal",
+        .Research => "research",
+        .Education => "education",
+        .WorkflowAutomation => "workflow-automation",
+        .MeetingAssistant => "meeting-assistant",
+        .SalesMarketing => "sales-marketing",
+        .CustomerSupport => "customer-support",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetAppRankingsSubcategory.parse(text: str) -> GetAppRankingsSubcategory {
+    match text {
+        "cli-agent" => .CliAgent,
+        "ide-extension" => .IdeExtension,
+        "cloud-agent" => .CloudAgent,
+        "programming-app" => .ProgrammingApp,
+        "native-app-builder" => .NativeAppBuilder,
+        "agent-framework" => .AgentFramework,
+        "security" => .Security,
+        "creative-writing" => .CreativeWriting,
+        "video-gen" => .VideoGen,
+        "image-gen" => .ImageGen,
+        "audio-gen" => .AudioGen,
+        "design" => .Design,
+        "roleplay" => .Roleplay,
+        "game" => .Game,
+        "writing-assistant" => .WritingAssistant,
+        "general-chat" => .GeneralChat,
+        "personal-agent" => .PersonalAgent,
+        "legal" => .Legal,
+        "research" => .Research,
+        "education" => .Education,
+        "workflow-automation" => .WorkflowAutomation,
+        "meeting-assistant" => .MeetingAssistant,
+        "sales-marketing" => .SalesMarketing,
+        "customer-support" => .CustomerSupport,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetAppRankingsSubcategory {
+    fn to_json(x: GetAppRankingsSubcategory, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetAppRankingsSubcategory fails { std.json.Bad } { GetAppRankingsSubcategory.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetAppRankingsSubcategory fails { std.json.Bad } { GetAppRankingsSubcategory.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetAppRankingsSubcategory fails { std.json.Bad } { GetAppRankingsSubcategory.parse(json_missing()?) }
+}
+
+pub enum GetAppRankingsSort {
+    Popular
+    Trending
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetAppRankingsSort.text(x: GetAppRankingsSort) -> str {
+    match x {
+        .Popular => "popular",
+        .Trending => "trending",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetAppRankingsSort.parse(text: str) -> GetAppRankingsSort {
+    match text {
+        "popular" => .Popular,
+        "trending" => .Trending,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetAppRankingsSort {
+    fn to_json(x: GetAppRankingsSort, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetAppRankingsSort fails { std.json.Bad } { GetAppRankingsSort.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetAppRankingsSort fails { std.json.Bad } { GetAppRankingsSort.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetAppRankingsSort fails { std.json.Bad } { GetAppRankingsSort.parse(json_missing()?) }
+}
+
+pub struct GetAppRankingsFilters {
+    /// Marketplace category group to filter by (e.g. `coding`).
+    category: Option<GetAppRankingsCategory> = .None
+    /// Marketplace subcategory to filter by (e.g. `cli-agent`).
+    subcategory: Option<GetAppRankingsSubcategory> = .None
+    sort: Option<GetAppRankingsSort> = .None
+    /// Start of the date window in YYYY-MM-DD (UTC), inclusive.
+    start_date: str = ""
+    /// End of the date window in YYYY-MM-DD (UTC), inclusive.
+    end_date: str = ""
+    /// Maximum number of apps to return (1-100).
+    limit: Option<u64> = .None
+    /// Number of ranked apps to skip before the first returned row (0-100).
+    offset: Option<u64> = .None
+}
+
+@derive(std.Json)
+pub struct AppRankingsItem {
+    /// Stable numeric identifier of the app on OpenRouter.
+    app_id: i64
+    /// Public display name of the app.
+    app_name: str
+    /// 1-based position of the app within this response, per the requested `sort`.
+    rank: i64
+    /// Number of requests attributed to the app inside the date window.
+    total_requests: i64
+    /// Sum of `prompt_tokens + completion_tokens` attributed to the app inside the date window, returned as a decimal string so 64-bit values are not truncated.
+    total_tokens: str
+}
+
+@derive(std.Json)
+pub struct RankingsDailyMeta {
+    /// ISO-8601 timestamp of when the response was generated.
+    as_of: str
+    /// Resolved end of the date window (UTC, inclusive).
+    end_date: str
+    /// Resolved start of the date window (UTC, inclusive).
+    start_date: str
+    /// Dataset version.
+    version: str
+}
+
+@derive(std.Json)
+pub struct AppRankingsResponse {
+    data: Vec<AppRankingsItem>
+    meta: RankingsDailyMeta
+}
+
+/// Returns the top public apps on OpenRouter ranked by token usage inside the requested
+pub fn Client.get_app_rankings(c: Client, filters: GetAppRankingsFilters) -> AppRankingsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "datasets/app-rankings"
+    if filters.category is .Some(value) { param(mut path, "category", value.text()) }
+    if filters.subcategory is .Some(value) { param(mut path, "subcategory", value.text()) }
+    if filters.sort is .Some(value) { param(mut path, "sort", value.text()) }
+    param(mut path, "start_date", filters.start_date)
+    param(mut path, "end_date", filters.end_date)
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<AppRankingsResponse>(received.text)?
+}
+
+pub enum GetRankingsDailyPeriod {
+    Day
+    Week
+    Month
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetRankingsDailyPeriod.text(x: GetRankingsDailyPeriod) -> str {
+    match x {
+        .Day => "day",
+        .Week => "week",
+        .Month => "month",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetRankingsDailyPeriod.parse(text: str) -> GetRankingsDailyPeriod {
+    match text {
+        "day" => .Day,
+        "week" => .Week,
+        "month" => .Month,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetRankingsDailyPeriod {
+    fn to_json(x: GetRankingsDailyPeriod, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetRankingsDailyPeriod fails { std.json.Bad } { GetRankingsDailyPeriod.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetRankingsDailyPeriod fails { std.json.Bad } { GetRankingsDailyPeriod.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetRankingsDailyPeriod fails { std.json.Bad } { GetRankingsDailyPeriod.parse(json_missing()?) }
+}
+
+pub enum GetRankingsDailyModality {
+    Text
+    Image
+    ImageOutput
+    Audio
+    ToolCalling
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetRankingsDailyModality.text(x: GetRankingsDailyModality) -> str {
+    match x {
+        .Text => "text",
+        .Image => "image",
+        .ImageOutput => "image_output",
+        .Audio => "audio",
+        .ToolCalling => "tool_calling",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetRankingsDailyModality.parse(text: str) -> GetRankingsDailyModality {
+    match text {
+        "text" => .Text,
+        "image" => .Image,
+        "image_output" => .ImageOutput,
+        "audio" => .Audio,
+        "tool_calling" => .ToolCalling,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetRankingsDailyModality {
+    fn to_json(x: GetRankingsDailyModality, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetRankingsDailyModality fails { std.json.Bad } { GetRankingsDailyModality.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetRankingsDailyModality fails { std.json.Bad } { GetRankingsDailyModality.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetRankingsDailyModality fails { std.json.Bad } { GetRankingsDailyModality.parse(json_missing()?) }
+}
+
+pub enum GetRankingsDailyContextBucket {
+    V1K
+    V10K
+    V100K
+    V1M
+    V10M
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetRankingsDailyContextBucket.text(x: GetRankingsDailyContextBucket) -> str {
+    match x {
+        .V1K => "1K",
+        .V10K => "10K",
+        .V100K => "100K",
+        .V1M => "1M",
+        .V10M => "10M",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetRankingsDailyContextBucket.parse(text: str) -> GetRankingsDailyContextBucket {
+    match text {
+        "1K" => .V1K,
+        "10K" => .V10K,
+        "100K" => .V100K,
+        "1M" => .V1M,
+        "10M" => .V10M,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetRankingsDailyContextBucket {
+    fn to_json(x: GetRankingsDailyContextBucket, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetRankingsDailyContextBucket fails { std.json.Bad } { GetRankingsDailyContextBucket.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetRankingsDailyContextBucket fails { std.json.Bad } { GetRankingsDailyContextBucket.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetRankingsDailyContextBucket fails { std.json.Bad } { GetRankingsDailyContextBucket.parse(json_missing()?) }
+}
+
+pub enum GetRankingsDailyCategory {
+    Programming
+    Roleplay
+    Marketing
+    MarketingSeo
+    Technology
+    Science
+    Translation
+    Legal
+    Finance
+    Health
+    Trivia
+    Academia
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetRankingsDailyCategory.text(x: GetRankingsDailyCategory) -> str {
+    match x {
+        .Programming => "programming",
+        .Roleplay => "roleplay",
+        .Marketing => "marketing",
+        .MarketingSeo => "marketing/seo",
+        .Technology => "technology",
+        .Science => "science",
+        .Translation => "translation",
+        .Legal => "legal",
+        .Finance => "finance",
+        .Health => "health",
+        .Trivia => "trivia",
+        .Academia => "academia",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetRankingsDailyCategory.parse(text: str) -> GetRankingsDailyCategory {
+    match text {
+        "programming" => .Programming,
+        "roleplay" => .Roleplay,
+        "marketing" => .Marketing,
+        "marketing/seo" => .MarketingSeo,
+        "technology" => .Technology,
+        "science" => .Science,
+        "translation" => .Translation,
+        "legal" => .Legal,
+        "finance" => .Finance,
+        "health" => .Health,
+        "trivia" => .Trivia,
+        "academia" => .Academia,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetRankingsDailyCategory {
+    fn to_json(x: GetRankingsDailyCategory, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetRankingsDailyCategory fails { std.json.Bad } { GetRankingsDailyCategory.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetRankingsDailyCategory fails { std.json.Bad } { GetRankingsDailyCategory.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetRankingsDailyCategory fails { std.json.Bad } { GetRankingsDailyCategory.parse(json_missing()?) }
+}
+
+pub enum GetRankingsDailyLanguageType {
+    Natural
+    Programming
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetRankingsDailyLanguageType.text(x: GetRankingsDailyLanguageType) -> str {
+    match x {
+        .Natural => "natural",
+        .Programming => "programming",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetRankingsDailyLanguageType.parse(text: str) -> GetRankingsDailyLanguageType {
+    match text {
+        "natural" => .Natural,
+        "programming" => .Programming,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetRankingsDailyLanguageType {
+    fn to_json(x: GetRankingsDailyLanguageType, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetRankingsDailyLanguageType fails { std.json.Bad } { GetRankingsDailyLanguageType.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetRankingsDailyLanguageType fails { std.json.Bad } { GetRankingsDailyLanguageType.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetRankingsDailyLanguageType fails { std.json.Bad } { GetRankingsDailyLanguageType.parse(json_missing()?) }
+}
+
+pub struct GetRankingsDailyFilters {
+    /// Start of the date window in YYYY-MM-DD (UTC), inclusive.
+    start_date: str = ""
+    /// End of the date window in YYYY-MM-DD (UTC), inclusive.
+    end_date: str = ""
+    /// Time grain of each row. `day` (default) returns the per-UTC-day series; `week` buckets by ISO week start; `month` buckets by month start.
+    period: Option<GetRankingsDailyPeriod> = .None
+    /// Restrict to models for a modality surface: `text` / `image_output` match output modality, `image` / `audio` match input modality, and `tool_calling` keeps only rows that recorded at least one tool call.
+    modality: Option<GetRankingsDailyModality> = .None
+    /// Restrict to requests whose context length falls in this bucket (`1K`, `10K`, `100K`, `1M`, or `10M`).
+    context_bucket: Option<GetRankingsDailyContextBucket> = .None
+    /// Restrict to a use-case category (e.g. `programming`, `roleplay`).
+    category: Option<GetRankingsDailyCategory> = .None
+    /// Restrict to natural-language or programming-language tagged activity.
+    language_type: Option<GetRankingsDailyLanguageType> = .None
+}
+
+@derive(std.Json)
+pub struct RankingsDailyItem {
+    /// UTC calendar date the row is aggregated over (YYYY-MM-DD).
+    date: str
+    /// Model variant permaslug (e.g. `openai/gpt-4o-2024-05-13`, `openai/gpt-4o-2024-05-13:free`).
+    model_permaslug: str
+    /// Sum of `prompt_tokens + completion_tokens` for the day, returned as a decimal string so 64-bit values are not truncated.
+    total_tokens: str
+}
+
+@derive(std.Json)
+pub struct RankingsDailyResponse {
+    data: Vec<RankingsDailyItem>
+    meta: RankingsDailyMeta
+}
+
+/// Returns the top 50 public models per day by total token usage on OpenRouter, plus a
+pub fn Client.get_rankings_daily(c: Client, filters: GetRankingsDailyFilters) -> RankingsDailyResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "datasets/rankings-daily"
+    param(mut path, "start_date", filters.start_date)
+    param(mut path, "end_date", filters.end_date)
+    if filters.period is .Some(value) { param(mut path, "period", value.text()) }
+    if filters.modality is .Some(value) { param(mut path, "modality", value.text()) }
+    if filters.context_bucket is .Some(value) { param(mut path, "context_bucket", value.text()) }
+    if filters.category is .Some(value) { param(mut path, "category", value.text()) }
+    if filters.language_type is .Some(value) { param(mut path, "language_type", value.text()) }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<RankingsDailyResponse>(received.text)?
+}
+
+pub enum GetSessionCostTurnRange {
+    V1Turn
+    V29Turns
+    V1049Turns
+    V50PlusTurns
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn GetSessionCostTurnRange.text(x: GetSessionCostTurnRange) -> str {
+    match x {
+        .V1Turn => "1-turn",
+        .V29Turns => "2-9-turns",
+        .V1049Turns => "10-49-turns",
+        .V50PlusTurns => "50-plus-turns",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn GetSessionCostTurnRange.parse(text: str) -> GetSessionCostTurnRange {
+    match text {
+        "1-turn" => .V1Turn,
+        "2-9-turns" => .V29Turns,
+        "10-49-turns" => .V1049Turns,
+        "50-plus-turns" => .V50PlusTurns,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for GetSessionCostTurnRange {
+    fn to_json(x: GetSessionCostTurnRange, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> GetSessionCostTurnRange fails { std.json.Bad } { GetSessionCostTurnRange.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> GetSessionCostTurnRange fails { std.json.Bad } { GetSessionCostTurnRange.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> GetSessionCostTurnRange fails { std.json.Bad } { GetSessionCostTurnRange.parse(json_missing()?) }
+}
+
+pub struct GetSessionCostFilters {
+    /// Filter to one published harness slug.
+    app_slug: str = ""
+    /// Exact model permaslug filter.
+    model: str = ""
+    /// Filter by the inclusive number of turns in a session.
+    turn_range: Option<GetSessionCostTurnRange> = .None
+    /// Maximum number of cells to return (1-500).
+    limit: Option<u64> = .None
+    /// Number of sorted cells to skip (0-5000).
+    offset: Option<u64> = .None
+}
+
+@derive(std.Json)
+pub struct SessionCostItem {
+    /// Published harness display label.
+    app_name: str
+    /// Stable public slug of the harness.
+    app_slug: str
+    /// Median USD spend per sampled session.
+    median_session_cost_usd: f64
+    /// Exact model permaslug.
+    model_permaslug: str
+    /// Inclusive session turn-count range.
+    turn_range: GetSessionCostTurnRange
+}
+
+@derive(std.Json)
+pub struct SessionCostMeta {
+    /// ISO-8601 timestamp when the response was generated.
+    as_of: str
+    /// Dataset version.
+    version: str
+    /// Number of days in the weekly session sample window, or null when no snapshot is published.
+    window_days: Option<i64>
+    /// UTC date of the final day in the session sample window, or null when no snapshot is published.
+    window_end_date: Option<str>
+}
+
+@derive(std.Json)
+pub struct SessionCostResponse {
+    data: Vec<SessionCostItem>
+    meta: SessionCostMeta
+}
+
+/// Returns weekly refreshed, aggregated cost-per-session cells for the published harnesses.
+pub fn Client.get_session_cost(c: Client, filters: GetSessionCostFilters) -> SessionCostResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "datasets/session-cost"
+    param(mut path, "app_slug", filters.app_slug)
+    param(mut path, "model", filters.model)
+    if filters.turn_range is .Some(value) { param(mut path, "turn_range", value.text()) }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<SessionCostResponse>(received.text)?
+}

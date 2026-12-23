@@ -1,0 +1,97 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub struct ListExternalUsersFilters {
+    /// Number of records to skip for pagination
+    offset: Option<u64> = .None
+    /// Maximum number of records to return (max 100)
+    limit: Option<u64> = .None
+    /// Immutable case-sensitive tracking string supplied as user on inference requests or as external.user on API keys: 1 to 512 characters, well-formed Unicode, no NUL, no surrounding whitespace.
+    user: str = ""
+    /// Include deactivated registrations.
+    include_inactive: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct ExternalUser {
+    /// Registration creation time.
+    created_at: str
+    /// Whether this registration is active.
+    is_active: bool
+    /// Last registration lifecycle update time.
+    updated_at: str
+    /// Immutable case-sensitive tracking string supplied as user on inference requests or as external.user on API keys: 1 to 512 characters, well-formed Unicode, no NUL, no surrounding whitespace.
+    user: str
+}
+
+@derive(std.Json)
+pub struct ListExternalUsersResponse {
+    data: Vec<ExternalUser>
+    /// Number of registrations matching the filters before pagination.
+    total_count: i64
+}
+
+/// List registrations belonging to the authenticated organization.
+pub fn Client.list_external_users(c: Client, filters: ListExternalUsersFilters) -> ListExternalUsersResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "external-users"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "user", filters.user)
+    if filters.include_inactive is .Some(value) { param(mut path, "include_inactive", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListExternalUsersResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct CreateExternalUserRequest {
+    /// Immutable case-sensitive tracking string supplied as user on inference requests or as external.user on API keys: 1 to 512 characters, well-formed Unicode, no NUL, no surrounding whitespace.
+    user: str
+}
+
+/// Register a caller-supplied tracking ID under the authenticated organization.
+/// Never retried.
+pub fn Client.create_external_user(c: Client, request: CreateExternalUserRequest) -> ExternalUser
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "external-users"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<ExternalUser>>(received.text)?.data.clone()
+}
+
+/// Soft-deactivate a registration while retaining its tracking ID.
+pub fn Client.delete_external_user(c: Client, user: str)
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "external-users/${segment(user)?}"
+    let _ = perform(c, Call { method: .Delete, path, expect: .Nothing })?
+}
+
+/// Retrieve an active or inactive registration by its URL-encoded, caller-supplied tracking ID. Management key required.
+pub fn Client.get_external_user(c: Client, user: str) -> ExternalUser
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "external-users/${segment(user)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<ExternalUser>>(received.text)?.data.clone()
+}
+
+@derive(Copy)
+pub struct UpdateExternalUserRequest {
+    /// Registration state only; does not enforce inference access.
+    is_active: bool
+}
+
+priv fn update_external_user_request_body(x: UpdateExternalUserRequest) -> str {
+    let out = ""
+    field(mut out, "is_active", x.is_active)
+    "{$out}"
+}
+
+/// Update registration state without changing identity.
+pub fn Client.update_external_user(c: Client, user: str, request: UpdateExternalUserRequest) -> ExternalUser
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "external-users/${segment(user)?}"
+    let body = update_external_user_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<ExternalUser>>(received.text)?.data.clone()
+}

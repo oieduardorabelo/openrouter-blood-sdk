@@ -1,0 +1,43 @@
+// Written by tools/generate. Do not edit.
+namespace http_tests
+
+test "list_byok_keys" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET byok?offset=7&limit=7&workspace_id=a%2Fb%20c&provider=a%2Fb%20c", "", false, "{\"data\":[{\"allowed_api_key_hashes\":null,\"allowed_models\":null,\"allowed_user_ids\":null,\"created_at\":\"2025-08-24T10:30:00Z\",\"declared_region\":null,\"declared_zdr\":null,\"disabled\":false,\"id\":\"11111111-2222-3333-4444-555555555555\",\"is_byok_only\":false,\"is_exclusive\":false,\"is_fallback\":false,\"is_required\":false,\"label\":\"sk-...AbCd\",\"name\":\"Production OpenAI Key\",\"provider\":\"openai\",\"sort_order\":0,\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}],\"total_count\":1}") } {
+        let reply = c.list_byok_keys(openrouter.ListByokKeysFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c", provider: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"allowed_api_key_hashes\":null,\"allowed_models\":null,\"allowed_user_ids\":null,\"created_at\":\"2025-08-24T10:30:00Z\",\"declared_region\":null,\"declared_zdr\":null,\"disabled\":false,\"id\":\"11111111-2222-3333-4444-555555555555\",\"is_byok_only\":false,\"is_exclusive\":false,\"is_fallback\":false,\"is_required\":false,\"label\":\"sk-...AbCd\",\"name\":\"Production OpenAI Key\",\"provider\":\"openai\",\"sort_order\":0,\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}],\"total_count\":1}", false)
+    }
+}
+
+test "create_byok_key" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST byok", "{\"key\":\"sk-proj-abc123...\",\"name\":\"Production OpenAI Key\",\"provider\":\"openai\"}", false, "{\"data\":{\"allowed_api_key_hashes\":null,\"allowed_models\":null,\"allowed_user_ids\":null,\"created_at\":\"2025-08-24T10:30:00Z\",\"declared_region\":null,\"declared_zdr\":null,\"disabled\":false,\"id\":\"11111111-2222-3333-4444-555555555555\",\"is_byok_only\":false,\"is_exclusive\":false,\"is_fallback\":false,\"is_required\":false,\"label\":\"sk-...AbCd\",\"name\":\"Production OpenAI Key\",\"provider\":\"openai\",\"sort_order\":0,\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}}") } {
+        let request = std.json.decode<openrouter.CreateByokKeyRequest>("{\"key\":\"sk-proj-abc123...\",\"name\":\"Production OpenAI Key\",\"provider\":\"openai\"}")?
+        let reply = c.create_byok_key(request)?
+        assert same_json(std.json.encode(reply), "{\"allowed_api_key_hashes\":null,\"allowed_models\":null,\"allowed_user_ids\":null,\"created_at\":\"2025-08-24T10:30:00Z\",\"declared_region\":null,\"declared_zdr\":null,\"disabled\":false,\"id\":\"11111111-2222-3333-4444-555555555555\",\"is_byok_only\":false,\"is_exclusive\":false,\"is_fallback\":false,\"is_required\":false,\"label\":\"sk-...AbCd\",\"name\":\"Production OpenAI Key\",\"provider\":\"openai\",\"sort_order\":0,\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}", false)
+    }
+}
+
+test "delete_byok_key" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE byok/a%2Fb%20c", "", false, "{\"deleted\":true}") } {
+        c.delete_byok_key("a/b c")?
+    }
+}
+
+test "get_byok_key" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET byok/a%2Fb%20c", "", false, "{\"data\":{\"allowed_api_key_hashes\":null,\"allowed_models\":null,\"allowed_user_ids\":null,\"created_at\":\"2025-08-24T10:30:00Z\",\"declared_region\":null,\"declared_zdr\":null,\"disabled\":false,\"id\":\"11111111-2222-3333-4444-555555555555\",\"is_byok_only\":false,\"is_exclusive\":false,\"is_fallback\":false,\"is_required\":false,\"label\":\"sk-...AbCd\",\"name\":\"Production OpenAI Key\",\"provider\":\"openai\",\"sort_order\":0,\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}}") } {
+        let reply = c.get_byok_key("a/b c")?
+        assert same_json(std.json.encode(reply), "{\"allowed_api_key_hashes\":null,\"allowed_models\":null,\"allowed_user_ids\":null,\"created_at\":\"2025-08-24T10:30:00Z\",\"declared_region\":null,\"declared_zdr\":null,\"disabled\":false,\"id\":\"11111111-2222-3333-4444-555555555555\",\"is_byok_only\":false,\"is_exclusive\":false,\"is_fallback\":false,\"is_required\":false,\"label\":\"sk-...AbCd\",\"name\":\"Production OpenAI Key\",\"provider\":\"openai\",\"sort_order\":0,\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}", false)
+    }
+}
+
+test "update_byok_key" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PATCH byok/a%2Fb%20c", "{\"disabled\":false,\"name\":\"Updated OpenAI Key\"}", true, "{\"data\":{\"allowed_api_key_hashes\":null,\"allowed_models\":null,\"allowed_user_ids\":null,\"created_at\":\"2025-08-24T10:30:00Z\",\"declared_region\":null,\"declared_zdr\":null,\"disabled\":false,\"id\":\"11111111-2222-3333-4444-555555555555\",\"is_byok_only\":false,\"is_exclusive\":false,\"is_fallback\":false,\"is_required\":false,\"label\":\"sk-...AbCd\",\"name\":\"Updated OpenAI Key\",\"provider\":\"openai\",\"sort_order\":0,\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}}") } {
+        let request = openrouter.UpdateByokKeyRequest { disabled: .Some(std.json.decode<bool>("false")?), name: .Set { value: std.json.decode<str>("\"Updated OpenAI Key\"")? } }
+        let reply = c.update_byok_key("a/b c", request)?
+        assert same_json(std.json.encode(reply), "{\"allowed_api_key_hashes\":null,\"allowed_models\":null,\"allowed_user_ids\":null,\"created_at\":\"2025-08-24T10:30:00Z\",\"declared_region\":null,\"declared_zdr\":null,\"disabled\":false,\"id\":\"11111111-2222-3333-4444-555555555555\",\"is_byok_only\":false,\"is_exclusive\":false,\"is_fallback\":false,\"is_required\":false,\"label\":\"sk-...AbCd\",\"name\":\"Updated OpenAI Key\",\"provider\":\"openai\",\"sort_order\":0,\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}", false)
+    }
+}

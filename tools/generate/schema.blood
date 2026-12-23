@@ -1,0 +1,128 @@
+namespace generate
+
+/// Reading an OpenAPI schema held as JSON values.
+priv fn get(v: std.json.Value, key: str) -> Option<std.json.Value> {
+    match (try v.get(key)) { .Ok(found) => .Some(found.clone()), .Err(_) => .None }
+}
+
+priv fn text(v: std.json.Value, key: str) -> str {
+    if get(v, key) is .Some(.Str { value }) { value.clone() } else { "" }
+}
+
+priv fn list(v: std.json.Value, key: str) -> Vec<std.json.Value> {
+    let out = Vec.new<std.json.Value>()
+    if get(v, key) is .Some(.List { items }) { for i in 0..items.len() { out.push(items.get(i).clone()) } }
+    out
+}
+
+/// Members of an object, in order.
+priv fn members(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let out = Vec.new<(str, std.json.Value)>()
+    if v is .Object { keys, values } { for i in 0..keys.len() { out.push((keys.get(i).clone(), values.get(i).clone())) } }
+    out
+}
+
+priv fn is_true(v: std.json.Value, key: str) -> bool { get(v, key) is .Some(.Bool { value }) && value }
+
+priv fn strings(values: Vec<std.json.Value>) -> Vec<str> {
+    let out = Vec.new<str>()
+    for v in values { if v is .Str { value } { out.push(value.clone()) } }
+    out
+}
+
+/// Type names without "null".
+priv fn types(schema: std.json.Value) -> Vec<str> {
+    let single = text(schema, "type")
+    let all: Vec<str> = if single.is_empty() { strings(list(schema, "type")) } else { [single] }
+    [t.clone() for t in all if t != "null"]
+}
+
+priv fn is_null_type(schema: std.json.Value) -> bool { text(schema, "type") == "null" }
+
+priv fn is_upper(b: u8) -> bool { b >= 65 && b <= 90 }
+
+/// Words in an identifier such as "listBYOKKeys", "api-key" or "Foo_Bar".
+priv fn words(name: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let word = ""
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        let letter = (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || is_upper(b)
+        if !letter {
+            if !word.is_empty() { out.push(word.clone()); word = "" }
+            continue
+        }
+        if is_upper(b) && !word.is_empty() {
+            let before = is_upper(name.byte(i - 1))
+            let next_lower = i + 1 < name.len() && name.byte(i + 1) >= 97 && name.byte(i + 1) <= 122
+            if !before || next_lower { out.push(word.clone()); word = "" }
+        }
+        word.push(name[i..i + 1])
+    }
+    if !word.is_empty() { out.push(word) }
+    [std.text.ascii_lower_str(w) for w in out]
+}
+
+priv fn snake(name: str) -> str {
+    let out = ""
+    for w in words(name) {
+        if !out.is_empty() { out.push("_") }
+        out.push(w)
+    }
+    out
+}
+
+priv fn pascal(name: str) -> str {
+    let out = ""
+    for w in words(name) {
+        let first = w[0..1].clone()
+        out.push(std.text.ascii_upper_str(first))
+        out.push(w[1..])
+    }
+    if !out.is_empty() && out.byte(0) >= 48 && out.byte(0) <= 57 { "V$out" } else { out }
+}
+
+const KEYWORDS: str = " as assert break catch const continue defer derive else enum errdefer extern fail fails false fn for fork from if impl in is layer let linear loop match move mut namespace needs opaque priv provide pub region return scope self service shareable struct test trait true try type use where while with yield "
+
+/// A Blood name for a JSON field.
+priv fn ident(name: str) -> str {
+    let clean = snake(name)
+    if KEYWORDS.contains(" $clean ") { "r#$clean" } else { clean }
+}
+
+priv fn quote(s: str) -> str { std.json.encode(s).replace("$$", "$$$$") }
+
+/// The first sentence, without Markdown links, for a doc comment.
+priv fn summary(description: str) -> str {
+    let line = description.split("\n")[0].trim().clone()
+    let out = ""
+    let i: u64 = 0
+    while i < line.len() {
+        let rest = line[i..]
+        if rest.starts_with("](") {
+            i = i + (rest.find(")") ?? 1) + 1
+            continue
+        }
+        let b = line.byte(i)
+        if b != 91 { out.push(utf8_at(line, i)) }
+        i = i + utf8_at(line, i).len()
+        if b == 46 && i < line.len() && line.byte(i) == 32 && i + 1 < line.len() && line.byte(i + 1) >= 65 && line.byte(i + 1) <= 90 { break }
+    }
+    if out.len() > 220 { "" } else { out }
+}
+
+/// One whole character.
+priv fn utf8_at(s: str, i: u64) -> str {
+    let end = i + 1
+    while end < s.len() && s.byte(end) >= 128 && s.byte(end) < 192 { end = end + 1 }
+    s[i..end].clone()
+}
+
+test "names" {
+    assert snake("listBYOKKeys") == "list_byok_keys"
+    assert snake("exchangeAuthCodeForAPIKey") == "exchange_auth_code_for_api_key"
+    assert snake("idempotency-key") == "idempotency_key"
+    assert pascal("api_key") == "ApiKey" && pascal("24h") == "V24h"
+    assert ident("type") == "r#type"
+    assert summary("List [keys](/docs/a). Needs v1.2. Extra text") == "List keys."
+}

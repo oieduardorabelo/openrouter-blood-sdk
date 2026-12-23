@@ -6,9 +6,9 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 ## Roadmap
 
-**Next up** — Workspaces and organizations.
+**Next up** — The last 25 operations: presets, OAuth tokens, job lists for media, credit guides, Decisions and Alpha.
 
-The SDK supports 49 of 216 upstream operations. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
+The SDK supports 191 of 216 upstream operations. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
 ### Phase 1 — Foundation
 
@@ -75,19 +75,19 @@ See the [media guide](media.md) for examples and gaps.
 ### Phase 6 — Management APIs
 
 - [x] API keys
-- [ ] OAuth
-- [ ] Organizations
-- [ ] Workspaces
-- [ ] Guardrails
-- [ ] Analytics
+- [ ] OAuth, all but `create_oauth_token`
+- [x] Organizations
+- [x] Workspaces
+- [x] Guardrails
+- [x] Analytics
 - [ ] Presets
-- [ ] Remaining management resources
+- [x] Remaining management resources
 
-See the [management guide](management.md). Only `get_current_key` was tested live. The other key calls need a management key and were tested against fakes.
+See the [management guide](management.md). Only `get_current_key` was tested live. The other calls need a management key and were tested against fakes.
 
 ### Phase 7 — Full SDK parity
 
-- [ ] Generate Blood code from OpenAPI
+- [x] Generate Blood code from OpenAPI
 - [ ] Automate schema updates
 - [ ] Run compatibility tests against the Go SDK
 - [ ] Cover all 216 upstream operations
@@ -145,6 +145,16 @@ Publish runnable examples for all three first-release flows. Make live tests opt
 Build a deterministic development tool that reads the pinned schema, resolves references and emits Blood models, codecs and request builders. Map operation IDs to inventory rows with explicit overrides for aliases and media types. Keep handwritten transport and streaming code outside generated files. Fail on unmapped operations, name collisions or unsupported schemas.
 
 First regenerate the models and chat subset and rerun the same fixtures. Expand chat to tools, multimodal content, structured output and provider routing. Test tagged and untagged unions, numeric ranges, recursive types and unknown response fields. Require two runs to produce identical output.
+
+`tools/generate` does this for 142 management calls. It writes `generated/` and `tests/http/generated/` from the pinned `tools/generate/openapi.json`. Never edit those by hand.
+
+```sh
+"$B" build generate.main -o .blood/generate
+.blood/generate                  # write the code again
+.blood/generate pin full.json    # first, when the spec changes
+```
+
+`full.json` is the upstream YAML spec converted to JSON. The pinned copy comes from the file with SHA-256 `5193f253332ef80bc549c0dae8b57bea5e90ff2df9ae0ebae7b8897a27fa9903`. The tool prints every field it keeps as raw JSON. Clear names for shared types are in `better` in `types.blood`.
 
 ### 5. Finish coverage and release
 

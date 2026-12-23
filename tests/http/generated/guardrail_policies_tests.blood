@@ -1,0 +1,278 @@
+// Written by tools/generate. Do not edit.
+namespace http_tests
+
+test "list_account_policies" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/account?offset=7&limit=7", "", false, "{\"data\":[{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"is_default\":true,\"is_synced\":true,\"is_workspace_default_synced\":true,\"name\":\"Engineering monthly budget\",\"opted_out_workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"],\"policy_type\":\"budget\",\"updated_at\":\"text\",\"workspace_count\":1,\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}],\"total_count\":1}") } {
+        let reply = c.list_account_policies(openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"is_default\":true,\"is_synced\":true,\"is_workspace_default_synced\":true,\"name\":\"Engineering monthly budget\",\"opted_out_workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"],\"policy_type\":\"budget\",\"updated_at\":\"text\",\"workspace_count\":1,\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}],\"total_count\":1}", false)
+    }
+}
+
+test "create_account_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST guardrails/policies/account", "{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\",\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}", false, "{\"data\":{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"is_default\":true,\"is_synced\":true,\"is_workspace_default_synced\":true,\"name\":\"Engineering monthly budget\",\"opted_out_workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"],\"policy_type\":\"budget\",\"updated_at\":\"text\",\"workspace_count\":1,\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}}") } {
+        let request = std.json.decode<std.json.Value>("{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\",\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}")?
+        let reply = c.create_account_policy(request)?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"is_default\":true,\"is_synced\":true,\"is_workspace_default_synced\":true,\"name\":\"Engineering monthly budget\",\"opted_out_workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"],\"policy_type\":\"budget\",\"updated_at\":\"text\",\"workspace_count\":1,\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}", false)
+    }
+}
+
+test "delete_account_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE guardrails/policies/account/a%2Fb%20c", "", false, "{\"data\":true}") } {
+        let reply = c.delete_account_policy("a/b c")?
+        assert same_json(std.json.encode(reply), "true", false)
+    }
+}
+
+test "update_account_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PUT guardrails/policies/account/a%2Fb%20c", "{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\",\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}", false, "{\"data\":{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"is_default\":true,\"is_synced\":true,\"is_workspace_default_synced\":true,\"name\":\"Engineering monthly budget\",\"opted_out_workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"],\"policy_type\":\"budget\",\"updated_at\":\"text\",\"workspace_count\":1,\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}}") } {
+        let request = std.json.decode<std.json.Value>("{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\",\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}")?
+        let reply = c.update_account_policy("a/b c", request)?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"is_default\":true,\"is_synced\":true,\"is_workspace_default_synced\":true,\"name\":\"Engineering monthly budget\",\"opted_out_workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"],\"policy_type\":\"budget\",\"updated_at\":\"text\",\"workspace_count\":1,\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}", false)
+    }
+}
+
+test "get_api_key_policy_assignment" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/assignments/api-keys/a%2Fb%20c?policy_type=budget&workspace_id=a%2Fb%20c", "", false, "{\"data\":{\"opted_out\":false,\"policy_ids\":[],\"workspace_default_policy_ids\":[\"2c6f1a4e-0b7d-4e59-9a61-3f8d2e7c1b90\"]}}") } {
+        let reply = c.get_api_key_policy_assignment("a/b c", openrouter.GuardrailPolicyType.parse("budget"), openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"opted_out\":false,\"policy_ids\":[],\"workspace_default_policy_ids\":[\"2c6f1a4e-0b7d-4e59-9a61-3f8d2e7c1b90\"]}", false)
+    }
+}
+
+test "change_api_key_policy_assignment" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PUT guardrails/policies/assignments/api-keys/a%2Fb%20c", "{\"assigned\":true,\"expected_assignment\":{\"opted_out\":false,\"policy_ids\":[],\"workspace_default_policy_ids\":[\"2c6f1a4e-0b7d-4e59-9a61-3f8d2e7c1b90\"]},\"policy_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"policy_type\":\"budget\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false, "{\"data\":true}") } {
+        let request = std.json.decode<openrouter.ChangeGuardrailPolicyAssignmentRequest>("{\"assigned\":true,\"expected_assignment\":{\"opted_out\":false,\"policy_ids\":[],\"workspace_default_policy_ids\":[\"2c6f1a4e-0b7d-4e59-9a61-3f8d2e7c1b90\"]},\"policy_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"policy_type\":\"budget\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+        let reply = c.change_api_key_policy_assignment("a/b c", request)?
+        assert same_json(std.json.encode(reply), "true", false)
+    }
+}
+
+test "get_member_policy_assignment" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/assignments/members/a%2Fb%20c?policy_type=budget&workspace_id=a%2Fb%20c", "", false, "{\"data\":{\"opted_out\":false,\"policy_ids\":[],\"workspace_default_policy_ids\":[\"2c6f1a4e-0b7d-4e59-9a61-3f8d2e7c1b90\"]}}") } {
+        let reply = c.get_member_policy_assignment("a/b c", openrouter.GuardrailPolicyType.parse("budget"), openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"opted_out\":false,\"policy_ids\":[],\"workspace_default_policy_ids\":[\"2c6f1a4e-0b7d-4e59-9a61-3f8d2e7c1b90\"]}", false)
+    }
+}
+
+test "change_member_policy_assignment" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PUT guardrails/policies/assignments/members/a%2Fb%20c", "{\"assigned\":true,\"expected_assignment\":{\"opted_out\":false,\"policy_ids\":[],\"workspace_default_policy_ids\":[\"2c6f1a4e-0b7d-4e59-9a61-3f8d2e7c1b90\"]},\"policy_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"policy_type\":\"budget\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false, "{\"data\":true}") } {
+        let request = std.json.decode<openrouter.ChangeGuardrailPolicyAssignmentRequest>("{\"assigned\":true,\"expected_assignment\":{\"opted_out\":false,\"policy_ids\":[],\"workspace_default_policy_ids\":[\"2c6f1a4e-0b7d-4e59-9a61-3f8d2e7c1b90\"]},\"policy_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"policy_type\":\"budget\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+        let reply = c.change_member_policy_assignment("a/b c", request)?
+        assert same_json(std.json.encode(reply), "true", false)
+    }
+}
+
+test "list_scim_group_policy_assignments" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/assignments/scim-groups", "", false, "{\"data\":[{\"budget\":\"6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f\",\"model_availability\":null,\"moderation\":null,\"rate_limit\":null,\"scim_group_id\":\"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e\",\"scim_group_mapping_id\":\"3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f\",\"workspace_id\":\"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\"}]}") } {
+        let reply = c.list_scim_group_policy_assignments()?
+        assert same_json(std.json.encode(reply), "[{\"budget\":\"6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f\",\"model_availability\":null,\"moderation\":null,\"rate_limit\":null,\"scim_group_id\":\"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e\",\"scim_group_mapping_id\":\"3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f\",\"workspace_id\":\"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\"}]", false)
+    }
+}
+
+test "get_scim_group_policy_assignment" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/assignments/scim-groups/a%2Fb%20c", "", false, "{\"data\":{\"budget\":\"6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f\",\"model_availability\":null,\"moderation\":null,\"rate_limit\":null,\"scim_group_id\":\"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e\",\"scim_group_mapping_id\":\"3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f\",\"workspace_id\":\"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\"}}") } {
+        let reply = c.get_scim_group_policy_assignment("a/b c")?
+        assert same_json(std.json.encode(reply), "{\"budget\":\"6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f\",\"model_availability\":null,\"moderation\":null,\"rate_limit\":null,\"scim_group_id\":\"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e\",\"scim_group_mapping_id\":\"3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f\",\"workspace_id\":\"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\"}", false)
+    }
+}
+
+test "update_scim_group_policy_assignment" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PATCH guardrails/policies/assignments/scim-groups/a%2Fb%20c", "{\"budget\":\"6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f\",\"moderation\":null}", true, "{\"data\":{\"budget\":\"6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f\",\"model_availability\":null,\"moderation\":null,\"rate_limit\":null,\"scim_group_id\":\"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e\",\"scim_group_mapping_id\":\"3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f\",\"workspace_id\":\"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\"}}") } {
+        let request = openrouter.UpdateScimGroupPolicyAssignmentRequest { budget: .Set { value: std.json.decode<str>("\"6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f\"")? }, moderation: .Clear }
+        let reply = c.update_scim_group_policy_assignment("a/b c", request)?
+        assert same_json(std.json.encode(reply), "{\"budget\":\"6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f\",\"model_availability\":null,\"moderation\":null,\"rate_limit\":null,\"scim_group_id\":\"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e\",\"scim_group_mapping_id\":\"3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f\",\"workspace_id\":\"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\"}", false)
+    }
+}
+
+test "delete_scim_group_policy_opt_out" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE guardrails/policies/assignments/scim-groups/a%2Fb%20c/opt-outs?user_id=a%2Fb%20c&policy_type=budget", "", false, "{\"deleted\":true}") } {
+        c.delete_scim_group_policy_opt_out("a/b c", "a/b c", openrouter.GuardrailPolicyType.parse("budget"))?
+    }
+}
+
+test "list_scim_group_policy_opt_outs" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/assignments/scim-groups/a%2Fb%20c/opt-outs", "", false, "{\"data\":[{\"policy_type\":\"budget\",\"user_id\":\"text\"}]}") } {
+        let reply = c.list_scim_group_policy_opt_outs("a/b c")?
+        assert same_json(std.json.encode(reply), "[{\"policy_type\":\"budget\",\"user_id\":\"text\"}]", false)
+    }
+}
+
+test "list_budget_policies" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/budget?offset=7&limit=7&workspace_id=a%2Fb%20c", "", false, "{\"data\":[{\"api_key_count\":1,\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_count\":1,\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\",\"updated_at\":\"text\"}],\"total_count\":1}") } {
+        let reply = c.list_budget_policies(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"api_key_count\":1,\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_count\":1,\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\",\"updated_at\":\"text\"}],\"total_count\":1}", false)
+    }
+}
+
+test "create_budget_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST guardrails/policies/budget", "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"budget\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false, "{\"data\":{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\"}}") } {
+        let request = std.json.decode<openrouter.CreateBudgetGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"budget\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+        let reply = c.create_budget_policy(request)?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\"}", false)
+    }
+}
+
+test "delete_budget_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE guardrails/policies/budget/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":true}") } {
+        let reply = c.delete_budget_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "true", false)
+    }
+}
+
+test "get_budget_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/budget/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"overridden_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"policy_type\":\"budget\",\"updated_at\":\"text\"}}") } {
+        let reply = c.get_budget_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"overridden_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"policy_type\":\"budget\",\"updated_at\":\"text\"}", false)
+    }
+}
+
+test "update_budget_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PUT guardrails/policies/budget/a%2Fb%20c", "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false, "{\"data\":{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\"}}") } {
+        let request = std.json.decode<openrouter.UpdateBudgetGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+        let reply = c.update_budget_policy("a/b c", request)?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\"}", false)
+    }
+}
+
+test "list_capacity_policies" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/capacity?offset=7&limit=7&workspace_id=a%2Fb%20c", "", false, "{\"data\":[{\"api_key_count\":1,\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_count\":1,\"name\":\"Engineering monthly budget\",\"policy_type\":\"rate_limit\",\"updated_at\":\"text\"}],\"total_count\":1}") } {
+        let reply = c.list_capacity_policies(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"api_key_count\":1,\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_count\":1,\"name\":\"Engineering monthly budget\",\"policy_type\":\"rate_limit\",\"updated_at\":\"text\"}],\"total_count\":1}", false)
+    }
+}
+
+test "create_capacity_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST guardrails/policies/capacity", "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"rate_limit\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false, "{\"data\":{\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"rate_limit\"}}") } {
+        let request = std.json.decode<openrouter.CreateCapacityGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"rate_limit\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+        let reply = c.create_capacity_policy(request)?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"rate_limit\"}", false)
+    }
+}
+
+test "delete_capacity_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE guardrails/policies/capacity/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":true}") } {
+        let reply = c.delete_capacity_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "true", false)
+    }
+}
+
+test "get_capacity_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/capacity/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"overridden_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"policy_type\":\"rate_limit\",\"updated_at\":\"text\"}}") } {
+        let reply = c.get_capacity_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"overridden_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"policy_type\":\"rate_limit\",\"updated_at\":\"text\"}", false)
+    }
+}
+
+test "update_capacity_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PUT guardrails/policies/capacity/a%2Fb%20c", "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false, "{\"data\":{\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"rate_limit\"}}") } {
+        let request = std.json.decode<openrouter.UpdateCapacityGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+        let reply = c.update_capacity_policy("a/b c", request)?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"rate_limit\"}", false)
+    }
+}
+
+test "list_model_availability_policies" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/model-availability?offset=7&limit=7&workspace_id=a%2Fb%20c", "", false, "{\"data\":[{\"api_key_count\":1,\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_count\":1,\"name\":\"Engineering monthly budget\",\"policy_type\":\"model_availability\",\"updated_at\":\"text\"}],\"total_count\":1}") } {
+        let reply = c.list_model_availability_policies(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"api_key_count\":1,\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_count\":1,\"name\":\"Engineering monthly budget\",\"policy_type\":\"model_availability\",\"updated_at\":\"text\"}],\"total_count\":1}", false)
+    }
+}
+
+test "create_model_availability_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST guardrails/policies/model-availability", "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"model_availability\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false, "{\"data\":{\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"model_availability\"}}") } {
+        let request = std.json.decode<openrouter.CreateModelAvailabilityGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"model_availability\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+        let reply = c.create_model_availability_policy(request)?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"model_availability\"}", false)
+    }
+}
+
+test "delete_model_availability_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE guardrails/policies/model-availability/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":true}") } {
+        let reply = c.delete_model_availability_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "true", false)
+    }
+}
+
+test "get_model_availability_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/model-availability/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"overridden_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"policy_type\":\"model_availability\",\"updated_at\":\"text\"}}") } {
+        let reply = c.get_model_availability_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"overridden_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"policy_type\":\"model_availability\",\"updated_at\":\"text\"}", false)
+    }
+}
+
+test "update_model_availability_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PUT guardrails/policies/model-availability/a%2Fb%20c", "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false, "{\"data\":{\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"model_availability\"}}") } {
+        let request = std.json.decode<openrouter.UpdateModelAvailabilityGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+        let reply = c.update_model_availability_policy("a/b c", request)?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"model_availability\"}", false)
+    }
+}
+
+test "list_moderation_policies" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/moderation?offset=7&limit=7&workspace_id=a%2Fb%20c", "", false, "{\"data\":[{\"api_key_count\":1,\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_count\":1,\"name\":\"Engineering monthly budget\",\"policy_type\":\"moderation\",\"updated_at\":\"text\"}],\"total_count\":1}") } {
+        let reply = c.list_moderation_policies(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"api_key_count\":1,\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_count\":1,\"name\":\"Engineering monthly budget\",\"policy_type\":\"moderation\",\"updated_at\":\"text\"}],\"total_count\":1}", false)
+    }
+}
+
+test "create_moderation_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST guardrails/policies/moderation", "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"moderation\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false, "{\"data\":{\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"moderation\"}}") } {
+        let request = std.json.decode<openrouter.CreateModerationGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"moderation\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+        let reply = c.create_moderation_policy(request)?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"moderation\"}", false)
+    }
+}
+
+test "delete_moderation_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE guardrails/policies/moderation/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":true}") } {
+        let reply = c.delete_moderation_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "true", false)
+    }
+}
+
+test "get_moderation_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET guardrails/policies/moderation/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"overridden_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"policy_type\":\"moderation\",\"updated_at\":\"text\"}}") } {
+        let reply = c.get_moderation_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"overridden_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"policy_type\":\"moderation\",\"updated_at\":\"text\"}", false)
+    }
+}
+
+test "update_moderation_policy" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PUT guardrails/policies/moderation/a%2Fb%20c", "{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}", false, "{\"data\":{\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"moderation\"}}") } {
+        let request = std.json.decode<openrouter.UpdateModerationGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+        let reply = c.update_moderation_policy("a/b c", request)?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"name\":\"Engineering monthly budget\",\"policy_type\":\"moderation\"}", false)
+    }
+}

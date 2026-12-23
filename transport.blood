@@ -10,10 +10,10 @@ pub struct Client {
 }
 
 @derive(Copy)
-pub enum Method { Get, Post, Patch, Delete }
+pub enum Method { Get, Post, Put, Patch, Delete }
 
 pub fn Method.name(method: Method) -> str {
-    match method { .Get => "GET", .Post => "POST", .Patch => "PATCH", .Delete => "DELETE" }
+    match method { .Get => "GET", .Post => "POST", .Put => "PUT", .Patch => "PATCH", .Delete => "DELETE" }
 }
 
 /// One HTTP attempt. Headers include the API key.
@@ -42,6 +42,8 @@ priv enum Expect {
     Events
     /// `kind` is the content type up to the slash, or empty for any type.
     Bytes { kind: str }
+    /// Any success will do, such as HTTP 204.
+    Nothing
 }
 
 priv struct Call {
@@ -86,7 +88,7 @@ priv fn exchange(c: Client, call: Call, consume: [u8] -> Result<bool, Error>) ->
     if !valid_base(c.base_url) { fail .InvalidConfig }
     if c.timeout_ms == 0 || c.timeout_ms > 2147483647 { fail .InvalidConfig }
     let headers = Headers {}
-    let accept = match call.expect { .Json => "application/json", .Events => "text/event-stream", .Bytes { .. } => "*/*" }
+    let accept = match call.expect { .Json | .Nothing => "application/json", .Events => "text/event-stream", .Bytes { .. } => "*/*" }
     add_header(mut headers, "Accept", accept)?
     if !call.body.is_empty() { add_header(mut headers, "Content-Type", call.content_type)? }
     add_header(mut headers, "Authorization", if c.key.is_empty() { "" } else { "Bearer ${c.key}" })?
@@ -133,7 +135,9 @@ priv fn attempt(req: Request, expect: Expect, mut started: bool,
                 data.len() < 8192
             } else {
                 check_type(head, expect)?
-                if expect is .Json {
+                if expect is .Nothing {
+                    false
+                } else if expect is .Json {
                     if data.len() + part.len() > 134217728 { fail Error.TooLarge }
                     data.push_bytes(part)
                     true
@@ -165,6 +169,7 @@ priv fn check_type(head: Head, expect: Expect) fails { Error } {
     let fits = match expect {
         .Json => mime == "application/json",
         .Events => mime == "text/event-stream",
+        .Nothing => true,
         .Bytes { kind } => kind.is_empty() || mime.starts_with("$kind/")
     }
     if !fits { fail .UnexpectedContent }

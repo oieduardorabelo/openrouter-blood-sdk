@@ -1,0 +1,119 @@
+namespace generate
+
+/// Resources from docs/operations.csv that this tool writes. The others are written by hand.
+const SCOPE: str = "Analytics APIKeyTags Benchmarks BYOK Classifications Containers Datasets ExternalUsers GuardrailPolicies Guardrails OAuth Observability Organization PrivateEndpoints PrivateProviders ProviderRouting Scim ShadowRouting Tools Vault Workspaces"
+/// Sends a form, not JSON.
+const SKIP: str = "createOauthToken"
+const SPEC: str = "tools/generate/openapi.json"
+const HEADER: str = "// Written by tools/generate. Do not edit.\n"
+
+priv struct Row { resource: str, method: str, path: str }
+
+priv fn rows() -> Vec<Row> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out = Vec.new<Row>()
+    for line in std.sys.Fs.read_text("docs/operations.csv")?.split("\n") {
+        let cells = line.trim().split(",")
+        if cells.len() >= 4 && SCOPE.split(" ").contains(cells[0]) {
+            out.push(Row { resource: cells[0].clone(), method: std.text.ascii_lower_str(cells[2]), path: cells[3].clone() })
+        }
+    }
+    out
+}
+
+priv fn load(path: str) -> std.json.Value needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    std.json.decode<std.json.Value>(std.sys.Fs.read_text(path)?)?
+}
+
+/// Names declared in the handwritten files.
+priv fn declared() -> Set<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out = Set.new<str>()
+    for entry in std.sys.Fs.list(".")? {
+        if !entry.name.ends_with(".blood") || entry.name.starts_with(".") { continue }
+        for line in std.sys.Fs.read_text(entry.name)?.split("\n") {
+            let words = line.replace("<", " ").replace("{", " ").split(" ")
+            for i in 0..words.len() {
+                if i < 3 && i + 1 < words.len() && " struct enum service layer ".contains(" ${words[i]} ") { let _ = out.insert(words[i + 1].clone()) }
+            }
+        }
+    }
+    // Names Blood itself uses.
+    for name in ["Vec", "Map", "Set", "Option", "Result", "Bytes"] { let _ = out.insert(name.clone()) }
+    out
+}
+
+priv fn collect(schemas: std.json.Value, v: std.json.Value, mut seen: Set<str>) {
+    if v is .List { items } { for i in 0..items.len() { collect(schemas, items.get(i), mut seen) } }
+    for (key, value) in members(v) {
+        if key == "$$ref" && value is .Str { value: target } {
+            let name = target.replace("#/components/schemas/", "")
+            if !name.contains("/") && seen.insert(name.clone()) { collect(schemas, get(schemas, name) ?? std.json.Value.Null, mut seen) }
+        }
+        collect(schemas, value, mut seen)
+    }
+}
+
+/// Keeps the parts of a full spec that the generated calls need.
+priv fn pin(from: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let full = load(from)?
+    let schemas = get(get(full, "components") ?? std.json.Value.Null, "schemas") ?? std.json.Value.Null
+    let paths = get(full, "paths") ?? std.json.Value.Null
+    let kept = Vec.new<str>()
+    let seen = Set.new<str>()
+    for row in rows()? {
+        let .Some(op) = get(get(paths, row.path) ?? std.json.Value.Null, row.method) else {
+            std.sys.Stdio.eprintln("missing ${row.method} ${row.path}")
+            continue
+        }
+        let small = Vec.new<str>()
+        for (key, value) in members(op) {
+            if " operationId description parameters requestBody ".contains(" $key ") { small.push(pair(key, value)) }
+            if key == "responses" {
+                let good = Vec.new<str>()
+                for (status, reply) in members(value) { if status < "300" { good.push(pair(status, reply)) } }
+                small.push(pair("responses", object(good)))
+            }
+        }
+        let done = object(small)
+        collect(schemas, done, mut seen)
+        kept.push("${std.json.encode("${row.method} ${row.path}")}:${std.json.encode(done)}")
+    }
+    let types_out = [ "${std.json.encode(name)}:${std.json.encode(value)}" for (name, value) in members(schemas) if seen.contains(name)]
+    let out = "{\"operations\":{\n${joined(kept, ",\n")}\n},\"schemas\":{\n${joined(types_out, ",\n")}\n}}\n"
+    std.sys.Fs.write(SPEC, std.bytes.of_str(out))?
+    std.sys.Stdio.eprintln("pinned ${kept.len()} operations and ${types_out.len()} schemas")
+}
+
+priv fn generate() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let spec = load(SPEC)?
+    let schemas = Map.new<str, std.json.Value>()
+    for (name, value) in members(get(spec, "schemas") ?? std.json.Value.Null) { let _ = schemas.insert(name.clone(), value.clone()) }
+    let g = Gen {
+        schemas, taken: declared()?, known: Map.new<str, str>(), copies: Set.new<str>(), patches: Map.new<str, Vec<Field>>()
+    }
+    let operations = get(spec, "operations") ?? std.json.Value.Null
+    let count: u64 = 0
+    for resource in SCOPE.split(" ") {
+        let tests = ""
+        g.code = ""
+        for row in rows()? {
+            if row.resource != resource { continue }
+            let .Some(op) = get(operations, "${row.method} ${row.path}") else { continue }
+            if SKIP.split(" ").contains(text(op, "operationId")) { continue }
+            tests.push(operation(mut g, row.path, row.method, op))
+            count = count + 1
+        }
+        let file = snake(resource)
+        std.sys.Fs.write("generated/$file.blood", std.bytes.of_str("${HEADER}namespace openrouter\n\n${g.code.trim()}\n"))?
+        std.sys.Fs.write("tests/http/generated/${file}_tests.blood", std.bytes.of_str("${HEADER}namespace http_tests\n\n${tests.trim()}\n"))?
+    }
+    std.sys.Stdio.eprintln("wrote $count operations. Mixed types kept as JSON:")
+    let shown = Set.new<str>()
+    for place in g.raw { if shown.insert(place.clone()) { std.sys.Stdio.eprintln("  $place") } }
+}
+
+/// Run from the repository root. `pin FULL.json` first when the spec changes.
+pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    provide { std.sys.Host } {
+        if (std.sys.Env.arg(0) ?? "") == "pin" { pin(std.sys.Env.arg(1) ?? "")? } else { generate()? }
+    }
+}

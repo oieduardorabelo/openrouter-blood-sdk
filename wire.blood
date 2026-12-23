@@ -1,0 +1,42 @@
+namespace openrouter
+
+// Helpers for the code in `generated/`.
+
+priv fn json_text(bytes: [u8], mut at: u64, depth: u64) -> str fails { std.json.Bad } {
+    std.json.decode<str>(std.json.raw_value_at(bytes, mut at, depth)?)?
+}
+
+/// Fails the way a missing text field does.
+priv fn json_missing() -> str fails { std.json.Bad } { std.json.decode<str>("null")? }
+
+/// Adds one member to a JSON object that is still missing its braces.
+priv fn field<T: std.Json>(mut out: str, name: str, value: T) {
+    if !out.is_empty() { out.push(",") }
+    out.push("${std.json.encode(name)}:${std.json.encode(value)}")
+}
+
+priv fn some_field<T: std.Json>(mut out: str, name: str, value: Option<T>) {
+    if value is .Some(found) { field(mut out, name, found) }
+}
+
+priv fn change_field<T: std.Json>(mut out: str, name: str, change: Change<T>) {
+    match change {
+        .Keep => (),
+        .Clear => {
+            if !out.is_empty() { out.push(",") }
+            out.push("${std.json.encode(name)}:null")
+        },
+        .Set { value } => field(mut out, name, value)
+    }
+}
+
+test "object members" {
+    let out = ""
+    some_field<u64>(mut out, "a", .None)
+    change_field<str>(mut out, "b", .Clear)
+    change_field<str>(mut out, "c", .Keep)
+    change_field(mut out, "d", Change.Set { value: "x\"" })
+    some_field(mut out, "e", Option.Some(2u64))
+    assert "{$out}" == r#"{"b":null,"d":"x\"","e":2}"#
+    assert (try json_missing()).is_err()
+}

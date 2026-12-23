@@ -1,0 +1,91 @@
+// Written by tools/generate. Do not edit.
+namespace http_tests
+
+test "list_scim_group_mappings" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET scim/group-mappings?offset=7&limit=7", "", false, "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}],\"total_count\":1}") } {
+        let reply = c.list_scim_group_mappings(openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}],\"total_count\":1}", false)
+    }
+}
+
+test "create_scim_group_mapping" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST scim/group-mappings", "{\"role\":\"admin\",\"scim_group_id\":\"text\",\"workspace_id\":\"text\"}", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}}") } {
+        let request = std.json.decode<openrouter.CreateScimGroupMappingRequest>("{\"role\":\"admin\",\"scim_group_id\":\"text\",\"workspace_id\":\"text\"}")?
+        let reply = c.create_scim_group_mapping(request)?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}", false)
+    }
+}
+
+test "delete_scim_group_mapping" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE scim/group-mappings/a%2Fb%20c?keep_members=true", "", false, "{\"deleted\":true}") } {
+        c.delete_scim_group_mapping("a/b c", true)?
+    }
+}
+
+test "get_scim_group_mapping" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET scim/group-mappings/a%2Fb%20c", "", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}}") } {
+        let reply = c.get_scim_group_mapping("a/b c")?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}", false)
+    }
+}
+
+test "update_scim_group_mapping" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PATCH scim/group-mappings/a%2Fb%20c", "{\"role\":\"admin\"}", true, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}}") } {
+        let request = openrouter.UpdateScimGroupMappingRequest { role: std.json.decode<openrouter.WorkspaceRole>("\"admin\"")? }
+        let reply = c.update_scim_group_mapping("a/b c", request)?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"770e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"role\":\"member\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\",\"workspace_id\":\"660e8400-e29b-41d4-a716-446655440000\"}", false)
+    }
+}
+
+test "list_scim_groups" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET scim/groups?offset=7&limit=7&display_name=a%2Fb%20c&external_id=a%2Fb%20c", "", false, "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"display_name\":\"Engineering\",\"external_id\":\"group-external-id\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"updated_at\":\"2025-08-24T10:30:00.000Z\"}],\"total_count\":1}") } {
+        let reply = c.list_scim_groups(openrouter.ListScimGroupsFilters { offset: .Some(7), limit: .Some(7), display_name: "a/b c", external_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"display_name\":\"Engineering\",\"external_id\":\"group-external-id\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"organization_id\":\"org_123456\",\"updated_at\":\"2025-08-24T10:30:00.000Z\"}],\"total_count\":1}", false)
+    }
+}
+
+test "list_scim_organization_role_mappings" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET scim/organization-role-mappings", "", false, "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"scimgrm_2abc123\",\"precedence\":1,\"role\":\"member\",\"scim_group_display_name\":\"Engineering\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\"}],\"role_mapping_enabled\":true,\"total_count\":1}") } {
+        let reply = c.list_scim_organization_role_mappings()?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"scimgrm_2abc123\",\"precedence\":1,\"role\":\"member\",\"scim_group_display_name\":\"Engineering\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\"}],\"role_mapping_enabled\":true,\"total_count\":1}", false)
+    }
+}
+
+test "create_scim_organization_role_mapping" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST scim/organization-role-mappings", "{\"role\":\"member\",\"scim_group_id\":\"text\"}", false, "{\"data\":{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"scimgrm_2abc123\",\"precedence\":1,\"role\":\"member\",\"scim_group_display_name\":\"Engineering\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\"}}") } {
+        let request = std.json.decode<openrouter.CreateScimOrganizationRoleMappingRequest>("{\"role\":\"member\",\"scim_group_id\":\"text\"}")?
+        let reply = c.create_scim_organization_role_mapping(request)?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"2025-08-24T10:30:00.000Z\",\"id\":\"scimgrm_2abc123\",\"precedence\":1,\"role\":\"member\",\"scim_group_display_name\":\"Engineering\",\"scim_group_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"updated_at\":\"2025-08-24T10:30:00.000Z\"}", false)
+    }
+}
+
+test "delete_scim_organization_role_mapping" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE scim/organization-role-mappings/a%2Fb%20c", "", false, "{\"deleted\":true}") } {
+        c.delete_scim_organization_role_mapping("a/b c")?
+    }
+}
+
+test "create_scim_sync_job" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST scim/sync-jobs", "", false, "{\"data\":{\"created_at\":\"text\",\"deleted_groups\":1,\"error_message\":\"text\",\"finished_at\":\"text\",\"id\":\"text\",\"started_at\":\"text\",\"status\":\"queued\",\"synced_groups\":1}}") } {
+        let reply = c.create_scim_sync_job()?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"text\",\"deleted_groups\":1,\"error_message\":\"text\",\"finished_at\":\"text\",\"id\":\"text\",\"started_at\":\"text\",\"status\":\"queued\",\"synced_groups\":1}", false)
+    }
+}
+
+test "get_scim_sync_job" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET scim/sync-jobs/a%2Fb%20c", "", false, "{\"data\":{\"created_at\":\"text\",\"deleted_groups\":1,\"error_message\":\"text\",\"finished_at\":\"text\",\"id\":\"text\",\"started_at\":\"text\",\"status\":\"queued\",\"synced_groups\":1}}") } {
+        let reply = c.get_scim_sync_job("a/b c")?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"text\",\"deleted_groups\":1,\"error_message\":\"text\",\"finished_at\":\"text\",\"id\":\"text\",\"started_at\":\"text\",\"status\":\"queued\",\"synced_groups\":1}", false)
+    }
+}

@@ -1,0 +1,315 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub enum WorkspaceRole {
+    Admin
+    Member
+    Viewer
+    RestrictedViewer
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn WorkspaceRole.text(x: WorkspaceRole) -> str {
+    match x {
+        .Admin => "admin",
+        .Member => "member",
+        .Viewer => "viewer",
+        .RestrictedViewer => "restricted_viewer",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn WorkspaceRole.parse(text: str) -> WorkspaceRole {
+    match text {
+        "admin" => .Admin,
+        "member" => .Member,
+        "viewer" => .Viewer,
+        "restricted_viewer" => .RestrictedViewer,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for WorkspaceRole {
+    fn to_json(x: WorkspaceRole, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> WorkspaceRole fails { std.json.Bad } { WorkspaceRole.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> WorkspaceRole fails { std.json.Bad } { WorkspaceRole.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> WorkspaceRole fails { std.json.Bad } { WorkspaceRole.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ScimGroupMapping {
+    created_at: str
+    id: str
+    organization_id: str
+    role: WorkspaceRole
+    scim_group_id: str
+    updated_at: str
+    workspace_id: str
+}
+
+@derive(std.Json)
+pub struct ListScimGroupMappingsResponse {
+    data: Vec<ScimGroupMapping>
+    total_count: i64
+}
+
+/// List SCIM group-to-workspace mappings for the organization. Management key required.
+pub fn Client.list_scim_group_mappings(c: Client, filters: PageFilters) -> ListScimGroupMappingsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "scim/group-mappings"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListScimGroupMappingsResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct CreateScimGroupMappingRequest {
+    role: WorkspaceRole
+    scim_group_id: str
+    workspace_id: str
+}
+
+/// Create a SCIM group-to-workspace role mapping.
+/// Never retried.
+pub fn Client.create_scim_group_mapping(c: Client, request: CreateScimGroupMappingRequest) -> ScimGroupMapping
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "scim/group-mappings"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<ScimGroupMapping>>(received.text)?.data.clone()
+}
+
+/// Delete a SCIM group-to-workspace mapping.
+pub fn Client.delete_scim_group_mapping(c: Client, id: str, keep_members: bool)
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "scim/group-mappings/${segment(id)?}"
+    param(mut path, "keep_members", "${keep_members}")
+    let _ = perform(c, Call { method: .Delete, path })?
+}
+
+/// Get a SCIM group-to-workspace mapping. Management key required.
+pub fn Client.get_scim_group_mapping(c: Client, id: str) -> ScimGroupMapping
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "scim/group-mappings/${segment(id)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<ScimGroupMapping>>(received.text)?.data.clone()
+}
+
+pub struct UpdateScimGroupMappingRequest {
+    role: WorkspaceRole
+}
+
+priv fn update_scim_group_mapping_request_body(x: UpdateScimGroupMappingRequest) -> str {
+    let out = ""
+    field(mut out, "role", x.role)
+    "{$out}"
+}
+
+/// Update a SCIM group mapping role. Management key required.
+pub fn Client.update_scim_group_mapping(c: Client, id: str, request: UpdateScimGroupMappingRequest) -> ScimGroupMapping
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "scim/group-mappings/${segment(id)?}"
+    let body = update_scim_group_mapping_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<ScimGroupMapping>>(received.text)?.data.clone()
+}
+
+pub struct ListScimGroupsFilters {
+    /// Number of records to skip for pagination
+    offset: Option<u64> = .None
+    /// Maximum number of records to return (max 100)
+    limit: Option<u64> = .None
+    /// Exact match filter on display_name.
+    display_name: str = ""
+    /// Exact match filter on external_id, e.g. the identity provider (such as Entra ID) group object ID.
+    external_id: str = ""
+}
+
+@derive(std.Json)
+pub struct ScimGroup {
+    created_at: str
+    display_name: str
+    external_id: Option<str>
+    id: str
+    organization_id: str
+    updated_at: str
+}
+
+@derive(std.Json)
+pub struct ListScimGroupsResponse {
+    data: Vec<ScimGroup>
+    total_count: i64
+}
+
+/// List SCIM groups for the organization. Management key required.
+pub fn Client.list_scim_groups(c: Client, filters: ListScimGroupsFilters) -> ListScimGroupsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "scim/groups"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "display_name", filters.display_name)
+    param(mut path, "external_id", filters.external_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListScimGroupsResponse>(received.text)?
+}
+
+pub enum ScimOrganizationRoleMappingRole {
+    Admin
+    Member
+    Viewer
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ScimOrganizationRoleMappingRole.text(x: ScimOrganizationRoleMappingRole) -> str {
+    match x {
+        .Admin => "admin",
+        .Member => "member",
+        .Viewer => "viewer",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ScimOrganizationRoleMappingRole.parse(text: str) -> ScimOrganizationRoleMappingRole {
+    match text {
+        "admin" => .Admin,
+        "member" => .Member,
+        "viewer" => .Viewer,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ScimOrganizationRoleMappingRole {
+    fn to_json(x: ScimOrganizationRoleMappingRole, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ScimOrganizationRoleMappingRole fails { std.json.Bad } { ScimOrganizationRoleMappingRole.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ScimOrganizationRoleMappingRole fails { std.json.Bad } { ScimOrganizationRoleMappingRole.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ScimOrganizationRoleMappingRole fails { std.json.Bad } { ScimOrganizationRoleMappingRole.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ScimOrganizationRoleMapping {
+    created_at: str
+    id: str
+    /// Resolution order when a user is in several mapped groups; lower wins.
+    precedence: i64
+    /// Organization role granted to members of the mapped SCIM group. `viewer` grants read-only organization access and is available only to organizations with viewer roles enabled; other organizations receive a 400 error.
+    role: ScimOrganizationRoleMappingRole
+    scim_group_display_name: str
+    /// ID of the SCIM group (from `GET /scim/groups`). `null` when the identity provider group has not been synced yet.
+    scim_group_id: Option<str>
+    updated_at: str
+}
+
+@derive(std.Json)
+pub struct ListScimOrganizationRoleMappingsResponse {
+    data: Vec<ScimOrganizationRoleMapping>
+    /// Whether organization role mapping is enabled for the SCIM directory.
+    role_mapping_enabled: bool
+    total_count: i64
+}
+
+/// List the SCIM group-to-organization-role mappings for the organization, and whether organization role mapping is enabled. Management key required.
+pub fn Client.list_scim_organization_role_mappings(c: Client) -> ListScimOrganizationRoleMappingsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call { method: .Get, path: "scim/organization-role-mappings" })?
+    parse<ListScimOrganizationRoleMappingsResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct CreateScimOrganizationRoleMappingRequest {
+    /// Organization role granted to members of the mapped SCIM group. `viewer` grants read-only organization access and is available only to organizations with viewer roles enabled; other organizations receive a 400 error.
+    role: ScimOrganizationRoleMappingRole
+    scim_group_id: str
+}
+
+/// Map a SCIM group to an organization role (`admin` or `member`).
+/// Never retried.
+pub fn Client.create_scim_organization_role_mapping(c: Client, request: CreateScimOrganizationRoleMappingRequest) -> ScimOrganizationRoleMapping
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "scim/organization-role-mappings"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<ScimOrganizationRoleMapping>>(received.text)?.data.clone()
+}
+
+/// Delete a SCIM group-to-organization-role mapping.
+pub fn Client.delete_scim_organization_role_mapping(c: Client, id: str)
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "scim/organization-role-mappings/${segment(id)?}"
+    let _ = perform(c, Call { method: .Delete, path })?
+}
+
+pub enum ScimSyncJobStatus {
+    Queued
+    Running
+    Succeeded
+    Failed
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ScimSyncJobStatus.text(x: ScimSyncJobStatus) -> str {
+    match x {
+        .Queued => "queued",
+        .Running => "running",
+        .Succeeded => "succeeded",
+        .Failed => "failed",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ScimSyncJobStatus.parse(text: str) -> ScimSyncJobStatus {
+    match text {
+        "queued" => .Queued,
+        "running" => .Running,
+        "succeeded" => .Succeeded,
+        "failed" => .Failed,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ScimSyncJobStatus {
+    fn to_json(x: ScimSyncJobStatus, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ScimSyncJobStatus fails { std.json.Bad } { ScimSyncJobStatus.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ScimSyncJobStatus fails { std.json.Bad } { ScimSyncJobStatus.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ScimSyncJobStatus fails { std.json.Bad } { ScimSyncJobStatus.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ScimSyncJob {
+    /// Time when the sync job was created.
+    created_at: str
+    /// Number of groups deleted, when the job completed successfully.
+    deleted_groups: Option<i64>
+    /// Stable message code, or null.
+    error_message: Option<str>
+    /// Time when synchronization finished.
+    finished_at: Option<str>
+    /// Unique identifier for the sync job.
+    id: str
+    /// Time when synchronization started.
+    started_at: Option<str>
+    /// Current status of the sync job: queued, running, succeeded, or failed.
+    status: ScimSyncJobStatus
+    /// Number of groups synchronized, when the job completed successfully.
+    synced_groups: Option<i64>
+}
+
+/// Start a SCIM directory sync. Management key required.
+/// Never retried.
+pub fn Client.create_scim_sync_job(c: Client) -> ScimSyncJob
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(without_retries(c), Call { method: .Post, path: "scim/sync-jobs" })?
+    parse<Data<ScimSyncJob>>(received.text)?.data.clone()
+}
+
+/// Get SCIM directory sync status. Management key required.
+pub fn Client.get_scim_sync_job(c: Client, id: str) -> ScimSyncJob
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "scim/sync-jobs/${segment(id)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<ScimSyncJob>>(received.text)?.data.clone()
+}

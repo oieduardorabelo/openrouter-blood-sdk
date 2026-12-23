@@ -1,0 +1,273 @@
+namespace generate
+
+priv struct Param { json: str, name: str, kind: str }
+
+/// Example JSON for a schema. Spec examples win, so tests use data the generator did not make up.
+priv fn sample(g: Gen, schema: std.json.Value, example: Option<std.json.Value>, all: bool, depth: u64) -> std.json.Value {
+    if depth > 12 { return .Null }
+    let v = resolve(g, schema)
+    if constant(g, v) is .Some(word) { return .Str { value: word.clone() } }
+    let given = if example.is_some() { example.clone() } else { get(v, "example") }
+    let choices = [x.clone() for x in variants(v) if !is_null_type(resolve(g, x))]
+    if choices.len() > 0 {
+        if given is .Some(found) && (found is .Null || choices.len() > 1) { return found.clone() }
+        return sample(g, choices[0], given, all, depth + 1)
+    }
+    let (props, required) = flatten(g, v)
+    if !props.is_empty() {
+        if given is .Some(.Null) { return .Null }
+        let from = given.clone() ?? std.json.Value.Null
+        let whole = Vec.new<str>()
+        for (name, child) in props {
+            let part = get(from, name)
+            if part.is_some() || required.contains(name) || (all && given.is_none()) {
+                whole.push(pair(name, sample(g, child, part, false, depth + 1)))
+            }
+        }
+        return object(whole)
+    }
+    if types(v) == ["array"] {
+        let items = get(v, "items") ?? std.json.Value.Null
+        let out = Vec.new<std.json.Value>()
+        if given is .Some(.List { items: found }) {
+            for i in 0..found.len() { out.push(sample(g, items, .Some(found.get(i).clone()), false, depth + 1)) }
+        } else if given is .Some(.Null) { return .Null } else { out.push(sample(g, items, .None, false, depth + 1)) }
+        return parse_json("[${joined([std.json.encode(x) for x in out], ",")}]")
+    }
+    if given is .Some(found) { return found.clone() }
+    let values = list(v, "enum")
+    if !values.is_empty() { return values[0].clone() }
+    let kinds = types(v)
+    parse_json(if kinds == ["string"] { "\"text\"" } else if kinds == ["integer"] || kinds == ["number"] { "1" } else if kinds == ["boolean"] { "true" } else { "{}" })
+}
+
+priv fn parse_json(source: str) -> std.json.Value { std.json.decode<std.json.Value>(source) ?? std.json.Value.Null }
+
+priv fn pair(key: str, value: std.json.Value) -> str { "${std.json.encode(key)}:${std.json.encode(value)}" }
+
+priv fn object(pairs: Vec<str>) -> std.json.Value { parse_json("{${joined(pairs, ",")}}") }
+
+priv fn joined(parts: Vec<str>, between: str) -> str {
+    let out = ""
+    for i in 0..parts.len() {
+        if i > 0 { out.push(between) }
+        out.push(parts[i])
+    }
+    out
+}
+
+/// The query struct of a call. Calls with the same filters share one.
+priv fn filters_type(mut g: Gen, params: Vec<Param>, docs: Vec<str>, operation: str) -> str {
+    let body = ""
+    let names = Vec.new<str>()
+    for i in 0..params.len() {
+        let p = params[i].clone()
+        names.push(p.name.clone())
+        body.push("${docs[i]}    ${p.name}: ${if p.kind == "str" { "str = \"\"" } else { "Option<${p.kind}> = .None" }}\n")
+    }
+    // Docs do not count: the same filters with other words are the same type.
+    let key = "filters"
+    for p in params { key.push(" ${p.name}:${p.kind}") }
+    let found = g.known.get(key) ?? ""
+    if !found.is_empty() { return found }
+    let wanted = match joined(names, " ") {
+        "offset limit" => "PageFilters",
+        "offset limit workspace_id" => "WorkspacePageFilters",
+        "workspace_id" => "WorkspaceFilter",
+        _ => "${pascal(operation)}Filters"
+    }
+    let name = claim(mut g, wanted)
+    let _ = g.known.insert(key, name.clone())
+    let copy = true
+    for p in params { if !copies(g, p.kind) { copy = false } }
+    g.code.push("${if copy { "@derive(Copy)\n" } else { "" }}pub struct $name {\n$body}\n\n")
+    name
+}
+
+/// Blood for a parameter's value as text.
+priv fn param_text(kind: str, expression: str) -> str {
+    if kind == "str" { expression.clone() }
+    else if kind == "u64" || kind == "i64" || kind == "bool" { "\"$${$expression}\"" }
+    else { "$expression.text()" }
+}
+
+/// True for a flag that also accepts "true" and "false" as text.
+priv fn is_flag(schema: std.json.Value) -> bool {
+    for x in variants(schema) { if types(x) == ["boolean"] { return true } }
+    false
+}
+
+/// Blood for a sample value, and the same value in a URL.
+priv fn param_sample(g: Gen, kind: str, schema: std.json.Value) -> (str, str) {
+    if kind == "str" { return ("\"a/b c\"", "a%2Fb%20c") }
+    if kind == "u64" || kind == "i64" { return ("7", "7") }
+    if kind == "bool" { return ("true", "true") }
+    let word = strings(list(resolve(g, schema), "enum"))[0].clone()
+    ("openrouter.$kind.parse(${quote(word)})", word)
+}
+
+/// A type name as seen from the test package.
+priv fn outside(kind: str) -> str {
+    let out = ""
+    let word = ""
+    for i in 0..kind.len() + 1 {
+        let b: u8 = if i < kind.len() { kind.byte(i) } else { 32 }
+        let part = (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95 || b == 46
+        if part { word.push(kind[i..i + 1]); continue }
+        if !word.is_empty() {
+            let known = word.starts_with("std.") || " str u64 i64 f64 bool Vec Map Option ".contains(" $word ")
+            out.push(if known { word.clone() } else { "openrouter.$word" })
+            word = ""
+        }
+        if i < kind.len() { out.push(kind[i..i + 1]) }
+    }
+    out
+}
+
+/// Writes one client method and returns its test.
+priv fn operation(mut g: Gen, path: str, method: str, op: std.json.Value) -> str {
+    let id = text(op, "operationId")
+    let name = snake(id)
+    let args = ""
+    let route = path[1..].clone()
+    let lines = ""
+    let call_args = Vec.new<str>()
+    let url = path[1..].clone()
+    let query = Vec.new<str>()
+    let later = Vec.new<str>()
+    let optional = Vec.new<Param>()
+    let docs = Vec.new<str>()
+    let literal = Vec.new<str>()
+    let extra = ""
+    for raw in list(op, "parameters") {
+        let p = resolve(g, raw)
+        let schema = get(p, "schema") ?? std.json.Value.Null
+        let json = text(p, "name")
+        let place = text(p, "in")
+        let kind = if place == "path" { "str" } else if is_flag(schema) { "bool" } else if json == "limit" || json == "offset" { "u64" } else { shape(mut g, schema, "${pascal(id)}${pascal(json)}", .Request).name.clone() }
+        let (value, encoded) = param_sample(g, kind, schema)
+        let arg = ident(json)
+        if place == "path" {
+            args.push(", $arg: str")
+            route = route.replace("{$json}", "$${segment($arg)?}")
+            url = url.replace("{$json}", encoded)
+            call_args.push(value)
+        } else if place == "header" {
+            args.push(", $arg: str")
+            extra.push(", ${snake(json)}: $arg.clone()")
+            call_args.push(value)
+        } else if is_true(p, "required") {
+            args.push(", $arg: $kind")
+            lines.push("    param(mut path, ${quote(json)}, ${param_text(kind, arg)})\n")
+            query.push("$json=$encoded")
+            call_args.push(value)
+        } else {
+            optional.push(Param { json: json.clone(), name: arg.clone(), kind: kind.clone() })
+            let note = summary(text(p, "description"))
+            docs.push(if note.is_empty() { "" } else { "    /// $note\n" })
+            literal.push("$arg: ${if kind == "str" { value } else { ".Some($value)" }}")
+            later.push("$json=$encoded")
+        }
+    }
+    // Required values are sent first.
+    for part in later { query.push(part.clone()) }
+    if !optional.is_empty() {
+        let kind = filters_type(mut g, optional, docs, id)
+        args.push(", filters: $kind")
+        for p in optional {
+            if p.kind == "str" { lines.push("    param(mut path, ${quote(p.json)}, filters.${p.name})\n") }
+            else { lines.push("    if filters.${p.name} is .Some(value) { param(mut path, ${quote(p.json)}, ${param_text(p.kind, "value")}) }\n") }
+        }
+        call_args.push("openrouter.$kind { ${joined(literal, ", ")} }")
+    }
+
+    let verb = pascal(method)
+    let setup = ""
+    let sent = ""
+    if get(op, "requestBody") is .Some(raw) {
+        let media = members(get(resolve(g, raw), "content") ?? std.json.Value.Null)[0].1.clone()
+        let schema = get(media, "schema") ?? std.json.Value.Null
+        let role: Role = if method == "patch" { .Patch } else { .Request }
+        let kind = shape(mut g, schema, "${pascal(id)}Request", role).name.clone()
+        let example = sample(g, schema, get(media, "example"), true, 0)
+        args.push(", request: $kind")
+        call_args.push("request")
+        sent = std.json.encode(example)
+        if role == .Patch && g.patches.contains(kind) {
+            lines.push("    let body = ${snake(kind)}_body(request)\n    if body == \"{}\" { fail .InvalidConfig }\n")
+            let parts = Vec.new<str>()
+            for f in g.patches.get(kind) ?? Vec.new<Field>() {
+                let .Some(value) = get(example, f.json) else { continue }
+                let inner = f.kind.replace("Change<", "").replace("Option<", "")
+                let bare = if inner.len() < f.kind.len() { inner[..inner.len() - (f.kind.len() - inner.len()) / 7].clone() } else { f.kind.clone() }
+                let made = "std.json.decode<${outside(bare)}>(${quote(std.json.encode(value))})?"
+                parts.push("${f.name}: ${if f.kind.starts_with("Change<") { if value is .Null { ".Clear" } else { ".Set { value: $made }" } } else if f.kind.starts_with("Option<") { ".Some($made)" } else { made }}")
+            }
+            setup = "        let request = openrouter.$kind { ${joined(parts, ", ")} }\n"
+        } else {
+            lines.push("    let body = std.json.encode(request)\n")
+            setup = "        let request = std.json.decode<${outside(kind)}>(${quote(sent)})?\n"
+        }
+        extra.push(", body: std.bytes.of_str(body)")
+    }
+
+    let reply_media = std.json.Value.Null
+    let mime = ""
+    for (status, r) in members(get(op, "responses") ?? std.json.Value.Null) {
+        if status < "300" {
+            let content = members(get(resolve(g, r), "content") ?? std.json.Value.Null)
+            if !content.is_empty() { mime = content[0].0.clone(); reply_media = content[0].1.clone() }
+        }
+    }
+    let result = ""
+    let finish = ""
+    let data = std.json.Value.Null
+    let reply = "{}"
+    if mime == "application/json" {
+        let schema = get(reply_media, "schema") ?? std.json.Value.Null
+        let example = sample(g, schema, get(reply_media, "example"), false, 0)
+        reply = std.json.encode(example)
+        let (props, _) = flatten(g, schema)
+        if props.len() == 1 && props[0].0 == "data" {
+            let inner = shape(mut g, props[0].1, "${pascal(id)}Reply", .Reply)
+            result = wrap(inner)
+            finish = "    parse<Data<$result>>(received.text)?.data${if copies(g, result) { "" } else { ".clone()" }}\n"
+            data = get(example, "data") ?? std.json.Value.Null
+        } else if !(props.len() == 1 && props[0].0 == "deleted") {
+            result = wrap(shape(mut g, schema, "${pascal(id)}Reply", .Reply))
+            finish = "    parse<$result>(received.text)?\n"
+            data = example
+        }
+    }
+    let binary = !mime.is_empty() && mime != "application/json"
+    if mime.is_empty() { extra.push(", expect: .Nothing") }
+    if binary {
+        args.push(", receive: [u8] -> bool")
+        extra.push(", expect: .Bytes { kind: \"\" }")
+        result = "Headers"
+    }
+
+    let note = summary(text(op, "description"))
+    let lead = if !lines.is_empty() || route.contains("{") { "path" } else { "path: \"$route\"" }
+    g.code.push(if note.is_empty() { "" } else { "/// $note\n" })
+    if method == "post" { g.code.push("/// Never retried.\n") }
+    if binary { g.code.push("/// Calls `receive` with each part. Return false to stop early.\n") }
+    g.code.push("pub fn Client.$name(c: Client$args)${if result.is_empty() { "" } else { " -> $result" }}\n    needs { Transport, std.sys.Clock } fails { Error } {\n")
+    if lead == "path" { g.code.push("    let path = \"$route\"\n$lines") }
+    let who = if method == "post" { "without_retries(c)" } else { "c" }
+    let how = "Call { method: .$verb, $lead$extra }"
+    if binary { g.code.push("    download($who, $how, receive)?\n") }
+    else { g.code.push("    let ${if finish.is_empty() { "_" } else { "received" }} = perform($who, $how)?\n$finish") }
+    g.code.push("}\n\n")
+
+    let target = "${std.text.ascii_upper_str(method)} $url${if query.is_empty() { "" } else { "?" }}${joined(query, "&")}"
+    let layer_name = if binary { "Binary(\"application/octet-stream\")" }
+        else { "Checked(${quote(target)}, ${quote(sent)}, ${if method == "patch" { "true" } else { "false" }}, ${quote(if mime.is_empty() { "" } else { reply })})" }
+    let test_code = "test \"$name\" {\n    let c = openrouter.Client {}\n    provide { std.sys.Clock.Test, $layer_name } {\n$setup"
+    let call = "c.$name(${joined(call_args, ", ")})"
+    if binary { test_code.push("        let size: u64 = 0\n        let _ = $call { part => size = size + part.len(); true }?\n        assert size == 4\n") }
+    else if result.is_empty() { test_code.push("        $call?\n") }
+    else { test_code.push("        let reply = $call?\n        assert same_json(std.json.encode(reply), ${quote(std.json.encode(data))}, false)\n") }
+    test_code.push("    }\n}\n\n")
+    test_code
+}

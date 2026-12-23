@@ -1,0 +1,28 @@
+// Written by tools/generate. Do not edit.
+namespace http_tests
+
+test "exchange_auth_code_for_api_key" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST auth/keys", "{\"code\":\"auth_code_abc123def456\",\"code_challenge_method\":\"S256\",\"code_verifier\":\"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk\"}", false, "{\"key\":\"sk-or-v1-example\",\"user_id\":\"user_2yOPcMpKoQhcd4bVgSMlELRaIah\"}") } {
+        let request = std.json.decode<openrouter.ExchangeAuthCodeForApiKeyRequest>("{\"code\":\"auth_code_abc123def456\",\"code_challenge_method\":\"S256\",\"code_verifier\":\"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk\"}")?
+        let reply = c.exchange_auth_code_for_api_key(request)?
+        assert same_json(std.json.encode(reply), "{\"key\":\"sk-or-v1-example\",\"user_id\":\"user_2yOPcMpKoQhcd4bVgSMlELRaIah\"}", false)
+    }
+}
+
+test "create_auth_keys_code" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST auth/keys/code", "{\"callback_url\":\"https://myapp.com/auth/callback\",\"code_challenge\":\"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM\",\"code_challenge_method\":\"S256\",\"limit\":100}", false, "{\"data\":{\"app_id\":12345,\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"auth_code_xyz789\"}}") } {
+        let request = std.json.decode<openrouter.CreateAuthKeysCodeRequest>("{\"callback_url\":\"https://myapp.com/auth/callback\",\"code_challenge\":\"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM\",\"code_challenge_method\":\"S256\",\"limit\":100}")?
+        let reply = c.create_auth_keys_code(request)?
+        assert same_json(std.json.encode(reply), "{\"app_id\":12345,\"created_at\":\"2025-08-24T10:30:00Z\",\"id\":\"auth_code_xyz789\"}", false)
+    }
+}
+
+test "list_oauth_jwks" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET oauth/jwks", "", false, "{\"keys\":[{\"alg\":\"ES256\",\"crv\":\"P-256\",\"kid\":\"or-2026-09\",\"kty\":\"EC\",\"use\":\"sig\",\"x\":\"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU\",\"y\":\"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0\"}]}") } {
+        let reply = c.list_oauth_jwks()?
+        assert same_json(std.json.encode(reply), "{\"keys\":[{\"alg\":\"ES256\",\"crv\":\"P-256\",\"kid\":\"or-2026-09\",\"kty\":\"EC\",\"use\":\"sig\",\"x\":\"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU\",\"y\":\"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0\"}]}", false)
+    }
+}

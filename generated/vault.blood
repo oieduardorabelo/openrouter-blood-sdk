@@ -1,0 +1,517 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+@derive(std.Json)
+pub struct InternConnection {
+    key: str
+}
+
+pub enum VaultRoutingTableCustomOriginStatusState {
+    Usable
+    NoCredential
+    Failing
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn VaultRoutingTableCustomOriginStatusState.text(x: VaultRoutingTableCustomOriginStatusState) -> str {
+    match x {
+        .Usable => "usable",
+        .NoCredential => "no_credential",
+        .Failing => "failing",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn VaultRoutingTableCustomOriginStatusState.parse(text: str) -> VaultRoutingTableCustomOriginStatusState {
+    match text {
+        "usable" => .Usable,
+        "no_credential" => .NoCredential,
+        "failing" => .Failing,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for VaultRoutingTableCustomOriginStatusState {
+    fn to_json(x: VaultRoutingTableCustomOriginStatusState, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> VaultRoutingTableCustomOriginStatusState fails { std.json.Bad } { VaultRoutingTableCustomOriginStatusState.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> VaultRoutingTableCustomOriginStatusState fails { std.json.Bad } { VaultRoutingTableCustomOriginStatusState.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> VaultRoutingTableCustomOriginStatusState fails { std.json.Bad } { VaultRoutingTableCustomOriginStatusState.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableCustomOriginStatus {
+    /// The credential failure code when `state` is `failing`; null otherwise.
+    failure: Option<str>
+    state: VaultRoutingTableCustomOriginStatusState
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableCustomOrigin {
+    host: str
+    path_prefix: Option<str>
+    /// The vault injection decision for this destination, at `read_at`.
+    status: VaultRoutingTableCustomOriginStatus
+}
+
+pub enum VaultRoutingTableGithubAppInstallationAccountType {
+    Organization
+    User
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn VaultRoutingTableGithubAppInstallationAccountType.text(x: VaultRoutingTableGithubAppInstallationAccountType) -> str {
+    match x {
+        .Organization => "organization",
+        .User => "user",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn VaultRoutingTableGithubAppInstallationAccountType.parse(text: str) -> VaultRoutingTableGithubAppInstallationAccountType {
+    match text {
+        "organization" => .Organization,
+        "user" => .User,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for VaultRoutingTableGithubAppInstallationAccountType {
+    fn to_json(x: VaultRoutingTableGithubAppInstallationAccountType, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> VaultRoutingTableGithubAppInstallationAccountType fails { std.json.Bad } { VaultRoutingTableGithubAppInstallationAccountType.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> VaultRoutingTableGithubAppInstallationAccountType fails { std.json.Bad } { VaultRoutingTableGithubAppInstallationAccountType.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> VaultRoutingTableGithubAppInstallationAccountType fails { std.json.Bad } { VaultRoutingTableGithubAppInstallationAccountType.parse(json_missing()?) }
+}
+
+pub enum VaultRoutingTableGithubAppInstallationCoverageSelection {
+    All
+    Selected
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn VaultRoutingTableGithubAppInstallationCoverageSelection.text(x: VaultRoutingTableGithubAppInstallationCoverageSelection) -> str {
+    match x {
+        .All => "all",
+        .Selected => "selected",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn VaultRoutingTableGithubAppInstallationCoverageSelection.parse(text: str) -> VaultRoutingTableGithubAppInstallationCoverageSelection {
+    match text {
+        "all" => .All,
+        "selected" => .Selected,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for VaultRoutingTableGithubAppInstallationCoverageSelection {
+    fn to_json(x: VaultRoutingTableGithubAppInstallationCoverageSelection, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> VaultRoutingTableGithubAppInstallationCoverageSelection fails { std.json.Bad } { VaultRoutingTableGithubAppInstallationCoverageSelection.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> VaultRoutingTableGithubAppInstallationCoverageSelection fails { std.json.Bad } { VaultRoutingTableGithubAppInstallationCoverageSelection.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> VaultRoutingTableGithubAppInstallationCoverageSelection fails { std.json.Bad } { VaultRoutingTableGithubAppInstallationCoverageSelection.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableGithubAppInstallationCoverage {
+    /// When GitHub answered, through the installation token the vault holds.
+    checked_at: str
+    /// Repositories the installation covers; null when GitHub did not count them.
+    repository_count: Option<i64>
+    selection: VaultRoutingTableGithubAppInstallationCoverageSelection
+}
+
+pub enum VaultRoutingTableGithubAppInstallationShadowedBy {
+    Installation
+    Token
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn VaultRoutingTableGithubAppInstallationShadowedBy.text(x: VaultRoutingTableGithubAppInstallationShadowedBy) -> str {
+    match x {
+        .Installation => "installation",
+        .Token => "token",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn VaultRoutingTableGithubAppInstallationShadowedBy.parse(text: str) -> VaultRoutingTableGithubAppInstallationShadowedBy {
+    match text {
+        "installation" => .Installation,
+        "token" => .Token,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for VaultRoutingTableGithubAppInstallationShadowedBy {
+    fn to_json(x: VaultRoutingTableGithubAppInstallationShadowedBy, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> VaultRoutingTableGithubAppInstallationShadowedBy fails { std.json.Bad } { VaultRoutingTableGithubAppInstallationShadowedBy.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> VaultRoutingTableGithubAppInstallationShadowedBy fails { std.json.Bad } { VaultRoutingTableGithubAppInstallationShadowedBy.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> VaultRoutingTableGithubAppInstallationShadowedBy fails { std.json.Bad } { VaultRoutingTableGithubAppInstallationShadowedBy.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableGithubAppInstallation {
+    /// The account the App is installed on, as GitHub spells it.
+    account: str
+    account_type: Option<VaultRoutingTableGithubAppInstallationAccountType>
+    /// What GitHub says the installation covers; null until read.
+    coverage: Option<VaultRoutingTableGithubAppInstallationCoverage>
+    credential_id: str
+    /// Whether the vault holds a current installation token to inject.
+    holds_token: bool
+    is_enabled: bool
+    /// The workspace turned this shared installation off or hid it for this intern.
+    is_off_for_intern: bool
+    /// What egress uses instead of this installation for a request to its account: an earlier installation on the same account, or a token pinned to the account.
+    shadowed_by: Option<VaultRoutingTableGithubAppInstallationShadowedBy>
+}
+
+pub enum VaultRoutingTableGithubAppMemberLinkVia {
+    AppLink
+    Token
+    AnyLink
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn VaultRoutingTableGithubAppMemberLinkVia.text(x: VaultRoutingTableGithubAppMemberLinkVia) -> str {
+    match x {
+        .AppLink => "app_link",
+        .Token => "token",
+        .AnyLink => "any_link",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn VaultRoutingTableGithubAppMemberLinkVia.parse(text: str) -> VaultRoutingTableGithubAppMemberLinkVia {
+    match text {
+        "app_link" => .AppLink,
+        "token" => .Token,
+        "any_link" => .AnyLink,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for VaultRoutingTableGithubAppMemberLinkVia {
+    fn to_json(x: VaultRoutingTableGithubAppMemberLinkVia, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> VaultRoutingTableGithubAppMemberLinkVia fails { std.json.Bad } { VaultRoutingTableGithubAppMemberLinkVia.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> VaultRoutingTableGithubAppMemberLinkVia fails { std.json.Bad } { VaultRoutingTableGithubAppMemberLinkVia.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> VaultRoutingTableGithubAppMemberLinkVia fails { std.json.Bad } { VaultRoutingTableGithubAppMemberLinkVia.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableGithubAppMemberLink {
+    holds_token: bool
+    login: str
+    /// How the vault picks this link for the App, by the same selection egress uses.
+    via: VaultRoutingTableGithubAppMemberLinkVia
+}
+
+pub enum VaultRoutingTableGithubAppScope {
+    Workspace
+    Intern
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn VaultRoutingTableGithubAppScope.text(x: VaultRoutingTableGithubAppScope) -> str {
+    match x {
+        .Workspace => "workspace",
+        .Intern => "intern",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn VaultRoutingTableGithubAppScope.parse(text: str) -> VaultRoutingTableGithubAppScope {
+    match text {
+        "workspace" => .Workspace,
+        "intern" => .Intern,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for VaultRoutingTableGithubAppScope {
+    fn to_json(x: VaultRoutingTableGithubAppScope, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> VaultRoutingTableGithubAppScope fails { std.json.Bad } { VaultRoutingTableGithubAppScope.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> VaultRoutingTableGithubAppScope fails { std.json.Bad } { VaultRoutingTableGithubAppScope.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> VaultRoutingTableGithubAppScope fails { std.json.Bad } { VaultRoutingTableGithubAppScope.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableGithubApp {
+    app_id: Option<str>
+    app_slug: Option<str>
+    installations: Vec<VaultRoutingTableGithubAppInstallation>
+    /// Members whose own account the vault would act as on this App's accounts; GitHub still limits a member's token to what that member can reach.
+    member_links: Vec<VaultRoutingTableGithubAppMemberLink>
+    /// `workspace` applies to every intern of the workspace; `intern` to this intern alone.
+    r#scope: VaultRoutingTableGithubAppScope
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableGithubToken {
+    holds_token: bool
+    login: str
+    owner: Option<str>
+    repository_count: Option<i64>
+    /// `workspace` applies to every intern of the workspace; `intern` to this intern alone.
+    r#scope: VaultRoutingTableGithubAppScope
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableGithub {
+    apps: Vec<VaultRoutingTableGithubApp>
+    tokens: Vec<VaultRoutingTableGithubToken>
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableGoogleAccount {
+    delegated_capabilities: Vec<str>
+    email: str
+    holds_grant: bool
+    is_delegated_to_intern: bool
+    /// `workspace` applies to every intern of the workspace; `intern` to this intern alone.
+    r#scope: VaultRoutingTableGithubAppScope
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableGoogle {
+    accounts: Vec<VaultRoutingTableGoogleAccount>
+    @std.Json(omit_empty) can_suggest_link: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableHostRule {
+    holds_secret: bool
+    host: str
+    secret_name: str
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableMcpOriginRoute {
+    host: str
+    path_prefix: Option<str>
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableMcpOrigin {
+    account_key: Option<str>
+    host: str
+    /// Members' own accounts, matched to the acting member per turn.
+    is_personal: bool
+    routes: Vec<VaultRoutingTableMcpOriginRoute>
+    /// The vault's decision for a request to this server; null for members' own accounts, decided per acting member.
+    status: Option<VaultRoutingTableCustomOriginStatus>
+}
+
+pub enum VaultRoutingTableSecretScope {
+    Intern
+    Attached
+    Workspace
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn VaultRoutingTableSecretScope.text(x: VaultRoutingTableSecretScope) -> str {
+    match x {
+        .Intern => "intern",
+        .Attached => "attached",
+        .Workspace => "workspace",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn VaultRoutingTableSecretScope.parse(text: str) -> VaultRoutingTableSecretScope {
+    match text {
+        "intern" => .Intern,
+        "attached" => .Attached,
+        "workspace" => .Workspace,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for VaultRoutingTableSecretScope {
+    fn to_json(x: VaultRoutingTableSecretScope, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> VaultRoutingTableSecretScope fails { std.json.Bad } { VaultRoutingTableSecretScope.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> VaultRoutingTableSecretScope fails { std.json.Bad } { VaultRoutingTableSecretScope.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> VaultRoutingTableSecretScope fails { std.json.Bad } { VaultRoutingTableSecretScope.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableSecret {
+    created_at: str
+    hosts: Option<Vec<str>>
+    name: str
+    r#scope: VaultRoutingTableSecretScope
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableSlackMemberLink {
+    holds_token: bool
+    slack_user_id: str
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTableSlack {
+    /// Members whose own Slack account the vault can act as; whether the intern's own Slack app runs is a runtime fact the `connections` tool reports.
+    member_links: Vec<VaultRoutingTableSlackMemberLink>
+}
+
+@derive(std.Json)
+pub struct VaultRoutingTable {
+    agent_id: str
+    custom_origins: Vec<VaultRoutingTableCustomOrigin>
+    github: VaultRoutingTableGithub
+    google: VaultRoutingTableGoogle
+    /// Built-in hosts the vault injects a named secret for, and whether that secret is stored.
+    host_rules: Vec<VaultRoutingTableHostRule>
+    mcp_origins: Vec<VaultRoutingTableMcpOrigin>
+    read_at: str
+    secrets: Vec<VaultRoutingTableSecret>
+    slack: VaultRoutingTableSlack
+}
+
+@derive(std.Json)
+pub struct ListInternConnectionsReply {
+    data: Vec<InternConnection>
+    routing: Option<VaultRoutingTable>
+    /// The routing table as the plain lines the intern reads in its instructions' Connections section, or a notice that it could not be read; null for a caller other than the intern.
+    routing_text: Option<str>
+}
+
+pub fn Client.list_intern_connections(c: Client, intern_id: str) -> ListInternConnectionsReply
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "vault/interns/${segment(intern_id)?}/connections"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListInternConnectionsReply>(received.text)?
+}
+
+@derive(Copy)
+pub struct ListInternEffectiveVaultSecretsFilters {
+    /// Page size, 1 to 100.
+    limit: Option<u64> = .None
+    /// Number of secrets to skip, 0 to 10000.
+    offset: Option<u64> = .None
+}
+
+@derive(std.Json)
+pub struct VaultEffectiveSecret {
+    created_at: str
+    fingerprint: Option<str>
+    hosts: Option<Vec<str>>
+    name: str
+    /// Where the delivered secret is stored: `intern` for the intern's own vault, `attached` for a vault attached to the intern, `workspace` for the workspace vault.
+    r#scope: VaultRoutingTableSecretScope
+}
+
+@derive(std.Json)
+pub struct VaultEffectiveSecretListResponse {
+    data: Vec<VaultEffectiveSecret>
+    /// True when more secrets exist beyond this page.
+    has_more: bool
+}
+
+/// Lists, one entry per name, the secret the intern's outbound requests receive: its own secrets, secrets from an attached vault, and workspace secrets, including ones stored before workspace-scoped storage.
+pub fn Client.list_intern_effective_vault_secrets(c: Client, intern_id: str, filters: ListInternEffectiveVaultSecretsFilters) -> VaultEffectiveSecretListResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "vault/interns/${segment(intern_id)?}/effective-secrets"
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<VaultEffectiveSecretListResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct VaultSecret {
+    created_at: str
+    fingerprint: Option<str>
+    hosts: Option<Vec<str>>
+    name: str
+}
+
+@derive(std.Json)
+pub struct VaultSecretListResponse {
+    data: Vec<VaultSecret>
+    /// True when more secrets exist beyond this page.
+    has_more: bool
+}
+
+/// Lists secret metadata stored for one intern.
+pub fn Client.list_intern_vault_secrets(c: Client, intern_id: str, filters: ListInternEffectiveVaultSecretsFilters) -> VaultSecretListResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "vault/interns/${segment(intern_id)?}/secrets"
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<VaultSecretListResponse>(received.text)?
+}
+
+/// Deletes a secret stored for one intern.
+pub fn Client.delete_intern_vault_secret(c: Client, intern_id: str, name: str)
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "vault/interns/${segment(intern_id)?}/secrets/${segment(name)?}"
+    let _ = perform(c, Call { method: .Delete, path, expect: .Nothing })?
+}
+
+@derive(std.Json)
+pub struct VaultSecretWriteRequest {
+    /// Exact DNS hostnames the secret may be sent to, 1 to 100 entries.
+    hosts: Vec<str>
+    /// Secret value, 1 to 65536 characters; a header-set credential (a JSON object of header name to value) may run to 985721 characters.
+    value: str
+}
+
+/// Creates or replaces a secret stored for one intern.
+pub fn Client.store_intern_vault_secret(c: Client, intern_id: str, name: str, request: VaultSecretWriteRequest) -> VaultSecret
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "vault/interns/${segment(intern_id)?}/secrets/${segment(name)?}"
+    let body = std.json.encode(request)
+    let received = perform(c, Call { method: .Put, path, body: std.bytes.of_str(body) })?
+    parse<Data<VaultSecret>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct VaultSecretCopyRequest {
+    /// Names of workspace secrets to copy, 1 to 100 unique entries.
+    names: Vec<str>
+}
+
+/// Copies the named workspace secrets into one intern's scope, replacing any intern secret with the same name.
+/// Never retried.
+pub fn Client.copy_vault_secrets_to_intern(c: Client, intern_id: str, request: VaultSecretCopyRequest) -> Vec<VaultSecret>
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "vault/interns/${segment(intern_id)?}/secrets/copy"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<Vec<VaultSecret>>>(received.text)?.data.clone()
+}
+
+/// Lists secret metadata for the workspace of the authenticated API key.
+pub fn Client.list_vault_secrets(c: Client, filters: ListInternEffectiveVaultSecretsFilters) -> VaultSecretListResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "vault/secrets"
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<VaultSecretListResponse>(received.text)?
+}
+
+/// Deletes a secret from the workspace of the authenticated API key.
+pub fn Client.delete_vault_secret(c: Client, name: str)
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "vault/secrets/${segment(name)?}"
+    let _ = perform(c, Call { method: .Delete, path, expect: .Nothing })?
+}
+
+/// Creates or replaces a secret in the workspace of the authenticated API key.
+pub fn Client.store_vault_secret(c: Client, name: str, request: VaultSecretWriteRequest) -> VaultSecret
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "vault/secrets/${segment(name)?}"
+    let body = std.json.encode(request)
+    let received = perform(c, Call { method: .Put, path, body: std.bytes.of_str(body) })?
+    parse<Data<VaultSecret>>(received.text)?.data.clone()
+}

@@ -1,0 +1,89 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+@derive(std.Json)
+pub struct PrivateProvider {
+    /// HTTPS base URL of an OpenAI-compatible API, used by private endpoints under this provider that set no URL of their own.
+    base_url: Option<str>
+    created_at: str
+    /// Human-readable provider name shown in the UI.
+    display_name: str
+    /// Provider name, shown in your activity, logs and Broadcast output.
+    name: str
+    /// The slug you chose, unique within your account.
+    slug: str
+}
+
+/// List the organization's private providers.
+pub fn Client.list_private_providers(c: Client) -> Vec<PrivateProvider>
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call { method: .Get, path: "private-providers" })?
+    parse<Data<Vec<PrivateProvider>>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct CreatePrivateProviderRequest {
+    /// HTTPS base URL of an OpenAI-compatible API, used by private endpoints under this provider that set no URL of their own.
+    @std.Json(omit_empty) base_url: Option<str> = .None
+    /// Defaults to `name`.
+    @std.Json(omit_empty) display_name: Option<str> = .None
+    /// Provider name, shown in your activity, logs and Broadcast output. 2-64 letters, numbers, spaces, dots, underscores or hyphens.
+    name: str
+    /// 2-64 lowercase letters and numbers, separated by single hyphens.
+    @std.Json(omit_empty) slug: Option<str> = .None
+}
+
+/// Create a private, bring-your-own-key provider visible only to your organization.
+/// Never retried.
+pub fn Client.create_private_provider(c: Client, request: CreatePrivateProviderRequest) -> PrivateProvider
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-providers"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<PrivateProvider>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct DeletePrivateProviderReply {
+    /// The slug you chose, unique within your account.
+    slug: str
+}
+
+/// Delete a private provider.
+pub fn Client.delete_private_provider(c: Client, slug: str) -> DeletePrivateProviderReply
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-providers/${segment(slug)?}"
+    let received = perform(c, Call { method: .Delete, path })?
+    parse<Data<DeletePrivateProviderReply>>(received.text)?.data.clone()
+}
+
+/// Get one of the organization’s private providers by slug. Management key required.
+pub fn Client.get_private_provider(c: Client, slug: str) -> PrivateProvider
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-providers/${segment(slug)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<PrivateProvider>>(received.text)?.data.clone()
+}
+
+pub struct UpdatePrivateProviderRequest {
+    /// HTTPS base URL of an OpenAI-compatible API, used by private endpoints under this provider that set no URL of their own.
+    base_url: Option<str> = .None
+    display_name: Option<str> = .None
+}
+
+priv fn update_private_provider_request_body(x: UpdatePrivateProviderRequest) -> str {
+    let out = ""
+    some_field(mut out, "base_url", x.base_url)
+    some_field(mut out, "display_name", x.display_name)
+    "{$out}"
+}
+
+/// Update a private provider’s display name or base URL.
+pub fn Client.update_private_provider(c: Client, slug: str, request: UpdatePrivateProviderRequest) -> PrivateProvider
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "private-providers/${segment(slug)?}"
+    let body = update_private_provider_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<PrivateProvider>>(received.text)?.data.clone()
+}

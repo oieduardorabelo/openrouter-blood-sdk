@@ -1,0 +1,27 @@
+// Written by tools/generate. Do not edit.
+namespace http_tests
+
+test "list_organization_members" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET organization/members?offset=7&limit=7", "", false, "{\"data\":[{\"email\":\"jane.doe@example.com\",\"external_id\":\"00u1a2b3c4D5e6F7g8h9\",\"first_name\":\"Jane\",\"id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"last_name\":\"Doe\",\"role\":\"org:member\"}],\"total_count\":25}") } {
+        let reply = c.list_organization_members(openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"email\":\"jane.doe@example.com\",\"external_id\":\"00u1a2b3c4D5e6F7g8h9\",\"first_name\":\"Jane\",\"id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"last_name\":\"Doe\",\"role\":\"org:member\"}],\"total_count\":25}", false)
+    }
+}
+
+test "get_organization_settings" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET organization/settings", "", false, "{\"data\":{\"api_key_tag_policy\":{\"is_admin_defined_keys_only\":false,\"is_tags_required_on_new_keys\":true,\"required_tag_keys\":[\"team\"]},\"id\":\"org_2dHFtVWx2n56w6HkM0000000000\",\"is_filtered_model_catalog_enabled\":true}}") } {
+        let reply = c.get_organization_settings()?
+        assert same_json(std.json.encode(reply), "{\"api_key_tag_policy\":{\"is_admin_defined_keys_only\":false,\"is_tags_required_on_new_keys\":true,\"required_tag_keys\":[\"team\"]},\"id\":\"org_2dHFtVWx2n56w6HkM0000000000\",\"is_filtered_model_catalog_enabled\":true}", false)
+    }
+}
+
+test "update_organization_settings" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("PATCH organization/settings", "{\"is_filtered_model_catalog_enabled\":true}", true, "{\"data\":{\"api_key_tag_policy\":{\"is_admin_defined_keys_only\":false,\"is_tags_required_on_new_keys\":true,\"required_tag_keys\":[\"team\"]},\"id\":\"org_2dHFtVWx2n56w6HkM0000000000\",\"is_filtered_model_catalog_enabled\":true}}") } {
+        let request = openrouter.UpdateOrganizationSettingsRequest { is_filtered_model_catalog_enabled: .Some(std.json.decode<bool>("true")?) }
+        let reply = c.update_organization_settings(request)?
+        assert same_json(std.json.encode(reply), "{\"api_key_tag_policy\":{\"is_admin_defined_keys_only\":false,\"is_tags_required_on_new_keys\":true,\"required_tag_keys\":[\"team\"]},\"id\":\"org_2dHFtVWx2n56w6HkM0000000000\",\"is_filtered_model_catalog_enabled\":true}", false)
+    }
+}

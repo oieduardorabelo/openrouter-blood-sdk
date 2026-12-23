@@ -1,0 +1,416 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+@derive(std.Json)
+pub struct ListObservabilityDestinationsResponse {
+    /// List of observability destinations.
+    data: Vec<std.json.Value>
+    /// Total number of destinations matching the filters.
+    total_count: i64
+}
+
+/// List the observability destinations configured for the authenticated entity's default workspace, or a workspace-scoped management key's own workspace.
+pub fn Client.list_observability_destinations(c: Client, filters: WorkspacePageFilters) -> ListObservabilityDestinationsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "observability/destinations"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListObservabilityDestinationsResponse>(received.text)?
+}
+
+pub enum ObservabilityFilterRuleGroupLogic {
+    And
+    Or
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ObservabilityFilterRuleGroupLogic.text(x: ObservabilityFilterRuleGroupLogic) -> str {
+    match x {
+        .And => "and",
+        .Or => "or",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ObservabilityFilterRuleGroupLogic.parse(text: str) -> ObservabilityFilterRuleGroupLogic {
+    match text {
+        "and" => .And,
+        "or" => .Or,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ObservabilityFilterRuleGroupLogic {
+    fn to_json(x: ObservabilityFilterRuleGroupLogic, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ObservabilityFilterRuleGroupLogic fails { std.json.Bad } { ObservabilityFilterRuleGroupLogic.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ObservabilityFilterRuleGroupLogic fails { std.json.Bad } { ObservabilityFilterRuleGroupLogic.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ObservabilityFilterRuleGroupLogic fails { std.json.Bad } { ObservabilityFilterRuleGroupLogic.parse(json_missing()?) }
+}
+
+pub enum ObservabilityFilterRuleGroupRuleField {
+    Model
+    Provider
+    SessionId
+    UserId
+    ApiKeyName
+    FinishReason
+    ZdrEnforced
+    Input
+    Output
+    TotalCost
+    TotalTokens
+    PromptTokens
+    CompletionTokens
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ObservabilityFilterRuleGroupRuleField.text(x: ObservabilityFilterRuleGroupRuleField) -> str {
+    match x {
+        .Model => "model",
+        .Provider => "provider",
+        .SessionId => "session_id",
+        .UserId => "user_id",
+        .ApiKeyName => "api_key_name",
+        .FinishReason => "finish_reason",
+        .ZdrEnforced => "zdr_enforced",
+        .Input => "input",
+        .Output => "output",
+        .TotalCost => "total_cost",
+        .TotalTokens => "total_tokens",
+        .PromptTokens => "prompt_tokens",
+        .CompletionTokens => "completion_tokens",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ObservabilityFilterRuleGroupRuleField.parse(text: str) -> ObservabilityFilterRuleGroupRuleField {
+    match text {
+        "model" => .Model,
+        "provider" => .Provider,
+        "session_id" => .SessionId,
+        "user_id" => .UserId,
+        "api_key_name" => .ApiKeyName,
+        "finish_reason" => .FinishReason,
+        "zdr_enforced" => .ZdrEnforced,
+        "input" => .Input,
+        "output" => .Output,
+        "total_cost" => .TotalCost,
+        "total_tokens" => .TotalTokens,
+        "prompt_tokens" => .PromptTokens,
+        "completion_tokens" => .CompletionTokens,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ObservabilityFilterRuleGroupRuleField {
+    fn to_json(x: ObservabilityFilterRuleGroupRuleField, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ObservabilityFilterRuleGroupRuleField fails { std.json.Bad } { ObservabilityFilterRuleGroupRuleField.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ObservabilityFilterRuleGroupRuleField fails { std.json.Bad } { ObservabilityFilterRuleGroupRuleField.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ObservabilityFilterRuleGroupRuleField fails { std.json.Bad } { ObservabilityFilterRuleGroupRuleField.parse(json_missing()?) }
+}
+
+pub enum ObservabilityFilterRuleGroupRuleOperator {
+    Equals
+    NotEquals
+    Contains
+    NotContains
+    Regex
+    StartsWith
+    EndsWith
+    Gt
+    Lt
+    Gte
+    Lte
+    Exists
+    NotExists
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ObservabilityFilterRuleGroupRuleOperator.text(x: ObservabilityFilterRuleGroupRuleOperator) -> str {
+    match x {
+        .Equals => "equals",
+        .NotEquals => "not_equals",
+        .Contains => "contains",
+        .NotContains => "not_contains",
+        .Regex => "regex",
+        .StartsWith => "starts_with",
+        .EndsWith => "ends_with",
+        .Gt => "gt",
+        .Lt => "lt",
+        .Gte => "gte",
+        .Lte => "lte",
+        .Exists => "exists",
+        .NotExists => "not_exists",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ObservabilityFilterRuleGroupRuleOperator.parse(text: str) -> ObservabilityFilterRuleGroupRuleOperator {
+    match text {
+        "equals" => .Equals,
+        "not_equals" => .NotEquals,
+        "contains" => .Contains,
+        "not_contains" => .NotContains,
+        "regex" => .Regex,
+        "starts_with" => .StartsWith,
+        "ends_with" => .EndsWith,
+        "gt" => .Gt,
+        "lt" => .Lt,
+        "gte" => .Gte,
+        "lte" => .Lte,
+        "exists" => .Exists,
+        "not_exists" => .NotExists,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ObservabilityFilterRuleGroupRuleOperator {
+    fn to_json(x: ObservabilityFilterRuleGroupRuleOperator, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ObservabilityFilterRuleGroupRuleOperator fails { std.json.Bad } { ObservabilityFilterRuleGroupRuleOperator.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ObservabilityFilterRuleGroupRuleOperator fails { std.json.Bad } { ObservabilityFilterRuleGroupRuleOperator.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ObservabilityFilterRuleGroupRuleOperator fails { std.json.Bad } { ObservabilityFilterRuleGroupRuleOperator.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ObservabilityFilterRuleGroupRule {
+    field: ObservabilityFilterRuleGroupRuleField
+    operator: ObservabilityFilterRuleGroupRuleOperator
+    @std.Json(omit_empty) value: Option<std.json.Value> = .None
+}
+
+@derive(std.Json)
+pub struct ObservabilityFilterRuleGroup {
+    @std.Json(omit_empty) logic: Option<ObservabilityFilterRuleGroupLogic> = .None
+    rules: Vec<ObservabilityFilterRuleGroupRule>
+}
+
+@derive(std.Json)
+pub struct ObservabilityFilterRules {
+    @std.Json(omit_empty) enabled: Option<bool> = .None
+    groups: Vec<ObservabilityFilterRuleGroup>
+}
+
+pub enum ObservabilityDataRegionInput {
+    Global
+    Europe
+    Us
+    Eu
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ObservabilityDataRegionInput.text(x: ObservabilityDataRegionInput) -> str {
+    match x {
+        .Global => "global",
+        .Europe => "europe",
+        .Us => "us",
+        .Eu => "eu",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ObservabilityDataRegionInput.parse(text: str) -> ObservabilityDataRegionInput {
+    match text {
+        "global" => .Global,
+        "europe" => .Europe,
+        "us" => .Us,
+        "eu" => .Eu,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ObservabilityDataRegionInput {
+    fn to_json(x: ObservabilityDataRegionInput, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ObservabilityDataRegionInput fails { std.json.Bad } { ObservabilityDataRegionInput.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ObservabilityDataRegionInput fails { std.json.Bad } { ObservabilityDataRegionInput.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ObservabilityDataRegionInput fails { std.json.Bad } { ObservabilityDataRegionInput.parse(json_missing()?) }
+}
+
+pub enum ObservabilityDestinationType {
+    Arize
+    Braintrust
+    Clickhouse
+    Datadog
+    Grafana
+    Langfuse
+    Langsmith
+    Newrelic
+    Opik
+    OtelCollector
+    Posthog
+    Ramp
+    S3
+    Sentry
+    Snowflake
+    Weave
+    Webhook
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ObservabilityDestinationType.text(x: ObservabilityDestinationType) -> str {
+    match x {
+        .Arize => "arize",
+        .Braintrust => "braintrust",
+        .Clickhouse => "clickhouse",
+        .Datadog => "datadog",
+        .Grafana => "grafana",
+        .Langfuse => "langfuse",
+        .Langsmith => "langsmith",
+        .Newrelic => "newrelic",
+        .Opik => "opik",
+        .OtelCollector => "otel-collector",
+        .Posthog => "posthog",
+        .Ramp => "ramp",
+        .S3 => "s3",
+        .Sentry => "sentry",
+        .Snowflake => "snowflake",
+        .Weave => "weave",
+        .Webhook => "webhook",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ObservabilityDestinationType.parse(text: str) -> ObservabilityDestinationType {
+    match text {
+        "arize" => .Arize,
+        "braintrust" => .Braintrust,
+        "clickhouse" => .Clickhouse,
+        "datadog" => .Datadog,
+        "grafana" => .Grafana,
+        "langfuse" => .Langfuse,
+        "langsmith" => .Langsmith,
+        "newrelic" => .Newrelic,
+        "opik" => .Opik,
+        "otel-collector" => .OtelCollector,
+        "posthog" => .Posthog,
+        "ramp" => .Ramp,
+        "s3" => .S3,
+        "sentry" => .Sentry,
+        "snowflake" => .Snowflake,
+        "weave" => .Weave,
+        "webhook" => .Webhook,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ObservabilityDestinationType {
+    fn to_json(x: ObservabilityDestinationType, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ObservabilityDestinationType fails { std.json.Bad } { ObservabilityDestinationType.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ObservabilityDestinationType fails { std.json.Bad } { ObservabilityDestinationType.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ObservabilityDestinationType fails { std.json.Bad } { ObservabilityDestinationType.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct CreateObservabilityDestinationRequest {
+    /// Optional allowlist of OpenRouter API key hashes whose traffic is forwarded. `null` or omitted means all keys.
+    @std.Json(omit_empty) api_key_hashes: Option<Vec<str>> = .None
+    /// When true, include cost and billing generation metadata.
+    @std.Json(omit_empty) broadcast_generation_cost: Option<bool> = .None
+    /// Beta.
+    @std.Json(omit_empty) broadcast_generation_cost_allocation: Option<bool> = .None
+    /// When true, include identity generation metadata.
+    @std.Json(omit_empty) broadcast_generation_identity: Option<bool> = .None
+    /// When true, include request-context generation metadata.
+    @std.Json(omit_empty) broadcast_generation_request_context: Option<bool> = .None
+    /// Provider-specific configuration.
+    config: std.json.Value
+    /// Whether this destination should be enabled immediately.
+    @std.Json(omit_empty) enabled: Option<bool> = .None
+    @std.Json(omit_empty) filter_rules: Option<ObservabilityFilterRules> = .None
+    /// Human-readable name for the destination.
+    name: str
+    /// When true, request/response bodies are not forwarded — only metadata.
+    @std.Json(omit_empty) privacy_mode: Option<bool> = .None
+    /// Data regions this destination applies to. `eu` is accepted as an alias for `europe` and normalizes to `europe`.
+    @std.Json(omit_empty) regions: Option<Vec<ObservabilityDataRegionInput>> = .None
+    /// Sampling rate between 0.0001 and 1 (1 = 100%).
+    @std.Json(omit_empty) sampling_rate: Option<f64> = .None
+    /// The destination type.
+    r#type: ObservabilityDestinationType
+    /// Optional workspace ID.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+/// Create a new observability destination.
+/// Never retried.
+pub fn Client.create_observability_destination(c: Client, request: CreateObservabilityDestinationRequest) -> std.json.Value
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "observability/destinations"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<std.json.Value>>(received.text)?.data.clone()
+}
+
+/// Delete an existing observability destination.
+pub fn Client.delete_observability_destination(c: Client, id: str)
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "observability/destinations/${segment(id)?}"
+    let _ = perform(c, Call { method: .Delete, path })?
+}
+
+/// Fetch a single observability destination by its UUID.
+pub fn Client.get_observability_destination(c: Client, id: str) -> std.json.Value
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "observability/destinations/${segment(id)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<std.json.Value>>(received.text)?.data.clone()
+}
+
+pub struct UpdateObservabilityDestinationRequest {
+    /// Optional allowlist of OpenRouter API key hashes. `null` clears the filter (all keys).
+    api_key_hashes: Change<Vec<str>> = .Keep
+    /// Whether to include cost and billing generation metadata.
+    broadcast_generation_cost: Option<bool> = .None
+    /// Beta.
+    broadcast_generation_cost_allocation: Option<bool> = .None
+    /// Whether to include identity generation metadata.
+    broadcast_generation_identity: Option<bool> = .None
+    /// Whether to include request-context generation metadata.
+    broadcast_generation_request_context: Option<bool> = .None
+    /// Provider-specific configuration fields to update.
+    config: Option<std.json.Value> = .None
+    /// Whether the destination is enabled.
+    enabled: Option<bool> = .None
+    filter_rules: Option<ObservabilityFilterRules> = .None
+    /// Human-readable name for the destination.
+    name: Option<str> = .None
+    /// When true, request/response bodies are not forwarded — only metadata.
+    privacy_mode: Option<bool> = .None
+    /// Data regions this destination applies to. `eu` is accepted as an alias for `europe` and normalizes to `europe`.
+    regions: Option<Vec<ObservabilityDataRegionInput>> = .None
+    /// Sampling rate between 0.0001 and 1 (1 = 100%).
+    sampling_rate: Option<f64> = .None
+}
+
+priv fn update_observability_destination_request_body(x: UpdateObservabilityDestinationRequest) -> str {
+    let out = ""
+    change_field(mut out, "api_key_hashes", x.api_key_hashes)
+    some_field(mut out, "broadcast_generation_cost", x.broadcast_generation_cost)
+    some_field(mut out, "broadcast_generation_cost_allocation", x.broadcast_generation_cost_allocation)
+    some_field(mut out, "broadcast_generation_identity", x.broadcast_generation_identity)
+    some_field(mut out, "broadcast_generation_request_context", x.broadcast_generation_request_context)
+    some_field(mut out, "config", x.config)
+    some_field(mut out, "enabled", x.enabled)
+    some_field(mut out, "filter_rules", x.filter_rules)
+    some_field(mut out, "name", x.name)
+    some_field(mut out, "privacy_mode", x.privacy_mode)
+    some_field(mut out, "regions", x.regions)
+    some_field(mut out, "sampling_rate", x.sampling_rate)
+    "{$out}"
+}
+
+/// Update an existing observability destination.
+pub fn Client.update_observability_destination(c: Client, id: str, request: UpdateObservabilityDestinationRequest) -> std.json.Value
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "observability/destinations/${segment(id)?}"
+    let body = update_observability_destination_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<std.json.Value>>(received.text)?.data.clone()
+}

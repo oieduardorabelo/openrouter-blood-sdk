@@ -1,0 +1,187 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub enum ProviderRoutingConfigSummaryRequestOverridesDefaultAction {
+    Ignore
+    Reject
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ProviderRoutingConfigSummaryRequestOverridesDefaultAction.text(x: ProviderRoutingConfigSummaryRequestOverridesDefaultAction) -> str {
+    match x {
+        .Ignore => "ignore",
+        .Reject => "reject",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ProviderRoutingConfigSummaryRequestOverridesDefaultAction.parse(text: str) -> ProviderRoutingConfigSummaryRequestOverridesDefaultAction {
+    match text {
+        "ignore" => .Ignore,
+        "reject" => .Reject,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ProviderRoutingConfigSummaryRequestOverridesDefaultAction {
+    fn to_json(x: ProviderRoutingConfigSummaryRequestOverridesDefaultAction, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ProviderRoutingConfigSummaryRequestOverridesDefaultAction fails { std.json.Bad } { ProviderRoutingConfigSummaryRequestOverridesDefaultAction.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ProviderRoutingConfigSummaryRequestOverridesDefaultAction fails { std.json.Bad } { ProviderRoutingConfigSummaryRequestOverridesDefaultAction.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ProviderRoutingConfigSummaryRequestOverridesDefaultAction fails { std.json.Bad } { ProviderRoutingConfigSummaryRequestOverridesDefaultAction.parse(json_missing()?) }
+}
+
+pub enum ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks {
+    Allow
+    Ignore
+    Reject
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks.text(x: ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks) -> str {
+    match x {
+        .Allow => "allow",
+        .Ignore => "ignore",
+        .Reject => "reject",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks.parse(text: str) -> ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks {
+    match text {
+        "allow" => .Allow,
+        "ignore" => .Ignore,
+        "reject" => .Reject,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks {
+    fn to_json(x: ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks fails { std.json.Bad } { ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks fails { std.json.Bad } { ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks fails { std.json.Bad } { ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ProviderRoutingConfigSummaryRequestOverridesFields {
+    @std.Json(rename: "provider.allow_fallbacks", omit_empty) provider_allow_fallbacks: Option<ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks> = .None
+    @std.Json(rename: "provider.ignore", omit_empty) provider_ignore: Option<ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks> = .None
+    @std.Json(rename: "provider.only", omit_empty) provider_only: Option<ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks> = .None
+    @std.Json(rename: "provider.order", omit_empty) provider_order: Option<ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks> = .None
+    @std.Json(rename: "provider.sort", omit_empty) provider_sort: Option<ProviderRoutingConfigSummaryRequestOverridesFieldsProviderAllowFallbacks> = .None
+}
+
+@derive(std.Json)
+pub struct ProviderRoutingConfigSummaryRequestOverrides {
+    default_action: ProviderRoutingConfigSummaryRequestOverridesDefaultAction
+    fields: ProviderRoutingConfigSummaryRequestOverridesFields
+}
+
+@derive(std.Json)
+pub struct ProviderRoutingConfigSummary {
+    /// ISO 8601 timestamp when the API created the configuration.
+    created_at: str
+    /// Ordered default provider list and optional traffic splits used when no per-model list matches.
+    default: Option<Vec<std.json.Value>>
+    /// Unique identifier of the routing configuration
+    id: str
+    /// Per-model provider lists keyed by model permaslug.
+    models: Map<str, Vec<std.json.Value>>
+    /// Rules for client routing overrides (such as provider.order or provider.only) that allow, ignore, or reject each field.
+    request_overrides: Option<ProviderRoutingConfigSummaryRequestOverrides>
+    /// ISO 8601 timestamp of the last update.
+    updated_at: str
+    /// Workspace ID for this routing configuration
+    workspace_id: str
+}
+
+/// List saved routing configurations that your management key can access.
+pub fn Client.list_provider_routing_configs(c: Client) -> Vec<ProviderRoutingConfigSummary>
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call { method: .Get, path: "routing/provider-configs" })?
+    parse<Data<Vec<ProviderRoutingConfigSummary>>>(received.text)?.data.clone()
+}
+
+pub struct DeleteProviderRoutingConfigFilters {
+    /// Optional concurrency timestamp from a prior read.
+    updated_at: str = ""
+}
+
+@derive(std.Json)
+pub struct DeleteProviderRoutingConfigResponse {
+    /// True when the request deleted the routing configuration
+    deleted: bool
+    /// Unique identifier of the deleted routing configuration
+    id: str
+}
+
+/// Delete the saved routing configuration for a workspace to restore default OpenRouter routing.
+pub fn Client.delete_provider_routing_config(c: Client, workspace_id: str, filters: DeleteProviderRoutingConfigFilters) -> DeleteProviderRoutingConfigResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "routing/provider-configs/${segment(workspace_id)?}"
+    param(mut path, "updated_at", filters.updated_at)
+    let received = perform(c, Call { method: .Delete, path })?
+    parse<DeleteProviderRoutingConfigResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct ProviderRoutingConfig {
+    /// ISO 8601 timestamp when the API created the configuration.
+    created_at: str
+    /// Ordered default provider list and optional traffic splits used when no per-model list matches.
+    default: Option<Vec<std.json.Value>>
+    /// Unique identifier of the routing configuration
+    id: str
+    /// Per-model provider lists keyed by model permaslug.
+    models: Map<str, Vec<std.json.Value>>
+    /// Rules for client routing overrides (such as provider.order or provider.only) that allow, ignore, or reject each field.
+    request_overrides: Option<ProviderRoutingConfigSummaryRequestOverrides>
+    /// ISO 8601 timestamp of the last update.
+    updated_at: str
+    /// Workspace ID for this routing configuration
+    workspace_id: str
+    /// Catalog warnings for entries or models that OpenRouter cannot currently route.
+    problems: Vec<std.json.Value>
+    /// True when OpenRouter omitted additional model_not_served warnings beyond the cap.
+    problems_truncated: bool
+}
+
+/// Get the saved routing configuration for a workspace.
+pub fn Client.get_provider_routing_config(c: Client, workspace_id: str) -> ProviderRoutingConfig
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "routing/provider-configs/${segment(workspace_id)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<ProviderRoutingConfig>>(received.text)?.data.clone()
+}
+
+pub struct UpdateProviderRoutingConfigRequest {
+    /// Ordered default provider list and optional traffic splits.
+    default: Change<Vec<std.json.Value>> = .Keep
+    /// Per-model provider lists keyed by model permaslug.
+    models: Change<Map<str, Vec<std.json.Value>>> = .Keep
+    /// Rules for client routing overrides.
+    request_overrides: Change<ProviderRoutingConfigSummaryRequestOverrides> = .Keep
+    /// Optional concurrency timestamp from a prior read.
+    updated_at: Option<str> = .None
+}
+
+priv fn update_provider_routing_config_request_body(x: UpdateProviderRoutingConfigRequest) -> str {
+    let out = ""
+    change_field(mut out, "default", x.default)
+    change_field(mut out, "models", x.models)
+    change_field(mut out, "request_overrides", x.request_overrides)
+    some_field(mut out, "updated_at", x.updated_at)
+    "{$out}"
+}
+
+/// Create or partially update the routing configuration for a workspace.
+pub fn Client.update_provider_routing_config(c: Client, workspace_id: str, request: UpdateProviderRoutingConfigRequest) -> ProviderRoutingConfig
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "routing/provider-configs/${segment(workspace_id)?}"
+    let body = update_provider_routing_config_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<ProviderRoutingConfig>>(received.text)?.data.clone()
+}

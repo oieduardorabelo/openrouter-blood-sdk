@@ -1,0 +1,116 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub enum OrganizationMemberRole {
+    OrgAdmin
+    OrgMember
+    OrgViewer
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn OrganizationMemberRole.text(x: OrganizationMemberRole) -> str {
+    match x {
+        .OrgAdmin => "org:admin",
+        .OrgMember => "org:member",
+        .OrgViewer => "org:viewer",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn OrganizationMemberRole.parse(text: str) -> OrganizationMemberRole {
+    match text {
+        "org:admin" => .OrgAdmin,
+        "org:member" => .OrgMember,
+        "org:viewer" => .OrgViewer,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for OrganizationMemberRole {
+    fn to_json(x: OrganizationMemberRole, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> OrganizationMemberRole fails { std.json.Bad } { OrganizationMemberRole.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> OrganizationMemberRole fails { std.json.Bad } { OrganizationMemberRole.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> OrganizationMemberRole fails { std.json.Bad } { OrganizationMemberRole.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct OrganizationMember {
+    /// Email address of the member
+    email: str
+    /// The member's user ID at your identity provider.
+    external_id: Option<str>
+    /// First name of the member
+    first_name: Option<str>
+    /// User ID of the organization member
+    id: str
+    /// Last name of the member
+    last_name: Option<str>
+    /// Role of the member in the organization. `org:viewer` is coming soon and not yet available.
+    role: OrganizationMemberRole
+}
+
+@derive(std.Json)
+pub struct ListOrganizationMembersReply {
+    /// List of organization members
+    data: Vec<OrganizationMember>
+    /// Total number of members in the organization
+    total_count: i64
+}
+
+/// List all members of the organization associated with the authenticated management key. Management key required.
+pub fn Client.list_organization_members(c: Client, filters: PageFilters) -> ListOrganizationMembersReply
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "organization/members"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListOrganizationMembersReply>(received.text)?
+}
+
+@derive(std.Json)
+pub struct ApiKeyTagPolicy {
+    /// When true, members may tag API keys only with tag keys that already exist: those defined in `/api/v1/api-key-tags` and those already set on one of the organization's API keys.
+    is_admin_defined_keys_only: bool
+    /// When true, every new API key must carry at least one tag, plus each key in `required_tag_keys`.
+    is_tags_required_on_new_keys: bool
+    /// Tag keys every new API key must carry with a non-empty value, lowercased; a tag with the key but no value does not count.
+    required_tag_keys: Vec<str>
+}
+
+@derive(std.Json)
+pub struct OrganizationSettings {
+    @std.Json(omit_empty) api_key_tag_policy: Option<ApiKeyTagPolicy> = .None
+    /// ID of the organization the settings belong to
+    id: str
+    is_filtered_model_catalog_enabled: bool
+}
+
+/// Get the settings of the organization associated with the authenticated management key. Management key required.
+pub fn Client.get_organization_settings(c: Client) -> OrganizationSettings
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call { method: .Get, path: "organization/settings" })?
+    parse<Data<OrganizationSettings>>(received.text)?.data.clone()
+}
+
+pub struct UpdateOrganizationSettingsRequest {
+    api_key_tag_policy: Option<ApiKeyTagPolicy> = .None
+    is_filtered_model_catalog_enabled: Option<bool> = .None
+}
+
+priv fn update_organization_settings_request_body(x: UpdateOrganizationSettingsRequest) -> str {
+    let out = ""
+    some_field(mut out, "api_key_tag_policy", x.api_key_tag_policy)
+    some_field(mut out, "is_filtered_model_catalog_enabled", x.is_filtered_model_catalog_enabled)
+    "{$out}"
+}
+
+/// Update the settings of the organization associated with the authenticated management key. Management key required.
+pub fn Client.update_organization_settings(c: Client, request: UpdateOrganizationSettingsRequest) -> OrganizationSettings
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "organization/settings"
+    let body = update_organization_settings_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<OrganizationSettings>>(received.text)?.data.clone()
+}

@@ -1,0 +1,207 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub struct ListByokKeysFilters {
+    /// Number of records to skip for pagination
+    offset: Option<u64> = .None
+    /// Maximum number of records to return (max 100)
+    limit: Option<u64> = .None
+    /// Optional workspace ID to filter by.
+    workspace_id: str = ""
+    /// Optional provider slug to filter by (e.g. `openai`, `anthropic`, `amazon-bedrock`).
+    provider: str = ""
+}
+
+pub enum ByokKeyDeclaredRegion {
+    Global
+    Europe
+    Us
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ByokKeyDeclaredRegion.text(x: ByokKeyDeclaredRegion) -> str {
+    match x {
+        .Global => "global",
+        .Europe => "europe",
+        .Us => "us",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ByokKeyDeclaredRegion.parse(text: str) -> ByokKeyDeclaredRegion {
+    match text {
+        "global" => .Global,
+        "europe" => .Europe,
+        "us" => .Us,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ByokKeyDeclaredRegion {
+    fn to_json(x: ByokKeyDeclaredRegion, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ByokKeyDeclaredRegion fails { std.json.Bad } { ByokKeyDeclaredRegion.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ByokKeyDeclaredRegion fails { std.json.Bad } { ByokKeyDeclaredRegion.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ByokKeyDeclaredRegion fails { std.json.Bad } { ByokKeyDeclaredRegion.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ByokKey {
+    /// Optional allowlist of OpenRouter API key hashes (`api_keys.hash`) that may use this credential. `null` means no restriction.
+    allowed_api_key_hashes: Option<Vec<str>>
+    /// Optional allowlist of model slugs this credential may be used for. `null` means no restriction.
+    allowed_models: Option<Vec<str>>
+    /// Optional allowlist of user IDs that may use this credential. `null` means no restriction.
+    allowed_user_ids: Option<Vec<str>>
+    /// ISO timestamp of when the credential was created.
+    created_at: str
+    declared_region: Option<ByokKeyDeclaredRegion>
+    declared_zdr: Option<bool>
+    /// Whether this credential is currently disabled.
+    disabled: bool
+    /// Stable public identifier for this BYOK credential.
+    id: str
+    /// Whether OpenRouter's shared endpoints on this provider are removed for every model, including models outside `allowed_models` and after all of your keys for the provider fail.
+    is_byok_only: bool
+    /// Whether requests for the models this credential covers run only on exclusive credentials covering that model: never on another provider, a non-exclusive key, or OpenRouter's shared capacity.
+    is_exclusive: bool
+    /// Whether this credential is treated as a fallback — used only after non-fallback keys for the same provider have been tried.
+    is_fallback: bool
+    /// Whether OpenRouter's shared endpoints on this provider are removed for the models this credential applies to (its `allowed_models`, or every model when `null`).
+    is_required: bool
+    /// Short masked snippet of the key (e.g. the first/last few characters) used to identify it in the UI.
+    label: str
+    /// Optional human-readable name for the credential.
+    @std.Json(omit_empty) name: Option<str> = .None
+    provider: str
+    /// Position within the provider — credentials are tried in ascending sort order.
+    sort_order: i64
+    /// The workspace this credential is scoped to, or `null` when it is global — usable across every workspace in the account.
+    workspace_id: Option<str>
+}
+
+@derive(std.Json)
+pub struct ListByokKeysResponse {
+    /// List of BYOK credentials.
+    data: Vec<ByokKey>
+    /// Total number of BYOK credentials matching the filters.
+    total_count: i64
+}
+
+/// List the bring-your-own-key (BYOK) provider credentials for the authenticated entity's default workspace, or a workspace-scoped management key's own workspace.
+pub fn Client.list_byok_keys(c: Client, filters: ListByokKeysFilters) -> ListByokKeysResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "byok"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    param(mut path, "provider", filters.provider)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListByokKeysResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct CreateByokKeyRequest {
+    /// Optional allowlist of OpenRouter API key hashes (`api_keys.hash`) that may use this credential. `null` means no restriction.
+    @std.Json(omit_empty) allowed_api_key_hashes: Option<Vec<str>> = .None
+    /// Optional allowlist of model slugs this credential may be used for. `null` means no restriction.
+    @std.Json(omit_empty) allowed_models: Option<Vec<str>> = .None
+    /// Optional allowlist of user IDs that may use this credential. `null` means no restriction.
+    @std.Json(omit_empty) allowed_user_ids: Option<Vec<str>> = .None
+    @std.Json(omit_empty) declared_region: Option<ByokKeyDeclaredRegion> = .None
+    @std.Json(omit_empty) declared_zdr: Option<bool> = .None
+    /// Whether this credential should be created in a disabled state.
+    @std.Json(omit_empty) disabled: Option<bool> = .None
+    /// Whether OpenRouter's shared endpoints on this provider are removed for every model, including models outside `allowed_models` and after all of your keys for the provider fail.
+    @std.Json(omit_empty) is_byok_only: Option<bool> = .None
+    /// Whether requests for the models this credential covers run only on exclusive credentials covering that model: never on another provider, a non-exclusive key, or OpenRouter's shared capacity.
+    @std.Json(omit_empty) is_exclusive: Option<bool> = .None
+    /// Whether this credential is treated as a fallback — used only after non-fallback keys for the same provider have been tried.
+    @std.Json(omit_empty) is_fallback: Option<bool> = .None
+    /// Whether OpenRouter's shared endpoints on this provider are removed for the models this credential applies to (its `allowed_models`, or every model when `null`).
+    @std.Json(omit_empty) is_required: Option<bool> = .None
+    /// The raw provider API key or credential.
+    key: str
+    /// Optional human-readable name for the credential.
+    @std.Json(omit_empty) name: Option<str> = .None
+    provider: str
+    /// Optional workspace ID to scope the credential to.
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+/// Create a new bring-your-own-key (BYOK) provider credential.
+/// Never retried.
+pub fn Client.create_byok_key(c: Client, request: CreateByokKeyRequest) -> ByokKey
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "byok"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<ByokKey>>(received.text)?.data.clone()
+}
+
+/// Delete (soft-delete) a bring-your-own-key (BYOK) provider credential by its `id`.
+pub fn Client.delete_byok_key(c: Client, id: str)
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "byok/${segment(id)?}"
+    let _ = perform(c, Call { method: .Delete, path })?
+}
+
+/// Get a single bring-your-own-key (BYOK) provider credential by its `id`.
+pub fn Client.get_byok_key(c: Client, id: str) -> ByokKey
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "byok/${segment(id)?}"
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<ByokKey>>(received.text)?.data.clone()
+}
+
+pub struct UpdateByokKeyRequest {
+    /// Optional allowlist of OpenRouter API key hashes (`api_keys.hash`) that may use this credential. `null` clears the restriction.
+    allowed_api_key_hashes: Change<Vec<str>> = .Keep
+    /// Optional allowlist of model slugs this credential may be used for. `null` means no restriction.
+    allowed_models: Change<Vec<str>> = .Keep
+    /// Optional allowlist of user IDs that may use this credential. `null` means no restriction.
+    allowed_user_ids: Change<Vec<str>> = .Keep
+    declared_region: Change<ByokKeyDeclaredRegion> = .Keep
+    declared_zdr: Change<bool> = .Keep
+    /// Whether this credential is disabled.
+    disabled: Option<bool> = .None
+    /// Whether OpenRouter's shared endpoints on this provider are removed for every model, including models outside `allowed_models` and after all of your keys for the provider fail.
+    is_byok_only: Option<bool> = .None
+    /// Whether requests for the models this credential covers run only on exclusive credentials covering that model: never on another provider, a non-exclusive key, or OpenRouter's shared capacity.
+    is_exclusive: Option<bool> = .None
+    /// Whether this credential is treated as a fallback — used only after non-fallback keys for the same provider have been tried.
+    is_fallback: Option<bool> = .None
+    /// Whether OpenRouter's shared endpoints on this provider are removed for the models this credential applies to (its `allowed_models`, or every model when `null`).
+    is_required: Option<bool> = .None
+    /// A new raw provider API key to rotate the credential in-place.
+    key: Option<str> = .None
+    /// Optional human-readable name for the credential.
+    name: Change<str> = .Keep
+}
+
+priv fn update_byok_key_request_body(x: UpdateByokKeyRequest) -> str {
+    let out = ""
+    change_field(mut out, "allowed_api_key_hashes", x.allowed_api_key_hashes)
+    change_field(mut out, "allowed_models", x.allowed_models)
+    change_field(mut out, "allowed_user_ids", x.allowed_user_ids)
+    change_field(mut out, "declared_region", x.declared_region)
+    change_field(mut out, "declared_zdr", x.declared_zdr)
+    some_field(mut out, "disabled", x.disabled)
+    some_field(mut out, "is_byok_only", x.is_byok_only)
+    some_field(mut out, "is_exclusive", x.is_exclusive)
+    some_field(mut out, "is_fallback", x.is_fallback)
+    some_field(mut out, "is_required", x.is_required)
+    some_field(mut out, "key", x.key)
+    change_field(mut out, "name", x.name)
+    "{$out}"
+}
+
+/// Update an existing bring-your-own-key (BYOK) provider credential by its `id`.
+pub fn Client.update_byok_key(c: Client, id: str, request: UpdateByokKeyRequest) -> ByokKey
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "byok/${segment(id)?}"
+    let body = update_byok_key_request_body(request)
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path, body: std.bytes.of_str(body) })?
+    parse<Data<ByokKey>>(received.text)?.data.clone()
+}

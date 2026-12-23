@@ -1,0 +1,123 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub enum ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod {
+    S256
+    Plain
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod.text(x: ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod) -> str {
+    match x {
+        .S256 => "S256",
+        .Plain => "plain",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod.parse(text: str) -> ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod {
+    match text {
+        "S256" => .S256,
+        "plain" => .Plain,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod {
+    fn to_json(x: ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod fails { std.json.Bad } { ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod fails { std.json.Bad } { ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod fails { std.json.Bad } { ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ExchangeAuthCodeForApiKeyRequest {
+    /// The authorization code received from the OAuth redirect
+    code: str
+    /// The method used to generate the code challenge
+    @std.Json(omit_empty) code_challenge_method: Option<ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod> = .None
+    /// The `code_verifier` whose SHA-256 hash was sent as `code_challenge` in the authorization request.
+    @std.Json(omit_empty) code_verifier: Option<str> = .None
+}
+
+@derive(std.Json)
+pub struct ExchangeAuthCodeForApiKeyReply {
+    /// The API key to use for OpenRouter requests
+    key: str
+    /// User ID associated with the API key
+    user_id: Option<str>
+}
+
+/// Exchange an authorization code from the PKCE flow for a user-controlled API key
+/// Never retried.
+pub fn Client.exchange_auth_code_for_api_key(c: Client, request: ExchangeAuthCodeForApiKeyRequest) -> ExchangeAuthCodeForApiKeyReply
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "auth/keys"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<ExchangeAuthCodeForApiKeyReply>(received.text)?
+}
+
+@derive(std.Json)
+pub struct CreateAuthKeysCodeRequest {
+    /// The callback URL to redirect to after authorization.
+    callback_url: str
+    /// PKCE code challenge: the base64url-encoded SHA-256 hash of your `code_verifier`.
+    @std.Json(omit_empty) code_challenge: Option<str> = .None
+    /// The method used to generate the code challenge
+    @std.Json(omit_empty) code_challenge_method: Option<ExchangeAuthCodeForApiKeyRequestCodeChallengeMethod> = .None
+    /// Optional ISO 8601 UTC expiration timestamp.
+    @std.Json(omit_empty) expires_at: Option<str> = .None
+    /// Optional custom label for the API key.
+    @std.Json(omit_empty) key_label: Option<str> = .None
+    /// Credit limit for the API key to be created
+    @std.Json(omit_empty) limit: Option<f64> = .None
+    /// Optional credit limit reset interval.
+    @std.Json(omit_empty) usage_limit_type: Option<GuardrailInterval> = .None
+    /// Optional workspace ID to associate the API key with
+    @std.Json(omit_empty) workspace_id: Option<str> = .None
+}
+
+@derive(std.Json)
+pub struct CreateAuthKeysCodeReply {
+    /// The application ID associated with this auth code
+    app_id: i64
+    /// ISO 8601 timestamp of when the auth code was created
+    created_at: str
+    /// The authorization code ID to use in the exchange request
+    id: str
+}
+
+/// Create an authorization code for the PKCE flow to generate a user-controlled API key.
+/// Never retried.
+pub fn Client.create_auth_keys_code(c: Client, request: CreateAuthKeysCodeRequest) -> CreateAuthKeysCodeReply
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "auth/keys/code"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<CreateAuthKeysCodeReply>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct OAuthJwksKey {
+    alg: str
+    crv: str
+    kid: str
+    kty: str
+    r#use: str
+    x: str
+    y: str
+}
+
+@derive(std.Json)
+pub struct OAuthJwks {
+    keys: Vec<OAuthJwksKey>
+}
+
+/// RFC 7517 JWK Set containing the public keys OpenRouter signs access tokens with.
+pub fn Client.list_oauth_jwks(c: Client) -> OAuthJwks
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call { method: .Get, path: "oauth/jwks" })?
+    parse<OAuthJwks>(received.text)?
+}
