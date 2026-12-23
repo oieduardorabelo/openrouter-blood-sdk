@@ -12,9 +12,10 @@ For coding agents. Blood is a new language, so do not guess. Start from a progra
 blood pkg add github:oieduardorabelo/blood-dotenv@v0.0.5 --name dotenv --caps Env,Fs
 ```
 
-4. Run `blood check` after each change, then `blood run app.main`. Arguments go after `--`, and `std.os.args()` reads them.
-5. Run `blood test -k TEXT` for only your tests. Plain `blood test` also runs the SDK's.
-6. Ignore `blood lint` advice about `openrouter.*`, `http.*` or `tls.*`. It is not your code.
+4. Put `OPENROUTER_API_KEY` and `OPENROUTER_MODEL_ID` in `.env`, and keep that file out of Git. The programs below need both, except `offline` and `models`.
+5. Run `blood check` after each change, then `blood run app.main`. Arguments go after `--`, and `std.os.args()` reads them.
+6. Run `blood test -k TEXT` for only your tests. Plain `blood test` also runs the SDK's.
+7. Ignore `blood lint` advice about `openrouter.*`, `http.*` or `tls.*`. It is not your code.
 
 ## Start from a program
 
@@ -62,4 +63,4 @@ Each file is complete and compiles. Copy it and change the `namespace` to your a
 - In a stream callback, `?` does not work. Print with `try std.sys.Stdio.write_out(text)`. `eprintln` adds a line break to each piece.
 - `Client.timeout_ms` covers the whole call, 60 seconds by default. Raise it for slow models.
 - Retries are off by default. A retry can charge twice.
-- Most calls cost money. While you test, use `openrouter/free` or the fake transport. Never put the key in code.
+- Most calls cost money. While you test, use `openrouter/free` or the fake transport. Never put the key or the model ID in code.

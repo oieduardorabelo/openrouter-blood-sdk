@@ -10,8 +10,11 @@ pub fn main() fails { dotenv.Error } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
+        let .Some(model) = dotenv.var("OPENROUTER_MODEL_ID")? else {
+            return std.sys.Stdio.eprintln("Set OPENROUTER_MODEL_ID first.")
+        }
         let client = openrouter.Client { key }
-        let chat = openrouter.Chat.prompt("openrouter/free", "Write a very long story about the Moon.")
+        let chat = openrouter.Chat.prompt(model, "Write a very long story about the Moon.")
         scope {
             let token = std.tasks.scope_token()
             let timer = fork { stop_after(2, token) }

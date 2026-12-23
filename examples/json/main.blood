@@ -5,9 +5,9 @@ priv struct Planet { name: str, moons: u64 }
 
 const SCHEMA: str = r#"{"type":"object","properties":{"name":{"type":"string"},"moons":{"type":"integer"}},"required":["name","moons"],"additionalProperties":false}"#
 
-priv fn run(client: openrouter.Client)
+priv fn run(client: openrouter.Client, model: str)
     needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
-    let chat = openrouter.Chat.prompt("liquid/lfm-3-1.7b:free", "Describe Mars. It has 2 moons.")
+    let chat = openrouter.Chat.prompt(model, "Describe Mars. It has 2 moons.")
     chat.json_schema("planet", SCHEMA)
     let planet = client.chat(chat)?.decode<Planet>()?
     std.sys.Stdio.eprintln("${planet.name} has ${planet.moons} moons")
@@ -18,7 +18,10 @@ pub fn main() fails { dotenv.Error } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
-        let result = try run(openrouter.Client { key })
+        let .Some(model) = dotenv.var("OPENROUTER_MODEL_ID")? else {
+            return std.sys.Stdio.eprintln("Set OPENROUTER_MODEL_ID first.")
+        }
+        let result = try run(openrouter.Client { key }, model)
         if result is .Err(e) { std.sys.Stdio.eprintln(e.message()) }
     }
 }

@@ -5,9 +5,9 @@ priv struct Args { planet: str }
 
 const SCHEMA: str = r#"{"type":"object","properties":{"planet":{"type":"string"}},"required":["planet"],"additionalProperties":false}"#
 
-priv fn run(client: openrouter.Client)
+priv fn run(client: openrouter.Client, model: str)
     needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
-    let chat = openrouter.Chat.prompt("openrouter/free", "How many moons does Mars have? Use the tool.")
+    let chat = openrouter.Chat.prompt(model, "How many moons does Mars have? Use the tool.")
     chat.tool("count_moons", "Count the moons of a planet", SCHEMA)
     chat.tool_choice = .Some("required")
 
@@ -28,7 +28,10 @@ pub fn main() fails { dotenv.Error } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
-        let result = try run(openrouter.Client { key })
+        let .Some(model) = dotenv.var("OPENROUTER_MODEL_ID")? else {
+            return std.sys.Stdio.eprintln("Set OPENROUTER_MODEL_ID first.")
+        }
+        let result = try run(openrouter.Client { key }, model)
         if result is .Err(e) { std.sys.Stdio.eprintln(e.message()) }
     }
 }
