@@ -52,6 +52,23 @@ priv fn collect(schemas: std.json.Value, v: std.json.Value, mut seen: Set<str>) 
     }
 }
 
+/// The spec has an example key that looks real, and GitHub refuses pushes with one.
+priv fn hide_keys(json: str) -> str {
+    let parts = json.split("sk-or-v1-")
+    let out = parts[0].clone()
+    for part in parts[1..] {
+        let end: u64 = 0
+        while end < part.len() && std.text.is_ascii_alnum(part.byte(end)) { end = end + 1 }
+        out.push("sk-or-v1-${if end < 20 { part[..end] } else { "example" }}${part[end..]}")
+    }
+    out
+}
+
+test "example keys are hidden, short labels are not" {
+    assert hide_keys("[\"sk-or-v1-0123456789abcdef01234567\",\"sk-or-v1-0e6...1c96\"]") == "[\"sk-or-v1-example\",\"sk-or-v1-0e6...1c96\"]"
+    assert hide_keys("{}") == "{}"
+}
+
 /// Keeps the parts of a full spec that the generated calls need.
 priv fn pin(from: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     let full = load(from)?
@@ -80,7 +97,7 @@ priv fn pin(from: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoErr
     }
     let types_out = [ "${std.json.encode(name)}:${std.json.encode(value)}" for (name, value) in members(schemas) if seen.contains(name)]
     let out = "{\"operations\":{\n${joined(kept, ",\n")}\n},\"schemas\":{\n${joined(types_out, ",\n")}\n}}\n"
-    std.sys.Fs.write(SPEC, std.bytes.of_str(out))?
+    std.sys.Fs.write(SPEC, std.bytes.of_str(hide_keys(out)))?
     std.sys.Stdio.eprintln("pinned ${kept.len()} operations and ${types_out.len()} schemas")
 }
 
