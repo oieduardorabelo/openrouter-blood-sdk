@@ -132,7 +132,7 @@ Run from the repository root. The [HTTP tests](tests/http/tests.blood) need Open
 
 ### Optional live checks
 
-Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The [live driver](tests/live/main.blood) restricts model IDs to free options and sets zero price limits. The exception is `api`, which sends one short chat, embedding and rerank to cheap paid models for under $0.0001 in total. `media` is free. It uploads one small text file and deletes it, then runs one free speech and one free transcription model. Availability and rate limits vary.
+Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The [live driver](tests/live/main.blood) restricts model IDs to free options and sets zero price limits. The exception is `api`, which sends one short chat, embedding and rerank to cheap paid models for under $0.0001 in total. `media` is free. It uploads one small text file and deletes it, then runs one free speech and one free transcription model. `make-image` costs about $0.024, `make-video` $0.015 and `batch` under $0.0001. Availability and rate limits vary.
 
 ```sh
 "$B" build live.main -o .blood/live
@@ -149,4 +149,8 @@ Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The 
 ```sh
 .blood/live generation ID
 .blood/live feedback ID
+.blood/live make-image
+.blood/live make-video FRAME.png
+.blood/live batch
+.blood/live batch ID
 ```

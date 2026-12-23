@@ -77,7 +77,7 @@ if job.state() is .Completed {
 | `Failed` | `failed`, `cancelled`, `expired` |
 | `Unknown` | Anything else. Read `status` before you poll again |
 
-Set `idempotency_key` when you use retries, so one request cannot start two paid jobs.
+Some models need an image in `first_frame`. Set `idempotency_key` when you use retries, so one request cannot start two paid jobs.
 
 ## Files
 

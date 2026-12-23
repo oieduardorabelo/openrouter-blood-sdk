@@ -1,0 +1,57 @@
+namespace live
+
+/// Each of these costs money. `make-image` costs about $0.024, `make-video` $0.015 and `batch` under $0.0001.
+priv fn check_image_generation(settings: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let client = settings.clone()
+    client.timeout_ms = 180000
+    let result = client.generate_image(openrouter.ImageRequest { model: "tencent/hy-image-v3.5-preview", prompt: "A red bicycle" })?
+    if result.data.is_empty() || result.data[0].bytes()?.is_empty() { fail .Decode }
+    let cost = if result.usage is .Some(usage) { usage.cost ?? 0.0 } else { 0.0 }
+    std.sys.Stdio.eprintln("image passed, ${result.data[0].bytes()?.len()} bytes of ${result.data[0].media_type ?? "unknown type"}, cost $cost")
+}
+
+/// `path` is a PNG for the first frame, which this model needs.
+priv fn check_video(client: openrouter.Client, path: str) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio, std.sys.Fs } fails { openrouter.Error } {
+    let image = try { std.sys.Fs.read(path)? } catch { std.sys.IoError { .. } => fail .InvalidConfig }
+    let job = client.create_video(openrouter.VideoRequest {
+        model: "tbc/mischief-1", prompt: "Waves on a beach", duration: .Some(3), resolution: "480p"
+        first_frame: "data:image/png;base64,${openrouter.base64(image)}"
+    })?
+    std.sys.Stdio.eprintln("video job ${job.id}")
+    for _ in 0u64..50 {
+        if !(job.state() is .Running) { break }
+        std.sys.Clock.sleep(std.time.millis(10000))
+        job = client.get_video(job.id)?
+    }
+    if !(job.state() is .Completed) {
+        std.sys.Stdio.eprintln("video NOT verified. Status ${job.status}, ${job.error ?? "no error"}")
+        return
+    }
+    let size: u64 = 0
+    let _ = client.download_video(job.id, 0) { part => size = size + part.len(); true }?
+    if size == 0 { fail .Decode }
+    let cost = if job.usage is .Some(usage) { usage.cost ?? 0.0 } else { 0.0 }
+    std.sys.Stdio.eprintln("video passed, $size bytes, cost $cost")
+}
+
+/// Without an ID, starts a batch. With one, reads its state and results.
+priv fn check_batch(client: openrouter.Client, id: str) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    if id.is_empty() {
+        let model = "deepseek/deepseek-v4.1-flash-1214"
+        let chat = openrouter.Chat.prompt(model, "Name the third planet from the Sun.")
+        chat.max_tokens = .Some(64)
+        chat.reasoning = .Some(openrouter.Reasoning { enabled: .Some(false) })
+        let batch = openrouter.BatchRequest { model: model.clone() }
+        batch.chat("planet", chat)?
+        let job = client.create_batch(batch)?
+        std.sys.Stdio.eprintln("batch started. Later run: .blood/live batch ${job.id}")
+        return
+    }
+    let job = client.get_batch(id)?
+    if !(job.state() is .Completed) { std.sys.Stdio.eprintln("batch status ${job.status}"); return }
+    let page = client.get_batch_results(id, "")?
+    if page.data.len() != 1 || page.data[0].custom_id != "planet" { fail .Decode }
+    let text = page.data[0].completion()?.text() ?? ""
+    if !text.contains("Earth") { fail .Decode }
+    std.sys.Stdio.eprintln("batch passed")
+}
