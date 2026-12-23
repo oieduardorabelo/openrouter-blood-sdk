@@ -13,6 +13,36 @@ pub struct Chat {
     stop: Vec<str> = []
 }
 
+pub fn Chat.new(model: str) -> Chat {
+    Chat { model: model.clone(), messages: [] }
+}
+
+/// Start a conversation with one user message.
+pub fn Chat.prompt(model: str, text: str) -> Chat {
+    let chat = Chat.new(model)
+    chat.user(text)
+    chat
+}
+
+/// Set or replace the leading system message, keeping all turns in order.
+pub fn Chat.system(mut chat: Chat, text: str) {
+    let message = Message { role: "system", content: text.clone() }
+    if !chat.messages.is_empty() && chat.messages[0].role == "system" {
+        chat.messages[0] = move message
+    } else {
+        // Index zero is valid even for an empty conversation.
+        chat.messages.insert(0, move message) ?? ()
+    }
+}
+
+pub fn Chat.user(mut chat: Chat, text: str) {
+    chat.messages.push(Message { role: "user", content: text.clone() })
+}
+
+pub fn Chat.assistant(mut chat: Chat, text: str) {
+    chat.messages.push(Message { role: "assistant", content: text.clone() })
+}
+
 @derive(std.Json)
 priv struct Payload {
     model: str
@@ -25,6 +55,7 @@ priv struct Payload {
 }
 
 priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
+    if chat.messages.is_empty() { fail .InvalidConfig }
     if chat.temperature is .Some(t) && !(t >= 0.0 && t <= 2.0) { fail .InvalidConfig }
     if chat.top_p is .Some(p) && !(p >= 0.0 && p <= 1.0) { fail .InvalidConfig }
     if chat.max_tokens is .Some(0) || chat.stop.len() > 4 { fail .InvalidConfig }
@@ -61,6 +92,12 @@ pub struct Completion {
     usage: Option<Usage>
 }
 
+/// Text of the first choice, if present.
+pub fn Completion.text(reply: Completion) -> Option<str> {
+    if reply.choices.is_empty() { return .None }
+    reply.choices[0].message.content.clone()
+}
+
 pub fn Client.chat(c: Client, chat: Chat) -> Completion needs { Native } fails { Error } {
     let text = request(c, "chat/completions", payload(chat, false)?, chat.metadata, false, { _ => .Ok(true) })?
     try { std.json.decode<Completion>(text)? } catch { std.json.Bad { .. } => fail .Decode }
@@ -71,11 +108,6 @@ test "text messages round trip" {
     let parsed = std.json.decode<Payload>(payload(chat, false)?)?
     assert parsed.messages[0].content == chat.messages[0].content
     assert !parsed.stream
-}
-
-/// Start a conversation with one user message.
-pub fn Chat.prompt(model: str, text: str) -> Chat {
-    Chat { model: model.clone(), messages: [Message { role: "user", content: text.clone() }] }
 }
 
 test "chat options use the same JSON fields in both modes" {
@@ -114,4 +146,41 @@ test "reject invalid chat options before sending" {
     chat.stop = ["A", "B", "C", "D", "E"]
     let stop = try payload(chat, true)
     assert stop is .Err(.InvalidConfig)
+}
+
+test "system prompt stays first across turns and both chat modes" {
+    let chat = Chat.prompt("test", "Name a planet.")
+    chat.system("Be concise.")
+    chat.assistant("Earth")
+    chat.user("Name its satellite.")
+    chat.system("Use one word.")
+    for stream in [false, true] {
+        let parsed = std.json.decode<Payload>(payload(chat, stream)?)?
+        assert parsed.messages.len() == 4
+        assert parsed.messages[0].role == "system"
+        assert parsed.messages[0].content == "Use one word."
+        assert parsed.messages[1].role == "user"
+        assert parsed.messages[1].content == "Name a planet."
+        assert parsed.messages[2].role == "assistant"
+        assert parsed.messages[2].content == "Earth"
+        assert parsed.messages[3].role == "user"
+        assert parsed.messages[3].content == "Name its satellite."
+    }
+}
+
+test "empty history and missing reply text" {
+    let chat = Chat.new("test")
+    let result = try payload(chat, false)
+    assert result is .Err(.InvalidConfig)
+    chat.system("Be brief.")
+    chat.user("Hello")
+    assert chat.messages.len() == 2
+    let reply = Completion { id: "gen", model: "test", choices: [], usage: .None }
+    assert reply.text().is_none()
+    reply.choices.push(Choice {
+        index: 0
+        message: Reply { role: "assistant", content: .None, reasoning: .Some("private") }
+        finish_reason: .None
+    })
+    assert reply.text().is_none()
 }

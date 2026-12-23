@@ -39,6 +39,26 @@ See the [example package](examples/chat/package.blood) for a workspace dependenc
 
 Set `limit` and `offset` to `.None` to omit pagination, for example with category filters. Defaults are 500 and 0. Set `Client.title`, `Client.referer` and `Chat.metadata` for optional OpenRouter headers.
 
+### System prompts and conversation history
+
+```blood
+let chat = openrouter.Chat.new("openrouter/auto")
+chat.system("Answer in one word.")
+chat.user("Name the third planet from the Sun.")
+
+let first = client.chat(chat)?
+if first.text() is .Some(answer) {
+    chat.assistant(answer)
+    chat.user("Name its satellite.")
+    let second = client.chat(chat)?
+    if second.text() is .Some(text) { std.sys.Stdio.eprintln(text) }
+}
+```
+
+Each request sends the full history. Add the reply you want to keep with `chat.assistant(text)`. For streaming, collect the text for one choice and append it once after the stream finishes. The SDK never appends replies automatically.
+
+`chat.system(text)` sets or replaces the first system message, even after `Chat.prompt`. `reply.text()` returns the first choice's text or `.None` when unavailable.
+
 ### Chat options
 
 The same options work with `client.chat` and `client.stream`. Unset options stay out of the request.

@@ -9,10 +9,15 @@ pub fn main() fails { openrouter.Error } {
             base_url: std.sys.Env.var("OPENROUTER_BASE_URL") ?? "https://openrouter.ai/api/v1"
         }
         let mode = std.sys.Env.arg(0) ?? "models"
-        if mode == "chat" || mode == "stream" || mode == "cancel" {
-            let chat = openrouter.Chat {
-                model: std.sys.Env.var("OPENROUTER_MODEL") ?? "openrouter/auto"
-                messages: [openrouter.Message { role: "user", content: "Name the third planet from the Sun." }]
+        if mode == "chat" || mode == "stream" || mode == "cancel" || mode == "conversation" {
+            let model = std.sys.Env.var("OPENROUTER_MODEL") ?? "openrouter/auto"
+            let chat = openrouter.Chat.prompt(model, "Name the third planet from the Sun.")
+            if mode == "conversation" {
+                chat.system("Use one word.")
+                let first = c.chat(chat)?
+                let .Some(text) = first.text() else { fail openrouter.Error.Decode }
+                chat.assistant(text)
+                chat.user("Name its satellite.")
             }
             if mode != "chat" {
                 c.stream(chat) { chunk =>

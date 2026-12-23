@@ -21,6 +21,18 @@ class Handler(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         expected = {"model": "test/model", "stream": False,
                     "messages": [{"role": "user", "content": "Name the third planet from the Sun."}]}
+        if self.path == "/conversation/chat/completions":
+            expected["messages"].insert(0, {"role": "system", "content": "Use one word."})
+            if payload.get("stream") is True:
+                expected["stream"] = True
+                expected["messages"].extend([
+                    {"role": "assistant", "content": "Earth"},
+                    {"role": "user", "content": "Name its satellite."},
+                ])
+                if payload != expected:
+                    return self.reply(b"{}", 400)
+                return self.reply(b'data: {"choices":[{"index":0,"delta":{"content":"Moon"}}]}\n\ndata: [DONE]\n\n',
+                                  mime="text/event-stream")
         if payload.get("stream") is True:
             expected["stream"] = True
             if payload != expected or self.headers.get("Accept") != "text/event-stream":
@@ -40,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.wfile.write(b'data: {"choices":[{"index":0,"delta":{"content":"two"}}]}\n\ndata: [DONE]\n\n')
             return
-        if (self.path != "/api/v1/chat/completions" or
+        if (self.path not in ("/api/v1/chat/completions", "/conversation/chat/completions") or
                 self.headers.get("Content-Type") != "application/json" or
                 self.headers.get("Authorization") != "Bearer fake" or payload != expected):
             return self.reply(b"{}", 400)
@@ -99,6 +111,11 @@ class SDK(unittest.TestCase):
         result = self.call("/cut", mode="stream")
         self.assertGreater(result.returncode, 0)
         self.assertIn(b"one", result.stderr)
+
+    def test_conversation(self):
+        result = self.call("/conversation", mode="conversation")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"Moon", result.stderr)
 
     def test_chat(self):
         result = self.call(mode="chat")

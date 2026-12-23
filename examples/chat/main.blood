@@ -8,6 +8,6 @@ pub fn main() fails { openrouter.Error, dotenv.Error } {
         let client = openrouter.Client { key }
         let prompt = openrouter.Chat.prompt("openrouter/auto", "Say hello in Portuguese.")
         let reply = client.chat(prompt)?
-        for choice in reply.choices { std.sys.Stdio.eprintln(choice.message.content ?? "") }
+        if reply.text() is .Some(text) { std.sys.Stdio.eprintln(text) }
     }
 }
