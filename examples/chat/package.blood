@@ -2,5 +2,8 @@ Package {
     name: "chat"
     version: "0.1.0"
     entry: "chat.main"
-    deps: [Dep { name: "openrouter", source: .Path { path: "../.." }, allow_ffi: true }]
+    deps: [
+        Dep { name: "dotenv" }
+        Dep { name: "openrouter", source: .Path { path: "../.." }, allow_ffi: true }
+    ]
 }

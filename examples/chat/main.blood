@@ -1,8 +1,8 @@
 namespace chat
 
-pub fn main() fails { openrouter.Error } {
+pub fn main() fails { openrouter.Error, dotenv.Error } {
     provide { std.sys.Host, openrouter.Http } {
-        let .Some(key) = std.sys.Env.var("OPENROUTER_API_KEY") else {
+        let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else {
             return std.sys.Stdio.eprintln("Set OPENROUTER_API_KEY first.")
         }
         let client = openrouter.Client { key }

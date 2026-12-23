@@ -1,0 +1,29 @@
+namespace dotenv
+
+test "assignments and comments" {
+    let vars = parse("# ignored\r\nexport A = first\r\nA=last=ok # note\nTOKEN=abc#123\nEMPTY=\n_X2= # none")?
+    assert vars.get("A")? == "last=ok"
+    assert vars.get("TOKEN")? == "abc#123"
+    assert vars.get("EMPTY")? == ""
+    assert vars.get("_X2")? == ""
+}
+
+test "quotes and escapes" {
+    let vars = parse("A=' Olá # \\n ' # comment\nB=\"Olá\\n\\\"yes\\\"\"")?
+    assert vars.get("A")? == " Olá # \\n "
+    assert vars.get("B")? == "Olá\n\"yes\""
+}
+
+test "errors report only line numbers" {
+    for bad in ["1BAD=x", "X", "=missing", "A='bad", "A=\"x\" tail"] {
+        let result = try parse("# comment\n$bad")
+        assert result is .Err(.InvalidLine(2))
+    }
+}
+
+test "load a custom path" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("local.env", "NAME=Blood")?
+        assert load("local.env")?.get("NAME")? == "Blood"
+    }
+}
