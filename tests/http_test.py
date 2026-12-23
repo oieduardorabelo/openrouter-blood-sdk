@@ -1,4 +1,4 @@
-"""Run after blood build demo.main -o .blood/demo."""
+"""Run after blood build driver.main -o .blood/driver."""
 import json
 import os
 import subprocess
@@ -79,11 +79,11 @@ class SDK(unittest.TestCase):
         return env
 
     def call(self, path="/api/v1", key="fake", mode="models"):
-        return subprocess.run([".blood/demo", mode], env=self.environment(path, key),
+        return subprocess.run([".blood/driver", mode], env=self.environment(path, key),
                               capture_output=True, timeout=5)
 
     def test_stream(self):
-        with subprocess.Popen([".blood/demo", "stream"], stderr=subprocess.PIPE,
+        with subprocess.Popen([".blood/driver", "stream"], stderr=subprocess.PIPE,
                               env=self.environment("/api/v1", "fake")) as proc:
             self.assertEqual(proc.stderr.readline(), b"one\n")
             received.set()
@@ -110,14 +110,14 @@ class SDK(unittest.TestCase):
             server.attempts = 0
             env = self.environment("/retry", "fake")
             env.update(OPENROUTER_RETRIES=retries, OPENROUTER_TIMEOUT_MS=timeout)
-            result = subprocess.run([".blood/demo"], env=env, capture_output=True, timeout=5)
+            result = subprocess.run([".blood/driver"], env=env, capture_output=True, timeout=5)
             self.assertEqual(server.attempts, attempts)
             self.assertEqual(result.returncode == 0, attempts == 2, result.stderr)
 
     def test_timeout(self):
         env = self.environment("/slow", "fake")
         env["OPENROUTER_TIMEOUT_MS"] = "100"
-        result = subprocess.run([".blood/demo"], env=env, capture_output=True, timeout=1.5)
+        result = subprocess.run([".blood/driver"], env=env, capture_output=True, timeout=1.5)
         self.assertGreater(result.returncode, 0, result.stderr)
 
     def test_untrusted_certificate(self):
@@ -132,7 +132,7 @@ class SDK(unittest.TestCase):
             threading.Thread(target=tls.serve_forever, daemon=True).start()
             env = self.environment("", "fake")
             env["OPENROUTER_BASE_URL"] = f"https://127.0.0.1:{tls.server_port}/api/v1"
-            result = subprocess.run([".blood/demo"], env=env, capture_output=True, timeout=5)
+            result = subprocess.run([".blood/driver"], env=env, capture_output=True, timeout=5)
             tls.shutdown()
             self.assertGreater(result.returncode, 0, result.stderr)
 

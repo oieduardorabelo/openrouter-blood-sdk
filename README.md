@@ -4,28 +4,25 @@ A partial Blood SDK based on [OpenRouter Go v0.9.270](https://github.com/OpenRou
 
 Tested on macOS with Blood 0.0.19 (54f5e63e) and libcurl 8.7.1. Building requires Clang and libcurl headers. The native adapter uses POSIX APIs.
 
-## Run
+## Examples
 
-From the repository root, build the [demo](examples/demo/main.blood) and list five public models.
+Run [list models](examples/models/main.blood) without a key.
 
 ```sh
 B=/Users/oieduardorabelo/Desktop/blood/.blood/bin/blood
-"$B" build demo.main -o .blood/demo
-.blood/demo models
+"$B" run models.main
 ```
 
-For chat, set `OPENROUTER_API_KEY` in your shell. Choose a model with `OPENROUTER_MODEL` or use the default `openrouter/auto`. Each command below sends a separate request and may incur charges.
+Set `OPENROUTER_API_KEY` to try [chat](examples/chat/main.blood) or [streaming](examples/stream/main.blood). Each call may cost money.
 
 ```sh
-.blood/demo chat
-.blood/demo stream
+"$B" run chat.main
+"$B" run stream.main
 ```
-
-The demo prints to stderr, one line per text fragment in streaming mode. It also accepts `OPENROUTER_TIMEOUT_MS`, `OPENROUTER_RETRIES` and `OPENROUTER_BASE_URL`. Only use a trusted base URL. It receives the API key.
 
 ## Use the library
 
-See the [demo package](examples/demo/package.blood) for a workspace dependency with `allow_ffi: true`. Provide `openrouter.Http` at the application root. The library accepts credentials through `Client.key`. It does not read environment variables.
+See the [example package](examples/chat/package.blood) for a workspace dependency with `allow_ffi: true`. Provide `openrouter.Http` at the application root. The library accepts credentials through `Client.key`. It does not read environment variables.
 
 | Method | Input | Output |
 | --- | --- | --- |
@@ -49,6 +46,6 @@ Run from the repository root. Integration tests need Python 3 and OpenSSL. They 
 "$B" check
 "$B" test
 "$B" lint
-"$B" build demo.main -o .blood/demo
+"$B" build driver.main -o .blood/driver
 python3 tests/http_test.py
 ```

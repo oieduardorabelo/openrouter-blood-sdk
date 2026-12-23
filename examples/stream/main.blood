@@ -1,0 +1,14 @@
+namespace stream
+
+pub fn main() fails { openrouter.Error, std.NotFound } {
+    provide { std.sys.Host, openrouter.Http } {
+        let client = openrouter.Client { key: std.os.env("OPENROUTER_API_KEY")? }
+        let prompt = openrouter.Chat.prompt("openrouter/auto", "Say hello in Portuguese.")
+        client.stream(prompt) { chunk =>
+            for choice in chunk.choices {
+                if choice.delta.content is .Some(text) { std.sys.Stdio.eprintln(text) }
+            }
+            true
+        }?
+    }
+}

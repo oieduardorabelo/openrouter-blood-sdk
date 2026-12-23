@@ -1,0 +1,9 @@
+namespace models
+
+pub fn main() fails { openrouter.Error } {
+    provide { std.sys.Host, openrouter.Http } {
+        let client = openrouter.Client {}
+        let models = client.list_models(openrouter.Filters { limit: .Some(5) })?
+        for model in models.data { std.sys.Stdio.eprintln(model.id) }
+    }
+}

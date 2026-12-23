@@ -44,8 +44,13 @@ pub fn Client.chat(c: Client, chat: Chat) -> Completion needs { Native } fails {
 }
 
 test "text messages round trip" {
-    let chat = Chat { model: "test", messages: [Message { role: "user", content: "Olá\n\"hello\"" }] }
+    let chat = Chat.prompt("test", "Olá\n\"hello\"")
     let parsed = std.json.decode<Payload>(payload(chat, false))?
     assert parsed.messages[0].content == chat.messages[0].content
     assert !parsed.stream
+}
+
+/// Start a conversation with one user message.
+pub fn Chat.prompt(model: str, text: str) -> Chat {
+    Chat { model: model.clone(), messages: [Message { role: "user", content: text.clone() }] }
 }

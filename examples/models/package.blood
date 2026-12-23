@@ -1,6 +1,6 @@
 Package {
-    name: "demo"
+    name: "models"
     version: "0.1.0"
-    entry: "demo.main"
+    entry: "models.main"
     deps: [Dep { name: "openrouter", source: .Path { path: "../.." }, allow_ffi: true }]
 }

@@ -1,0 +1,6 @@
+Package {
+    name: "stream"
+    version: "0.1.0"
+    entry: "stream.main"
+    deps: [Dep { name: "openrouter", source: .Path { path: "../.." }, allow_ffi: true }]
+}

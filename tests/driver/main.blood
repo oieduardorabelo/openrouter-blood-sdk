@@ -1,4 +1,4 @@
-namespace demo
+namespace driver
 
 pub fn main() fails { openrouter.Error } {
     provide { std.sys.Host, openrouter.Http } {
