@@ -1,6 +1,6 @@
 namespace live
 
-/// Free checks only: model lists, a small upload that is deleted again, and the batch list.
+/// Free checks only: model lists, batch list, a small upload that is deleted again, and speech to text and back.
 priv fn check_media(client: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
     let counts = [
         client.list_image_models()?.data.len(), client.list_speech_models()?.data.len()
@@ -23,6 +23,30 @@ priv fn check_media(client: openrouter.Client) needs { openrouter.Transport, std
     result?
     if !((try client.get_file(file.id)) is .Err(.Api { status: 404, .. })) { fail .Decode }
     std.sys.Stdio.eprintln("file upload, list and delete passed")
+    check_audio(client)?
+}
+
+/// Turns text into audio and back with free models.
+priv fn check_audio(client: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let request = openrouter.SpeechRequest {
+        model: "fish-audio/s3-pro:free", input: "The third planet is Earth.", response_format: "mp3"
+    }
+    let speech = match (try client.speak(request)) {
+        .Ok(found) => found,
+        .Err(e) => { skip("speech and transcription", e)?; return }
+    }
+    if speech.audio.is_empty() { fail .Decode }
+    std.sys.Stdio.eprintln("speech passed, ${speech.audio.len()} bytes of ${speech.media_type}")
+    let heard = try client.transcribe(openrouter.TranscriptionRequest {
+        model: "fish-audio/transcribe-2-pro:free", audio: .Data { bytes: speech.audio, format: "mp3" }
+    })
+    match heard {
+        .Ok(result) => {
+            if !std.text.ascii_lower_str(result.text).contains("earth") { fail .Decode }
+            std.sys.Stdio.eprintln("transcription passed")
+        },
+        .Err(e) => skip("transcription", e)?
+    }
 }
 
 priv fn check_file(client: openrouter.Client, id: str, content: [u8]) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
