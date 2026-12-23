@@ -80,7 +80,7 @@ Temperature accepts 0–2 and top-p accepts 0–1. Set a positive token limit an
 
 ### Streaming and errors
 
-Streaming is synchronous. Return false from the callback to close the connection early. The SDK closes it automatically on completion or error. A clean EOF before `[DONE]` raises `Interrupted`. Provider errors in events raise `Stream`. The client requests the chosen response format explicitly and rejects mismatched content types.
+Streaming is synchronous. Return false from the callback to close the connection early. To stop a call from another task, see [cancellation](docs/chat.md#cancellation). The SDK closes it automatically on completion or error. A clean EOF before `[DONE]` raises `Interrupted`. Provider errors in events raise `Stream`. The client requests the chosen response format explicitly and rejects mismatched content types.
 
 The default timeout is 60 seconds for the entire operation. Retries are off by default. Setting `Client.max_retries` above zero enables backoff for HTTP 5xx and selected connection failures, including on billable POSTs. A retry may duplicate a charge. No retries occur after the first stream bytes. This differs from Go's default retry policy.
 

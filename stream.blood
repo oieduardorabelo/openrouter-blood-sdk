@@ -39,6 +39,7 @@ priv fn Events.flush(mut s: Events, emit: Chunk -> bool) -> bool fails { Error }
             std.json.decode<Chunk>(s.data)?
         } catch { std.json.Bad { .. } => fail .Decode, _ => ? }
         s.data = ""
+        check_cancelled()?
         return emit(chunk)
     }
     if line == "data" || line.starts_with("data:") {

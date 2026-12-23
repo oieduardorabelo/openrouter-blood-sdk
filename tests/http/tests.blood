@@ -53,13 +53,14 @@ priv fn serve(listener: std.os.Fd, replies: Vec<str>) -> Vec<Request>
     seen
 }
 
-/// Sends `text`, then holds the connection open. True once the SDK closes it.
-priv fn serve_until_closed(listener: std.os.Fd, text: str) -> bool
+/// Sends `text`, signals `ready`, then holds the connection open. True once the SDK closes it.
+priv fn serve_until_closed(listener: std.os.Fd, text: str, ready: std.sync.WaitFlag) -> bool
     needs { std.sys.Net } fails { std.sys.IoError } {
     let fd = std.sys.Net.accept(listener)?
     defer std.sys.Net.close_quiet(move fd)
     let _ = read_request(fd)?
     if !text.is_empty() { std.sys.Net.send(fd, std.bytes.of_str(text))? }
+    ready.notify_all()
     let rest = std.bytes.Bytes.new()
     std.sys.Net.recv_upto(fd, mut rest, 1)? == 0
 }
@@ -194,8 +195,10 @@ test "returning false closes the stream" {
         let listener = listen()?
         defer std.sys.Net.close_quiet(move listener)
         let c = client(listener)?
+        let ready = std.sync.WaitFlag.new()
+        defer std.sync.WaitFlag.close(move ready)
         scope {
-            let server = fork { serve_until_closed(listener, "$SSE${delta("one")}")? }
+            let server = fork { serve_until_closed(listener, "$SSE${delta("one")}", ready)? }
             let count: u64 = 0
             let result = try c.stream(openrouter.Chat.prompt("test/model", QUESTION)) { _ =>
                 count = count + 1
@@ -389,8 +392,10 @@ test "time out when the server never answers" {
         defer std.sys.Net.close_quiet(move listener)
         let c = client(listener)?
         c.timeout_ms = 100
+        let ready = std.sync.WaitFlag.new()
+        defer std.sync.WaitFlag.close(move ready)
         scope {
-            let server = fork { serve_until_closed(listener, "")? }
+            let server = fork { serve_until_closed(listener, "", ready)? }
             let start = std.sys.Clock.now()
             let result = try c.list_models(openrouter.Filters {})
             let elapsed_ms = (std.sys.Clock.now() - start) / 1000000
@@ -398,6 +403,69 @@ test "time out when the server never answers" {
             assert closed
             assert result is .Err(.Timeout)
             assert elapsed_ms < 1500
+        }
+    }
+}
+
+priv fn cancel_when(ready: std.sync.WaitFlag, token: std.tasks.CancelToken) -> bool needs { std.tasks.Tasks } {
+    let seen = ready.wait_timeout(3000000000)
+    token.cancel()
+    seen
+}
+
+test "cancel before the first response" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        c.timeout_ms = 20000
+        c.max_retries = 1
+        let ready = std.sync.WaitFlag.new()
+        defer std.sync.WaitFlag.close(move ready)
+        scope {
+            let server = fork { serve_until_closed(listener, "", ready)? }
+            let start = std.sys.Clock.now()
+            scope {
+                let token = std.tasks.scope_token()
+                let canceller = fork { cancel_when(ready, token) }
+                let result = try c.chat(openrouter.Chat.prompt("test/model", QUESTION))
+                let received = std.tasks.Task.join_ok(move canceller)
+                assert received
+                assert result is .Err(.Cancelled)
+            }
+            let closed = std.tasks.Task.join(move server)?
+            assert closed
+            assert (std.sys.Clock.now() - start) / 1000000 < 5000
+        }
+        assert idle(listener)?
+    }
+}
+
+test "cancel between stream events" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        let ready = std.sync.WaitFlag.new()
+        defer std.sync.WaitFlag.close(move ready)
+        // The next event is either still to come or already in the same network read.
+        for text in [delta("one"), "${delta("one")}${delta("two")}"] {
+            scope {
+                let server = fork { serve_until_closed(listener, "$SSE$text", ready)? }
+                let count: u64 = 0
+                scope {
+                    let token = std.tasks.scope_token()
+                    let result = try c.stream(openrouter.Chat.prompt("test/model", QUESTION)) { _ =>
+                        count = count + 1
+                        token.cancel()
+                        true
+                    }
+                    assert result is .Err(.Cancelled)
+                }
+                let closed = std.tasks.Task.join(move server)?
+                assert closed
+                assert count == 1
+            }
         }
     }
 }

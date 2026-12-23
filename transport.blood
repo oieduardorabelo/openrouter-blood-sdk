@@ -25,6 +25,8 @@ pub enum Error {
     InvalidConfig
     Transport { code: i64 }
     Timeout
+    /// The enclosing task scope was cancelled. OpenRouter may still bill the request.
+    Cancelled
     Api { status: u64, body: str, headers: Headers }
     UnexpectedContent
     TooLarge
@@ -92,9 +94,37 @@ priv fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
                 retries = retries + 1
                 let delay = Native.backoff(retries)
                 if Native.now() + delay >= deadline { fail e }
-                Native.wait(delay)
+                pause(delay)?
             }
         }
+    }
+}
+
+priv fn check_cancelled() fails { Error } {
+    if std.tasks.scope_cancelled() { fail .Cancelled }
+}
+
+/// Waits in short steps so cancellation does not sit out a long backoff.
+priv fn pause(ms: u64) needs { Native } fails { Error } {
+    let end = Native.now() + ms
+    loop {
+        check_cancelled()?
+        let now = Native.now()
+        if now >= end { return }
+        Native.wait(std.num.min(end - now, 50))
+    }
+}
+
+test "cancellation interrupts retry backoff" {
+    provide { std.sys.Host, std.tasks.PoolTasks, Http } {
+        scope {
+            std.tasks.scope_token().cancel()
+            let start = Native.now()
+            let result = try pause(10000)
+            assert result is .Err(.Cancelled)
+            assert Native.now() - start < 5000
+        }
+        assert (try pause(1)).is_ok()
     }
 }
 
@@ -114,7 +144,9 @@ priv fn attempt(url: str, headers: str, body: str, timeout: u64, stream: bool, m
     let buf = std.bytes.Bytes.zeroed(65536)
     let data = std.bytes.Bytes.new()
     loop {
+        check_cancelled()?
         let n = Native.read(h, mut buf.slice_mut(0, 65536))
+        if n == -1000 { continue }
         if n == -28 { fail .Timeout }
         if n < 0 { fail .Transport(-n) }
         let status = Native.status(h)

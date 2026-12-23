@@ -111,3 +111,19 @@ if reply.openrouter_metadata is .Some(meta) { std.sys.Stdio.eprintln(meta.summar
 ```
 
 Router metadata covers the requested model, strategy, region, attempts and generation time. Streams send it in `chunk.openrouter_metadata`. Candidate endpoints, router parameters and plugin stages are not decoded yet.
+
+## Cancellation
+
+SDK calls follow Blood task scopes. Cancelling a scope with `Task.cancel`, `race` or `CancelToken.cancel` stops the call and closes its connection. No extra setup is needed.
+
+```blood
+scope {
+    let token = std.tasks.scope_token()
+    let stopper = fork { stop_when_asked(token) } // Your function. It calls token.cancel().
+    let result = try client.chat(chat)
+    std.tasks.Task.join_ok(move stopper)
+    if result is .Err(.Cancelled) { std.sys.Stdio.eprintln("Stopped.") }
+}
+```
+
+A cancelled call fails with `Error.Cancelled`, usually within 50 ms. This works before the first response, between stream events and during retry backoff. It cannot interrupt your own stream callback. A request that already reached OpenRouter may still be billed.

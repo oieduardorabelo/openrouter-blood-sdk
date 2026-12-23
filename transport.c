@@ -89,13 +89,17 @@ bad:
     return NULL;
 }
 
+// Tells the caller to check for cancellation and read again. curl codes stay above -1000.
+#define PENDING -1000
+#define POLL_MS 50
+
 // Return available bytes before reporting a terminal connection error.
 int64_t or_http_read(Request *r, unsigned char *out, size_t cap) {
     if (r->paused && !r->used) {
         r->paused = 0;
         if (curl_easy_pause(r->easy, CURLPAUSE_CONT)) return -1;
     }
-    while (!r->used && !r->done) {
+    if (!r->used && !r->done) {
         int running, left, ready;
         if (curl_multi_perform(r->multi, &running)) return -1;
         CURLMsg *msg;
@@ -105,7 +109,8 @@ int64_t or_http_read(Request *r, unsigned char *out, size_t cap) {
                 r->error = msg->data.result;
             }
         }
-        if (!r->used && !r->done && curl_multi_poll(r->multi, NULL, 0, 500, &ready)) return -1;
+        if (!r->used && !r->done && curl_multi_poll(r->multi, NULL, 0, POLL_MS, &ready)) return -1;
+        if (!r->used && !r->done) return PENDING;
     }
     if (!r->used) return -r->error;
     size_t n = r->used < cap ? r->used : cap;
