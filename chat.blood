@@ -123,6 +123,8 @@ pub struct Completion {
     model: str
     choices: Vec<Choice>
     usage: Option<Usage>
+    openrouter_metadata: Option<RouterMetadata> = .None
+    headers: Headers = Headers {}
 }
 
 /// Text of the first choice, if present.
@@ -132,8 +134,10 @@ pub fn Completion.text(reply: Completion) -> Option<str> {
 }
 
 pub fn Client.chat(c: Client, chat: Chat) -> Completion needs { Native } fails { Error } {
-    let text = request(c, "chat/completions", payload(chat, false)?, chat.metadata, false, { _ => .Ok(true) })?
-    try { std.json.decode<Completion>(text)? } catch { std.json.Bad { .. } => fail .Decode }
+    let received = request(c, "chat/completions", payload(chat, false)?, chat.metadata, false, { _ => .Ok(true) })?
+    let reply = try { std.json.decode<Completion>(received.text)? } catch { std.json.Bad { .. } => fail .Decode }
+    reply.headers = received.headers.clone()
+    reply
 }
 
 test "text messages round trip" {

@@ -30,7 +30,7 @@ pub struct Model {
 }
 
 @derive(std.Json)
-pub struct Models { data: Vec<Model> }
+pub struct Models { data: Vec<Model>, headers: Headers = Headers {} }
 
 test "catalog" {
     let m = std.json.decode<Models>("{\"data\":[{\"id\":\"x\",\"name\":\"X\",\"extra\":true}]}")?
@@ -81,8 +81,10 @@ priv fn catalog_path(f: Filters) -> str {
 }
 
 pub fn Client.list_models(c: Client, filters: Filters) -> Models needs { Native } fails { Error } {
-    let text = request(c, catalog_path(filters), "", "", false, { _ => .Ok(true) })?
-    try { std.json.decode<Models>(text)? } catch { std.json.Bad { .. } => fail .Decode }
+    let received = request(c, catalog_path(filters), "", "", false, { _ => .Ok(true) })?
+    let models = try { std.json.decode<Models>(received.text)? } catch { std.json.Bad { .. } => fail .Decode }
+    models.headers = received.headers.clone()
+    models
 }
 
 test "escape query" {

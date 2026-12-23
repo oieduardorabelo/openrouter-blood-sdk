@@ -2,7 +2,7 @@
 
 A partial Blood SDK based on [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270). It lists models, sends multimodal chats and reads chat streams. No Go runtime required.
 
-Tested on macOS with Blood 0.0.19 (54f5e63e) and libcurl 8.7.1. Building requires Clang and libcurl headers. The native adapter uses POSIX APIs.
+Tested on macOS with Blood 0.0.19 (54f5e63e) and libcurl 8.7.1. Building requires Clang and libcurl 7.84 or newer with its headers. The native adapter uses POSIX APIs.
 
 [Roadmap](docs/PLAN.md#roadmap) · [Upstream operations](docs/operations.csv)
 
@@ -37,7 +37,7 @@ See the [example package](examples/chat/package.blood) for a workspace dependenc
 | --- | --- | --- |
 | `client.list_models(filters)?` | `Filters` with optional search, pagination, category, sort, modalities and supported parameters | `Models.data` with IDs, names, context lengths, pricing and other common fields |
 | `client.chat(chat)?` | `Chat` with a model and a list of text messages | `Completion` with choices, optional text, reasoning, finish reasons and usage |
-| `client.stream(chat) { chunk => true }?` | Same chat plus a callback | Calls the callback for each JSON event, including usage-only events |
+| `client.stream(chat) { chunk => true }?` | Same chat plus a callback | Calls the callback for each JSON event, including usage-only events. Returns the response `Headers` |
 
 Set `limit` and `offset` to `.None` to omit pagination, for example with category filters. Defaults are 500 and 0. Set `Client.title`, `Client.referer` and `Chat.metadata` for optional OpenRouter headers.
 
@@ -84,7 +84,9 @@ Streaming is synchronous. Return false from the callback to close the connection
 
 The default timeout is 60 seconds for the entire operation. Retries are off by default. Setting `Client.max_retries` above zero enables backoff for HTTP 5xx and selected connection failures, including on billable POSTs. A retry may duplicate a charge. No retries occur after the first stream bytes. This differs from Go's default retry policy.
 
-JSON responses are limited to 32 MiB and SSE events to 1 MiB. HTTP failures expose the status and up to 8 KiB of response text in `Error.Api`. Treat this text as sensitive. Successful calls return typed data only. Raw response headers and other resources are outside this release.
+JSON responses are limited to 32 MiB and SSE events to 1 MiB. HTTP failures expose the status, headers and up to 8 KiB of response text in `Error.Api`. Treat the text and headers as sensitive. Other resources are outside this release.
+
+See [response headers and router metadata](docs/chat.md#response-headers-and-router-metadata) for request IDs, `Retry-After` and routing details.
 
 ## Test
 

@@ -92,3 +92,22 @@ totals.record(usage)
 ```
 
 Record each request once. `stream_usage` requests usage and returns the last available snapshot. Early cancellation can leave it missing or incomplete. `reported_cost` sums known costs. Check `missing_cost` and `missing_usage` before treating totals as complete. Use provider billing records for reconciliation.
+
+## Response headers and router metadata
+
+```blood
+let reply = client.chat(chat)?
+let id = reply.headers.get("X-Generation-Id")
+```
+
+`Models`, `Completion` and `Error.Api` have a `headers` field. `client.stream` returns `Headers` when the stream ends or you cancel it. `stream_usage` returns usage only. For both, set `chat.include_usage` and read `chunk.usage` inside `client.stream`.
+
+`get` ignores case and returns the first value. Use `headers.items` for repeated names. Headers can hold cookies, so JSON encoding writes `null` instead. A failed stream keeps its headers only in `Error.Api`.
+
+```blood
+chat.metadata = "enabled"
+let reply = client.chat(chat)?
+if reply.openrouter_metadata is .Some(meta) { std.sys.Stdio.eprintln(meta.summary ?? "") }
+```
+
+Router metadata covers the requested model, strategy, region, attempts and generation time. Streams send it in `chunk.openrouter_metadata`. Candidate endpoints, router parameters and plugin stages are not decoded yet.

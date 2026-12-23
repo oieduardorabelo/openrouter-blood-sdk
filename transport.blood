@@ -7,6 +7,7 @@ priv extern service Native {
     fn open(url: [u8], headers: [u8], body: [u8], timeout: u64) -> std.ffi.MutPtr<u8> = "or_http_open"
     fn read(handle: std.ffi.MutPtr<u8>, mut out: [u8]) -> i64 = "or_http_read"
     fn status(handle: std.ffi.MutPtr<u8>) -> u64 = "or_http_status"
+    fn headers(handle: std.ffi.MutPtr<u8>, mut out: [u8]) -> u64 = "or_http_headers"
     fn format(handle: std.ffi.MutPtr<u8>) -> u64 = "or_http_format"
     fn close(handle: std.ffi.MutPtr<u8>) = "or_http_close"
 }
@@ -24,12 +25,22 @@ pub enum Error {
     InvalidConfig
     Transport { code: i64 }
     Timeout
-    Api { status: u64, body: str }
+    Api { status: u64, body: str, headers: Headers }
     UnexpectedContent
     TooLarge
     Decode
     Interrupted
     Stream { message: str }
+}
+
+priv struct Received { text: str, headers: Headers }
+
+priv fn read_headers(h: std.ffi.MutPtr<u8>) -> Headers needs { Native } {
+    let buf = std.bytes.Bytes.new()
+    let size = Native.headers(h, mut buf.slice_mut(0, 0))
+    buf = std.bytes.Bytes.zeroed(size)
+    let _ = Native.headers(h, mut buf.slice_mut(0, size))
+    parse_headers(std.text.from_utf8_lossy(buf.view_of()))
 }
 
 priv fn add_header(mut headers: str, name: str, value: str) fails { Error } {
@@ -56,7 +67,7 @@ test "only allow plain HTTP on loopback" {
 }
 
 priv fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
-           consume: [u8] -> Result<bool, Error>) -> str needs { Native } fails { Error } {
+           consume: [u8] -> Result<bool, Error>) -> Received needs { Native } fails { Error } {
     if !valid_base(c.base_url) { fail .InvalidConfig }
     if c.timeout_ms == 0 || c.timeout_ms > 2147483647 { fail .InvalidConfig }
     let headers = if stream { "Accept: text/event-stream\n" } else { "Accept: application/json\n" }
@@ -75,7 +86,7 @@ priv fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
         if now >= deadline { fail .Timeout }
         let result = try attempt(url, headers, body, deadline - now, stream, mut started, consume)
         match move result {
-            .Ok(text) => return text,
+            .Ok(received) => return received,
             .Err(e) => {
                 if started || retries >= c.max_retries || !retryable(e) { fail e }
                 retries = retries + 1
@@ -96,7 +107,7 @@ priv fn retryable(e: Error) -> bool {
 }
 
 priv fn attempt(url: str, headers: str, body: str, timeout: u64, stream: bool, mut started: bool,
-           consume: [u8] -> Result<bool, Error>) -> str needs { Native } fails { Error } {
+           consume: [u8] -> Result<bool, Error>) -> Received needs { Native } fails { Error } {
     let h = Native.open(std.bytes.of_str(url), std.bytes.of_str(headers), std.bytes.of_str(body), timeout)
     if h.is_null() { fail .Transport(-1) }
     defer Native.close(h)
@@ -111,16 +122,19 @@ priv fn attempt(url: str, headers: str, body: str, timeout: u64, stream: bool, m
         if status < 200 || status >= 300 {
             data.push_bytes(part[..std.num.min(part.len(), 8192 - data.len())])
             if n == 0 || data.len() >= 8192 {
-                fail .Api { status, body: data.to_str() ?? "" }
+                fail .Api { status, body: data.to_str() ?? "", headers: read_headers(h) }
             }
         } else if stream {
             if Native.format(h) != 2 { fail .UnexpectedContent }
             if n == 0 { fail .Interrupted }
             started = true
-            if !consume(part)? { return "" }
+            if !consume(part)? { return Received { text: "", headers: read_headers(h) } }
         } else {
             if Native.format(h) != 1 { fail .UnexpectedContent }
-            if n == 0 { return try { data.to_str()? } catch { std.Malformed { .. } => fail .Decode } }
+            if n == 0 {
+                let text = try { data.to_str()? } catch { std.Malformed { .. } => fail .Decode }
+                return Received { text, headers: read_headers(h) }
+            }
             if data.len() + n.to_u64() > 33554432 { fail .TooLarge }
             data.push_bytes(part)
         }

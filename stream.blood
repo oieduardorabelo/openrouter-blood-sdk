@@ -12,6 +12,7 @@ pub struct Chunk {
     model: Option<str>
     choices: Vec<StreamChoice>
     usage: Option<Usage>
+    openrouter_metadata: Option<RouterMetadata> = .None
 }
 
 @derive(std.Json)
@@ -64,11 +65,12 @@ priv fn Events.feed(mut s: Events, bytes: [u8], emit: Chunk -> bool) -> bool fai
     true
 }
 
-/// Return false from emit to cancel immediately.
-pub fn Client.stream(c: Client, chat: Chat, emit: Chunk -> bool) needs { Native } fails { Error } {
+/// Return false from emit to cancel immediately. Returns the response headers.
+pub fn Client.stream(c: Client, chat: Chat, emit: Chunk -> bool) -> Headers needs { Native } fails { Error } {
     let events = Events { line: std.bytes.Bytes.new() }
-    let _ = request(c, "chat/completions", payload(chat, true)?, chat.metadata, true,
+    let received = request(c, "chat/completions", payload(chat, true)?, chat.metadata, true,
                     { bytes => try events.feed(bytes, emit) })?
+    received.headers.clone()
 }
 
 test "split UTF-8, CRLF, comments, multiline data and done" {

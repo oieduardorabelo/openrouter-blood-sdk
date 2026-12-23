@@ -36,7 +36,7 @@ pub fn main() fails { openrouter.Error, dotenv.Error } {
                 }
                 true
             }? } catch {
-                openrouter.Error.Api { status, .. } => fail openrouter.Error.Api { status, body: "hidden" }
+                openrouter.Error.Api { status, .. } => fail openrouter.Error.Api { status, body: "hidden", headers: openrouter.Headers {} }
                 _ => ?
             }
             if text.is_empty() || usage.is_none() { fail openrouter.Error.Decode }
@@ -56,7 +56,7 @@ pub fn main() fails { openrouter.Error, dotenv.Error } {
                 chat.json_schema("planet", schema())
             } else { fail openrouter.Error.InvalidConfig }
             let response = try { client.chat(chat)? } catch {
-                openrouter.Error.Api { status, .. } => fail openrouter.Error.Api { status, body: "hidden" }
+                openrouter.Error.Api { status, .. } => fail openrouter.Error.Api { status, body: "hidden", headers: openrouter.Headers {} }
                 _ => ?
             }
             totals.record(response.usage)

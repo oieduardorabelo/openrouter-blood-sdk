@@ -1,0 +1,57 @@
+namespace openrouter
+
+pub struct Header { name: str, value: str }
+
+/// Response headers in the order received. Bytes that are not UTF-8 become U+FFFD.
+/// A name can appear more than once in `items`.
+pub struct Headers { items: Vec<Header> = [] }
+
+/// First value for a name, ignoring ASCII case.
+pub fn Headers.get(headers: Headers, name: str) -> Option<str> {
+    for item in headers.items {
+        if std.text.eq_ignore_ascii_case(item.name, name) { return .Some(item.value.clone()) }
+    }
+    .None
+}
+
+/// Headers come from the connection, not the body. JSON writes null and ignores them on decode, so encoding a reply cannot leak cookies.
+impl std.Json for Headers {
+    fn to_json(x: Headers, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, "null") }
+    fn from_json(bytes: [u8], mut at: u64) -> Headers fails { std.json.Bad } {
+        Headers.from_json_at(bytes, mut at, 0)?
+    }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Headers fails { std.json.Bad } {
+        std.json.skip_value_at(bytes, mut at, depth)?
+        Headers {}
+    }
+    fn absent() -> Headers fails { std.json.Bad } { Headers {} }
+}
+
+/// The native adapter writes one `name:value` line per header.
+priv fn parse_headers(text: str) -> Headers {
+    let headers = Headers {}
+    for line in text.split("\n") {
+        let colon = line.find(":") ?? 0
+        if colon > 0 {
+            headers.items.push(Header { name: line[..colon].clone(), value: line[colon + 1..].clone() })
+        }
+    }
+    headers
+}
+
+test "headers keep order, repeats and colons in values" {
+    let headers = parse_headers("date:Mon, 01 Jan 2029 10:00:00 GMT\nSet-Cookie:a=1\nset-cookie:b=2\nempty:\n")
+    assert headers.items.len() == 4
+    assert headers.get("Date") == .Some("Mon, 01 Jan 2029 10:00:00 GMT")
+    assert headers.get("SET-COOKIE") == .Some("a=1")
+    assert headers.items[2].value == "b=2"
+    assert headers.get("empty") == .Some("")
+    assert headers.get("missing").is_none()
+}
+
+test "JSON never carries headers" {
+    let models = std.json.decode<Models>("{\"data\":[],\"headers\":{\"a\":[1]}}")?
+    assert models.headers.items.is_empty()
+    models.headers = parse_headers("set-cookie:secret\n")
+    assert !std.json.encode(models).contains("secret")
+}

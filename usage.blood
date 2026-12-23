@@ -35,7 +35,7 @@ pub fn Client.stream_usage(c: Client, chat: Chat, emit: Chunk -> bool) -> Option
     let tracked = chat.clone()
     tracked.include_usage = true
     let latest: Option<Usage> = .None
-    c.stream(tracked) { chunk =>
+    let _ = c.stream(tracked) { chunk =>
         if chunk.usage.is_some() { latest = chunk.usage }
         emit(chunk)
     }?

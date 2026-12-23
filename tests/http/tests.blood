@@ -1,7 +1,7 @@
 namespace http_tests
 
 const JSON: str = "application/json"
-const SSE: str = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nConnection: close\r\n\r\n"
+const SSE: str = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nX-Generation-Id: gen-2\r\nConnection: close\r\n\r\n"
 const EARTH: str = "{\"id\":\"gen\",\"model\":\"test/model\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"Earth\"}}],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":1,\"total_tokens\":6,\"cost\":0.01}}"
 const QUESTION: str = "Name the third planet from the Sun."
 
@@ -37,7 +37,7 @@ priv fn read_request(fd: std.os.Fd) -> Request needs { std.sys.Net } fails { std
 }
 
 priv fn reply(status: u64, mime: str, body: str) -> str {
-    "HTTP/1.1 $status Test\r\nContent-Type: $mime\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body"
+    "HTTP/1.1 $status Test\r\nContent-Type: $mime\r\nX-Generation-Id: gen-1\r\nRetry-After: 7\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body"
 }
 
 /// Answers one connection per reply and returns what the SDK sent.
@@ -124,6 +124,7 @@ test "list models from a large response" {
             let models = result?
             assert models.data.len() == 1
             assert models.data[0].id == "test/model"
+            assert models.headers.get("x-generation-id") == .Some("gen-1")
             assert seen[0].head.starts_with("GET /api/v1/models?limit=5&offset=0 HTTP/1.1\r\n")
             assert seen[0].head.contains("\r\nAuthorization: Bearer fake\r\n")
         }
@@ -142,7 +143,9 @@ test "chat, then stream with history" {
             let server = fork { serve(listener, [reply(200, JSON, EARTH)])? }
             let result = try c.chat(chat)
             let seen = std.tasks.Task.join(move server)?
-            assert result?.text() == .Some("Earth")
+            let first = result?
+            assert first.text() == .Some("Earth")
+            assert first.headers.get("x-generation-id") == .Some("gen-1")
             check_post(seen[0], JSON, "{\"model\":\"test/model\",\"messages\":[$turns],\"stream\":false}")
         }
         chat.assistant("Earth")
@@ -156,7 +159,7 @@ test "chat, then stream with history" {
                 true
             }
             let seen = std.tasks.Task.join(move server)?
-            result?
+            assert result?.get("x-generation-id") == .Some("gen-2")
             assert answer == "Moon"
             check_post(seen[0], "text/event-stream", "{\"model\":\"test/model\",\"messages\":[$turns],\"stream\":true}")
         }
@@ -179,7 +182,7 @@ test "deliver stream events as they arrive" {
                 true
             }
             let in_order = std.tasks.Task.join(move server)?
-            result?
+            let _ = result?
             assert in_order
             assert seen == ["one", "two"]
         }
@@ -199,7 +202,7 @@ test "returning false closes the stream" {
                 false
             }
             let closed = std.tasks.Task.join(move server)?
-            result?
+            assert result?.get("x-generation-id") == .Some("gen-2")
             assert closed
             assert count == 1
         }
@@ -254,6 +257,7 @@ test "media, routing, streamed tool calls and final usage" {
         defer std.sys.Net.close_quiet(move listener)
         let c = client(listener)?
         let chat = openrouter.Chat.new("test/vision")
+        chat.metadata = "enabled"
         chat.fallbacks = ["test/backup"]
         chat.provider = .Some(openrouter.Provider { only: ["test"], require_parameters: .Some(true) })
         chat.reasoning = .Some(openrouter.Reasoning { effort: .Some("low") })
@@ -269,11 +273,14 @@ test "media, routing, streamed tool calls and final usage" {
         for count in [1u64, 2] {
             events.push("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":$count,\"total_tokens\":${9 + count},\"cost\":0.25}}\n\n")
         }
+        events.push("data: {\"choices\":[],\"openrouter_metadata\":{\"strategy\":\"fallback\"}}\n\n")
         events.push("data: [DONE]\n\n")
         scope {
             let server = fork { serve(listener, [events.clone()])? }
             let state = openrouter.ToolCalls.new()
+            let strategy = ""
             let result = try c.stream_usage(chat) { chunk =>
+                if chunk.openrouter_metadata is .Some(meta) { strategy = meta.strategy.clone() ?? "" }
                 for choice in chunk.choices {
                     if choice.delta.tool_calls is .Some(parts) {
                         for part in parts {
@@ -291,6 +298,8 @@ test "media, routing, streamed tool calls and final usage" {
             assert calls[0].id == "call_1"
             assert calls[0].function.name == "lookup"
             assert calls[0].function.arguments == "{\"name\":\"Earth\"}"
+            assert strategy == "fallback"
+            assert seen[0].head.contains("\r\nX-OpenRouter-Metadata: enabled\r\n")
             let totals = openrouter.UsageTotals {}
             totals.record(usage)
             assert totals.total_tokens == 11
@@ -325,7 +334,7 @@ test "map bad responses to typed errors" {
             let seen = std.tasks.Task.join(move server)?
             assert decode is .Err(.Decode)
             assert mime is .Err(.UnexpectedContent)
-            assert limited is .Err(.Api { status, body }) && status == 429 && body == limit
+            assert limited is .Err(.Api { status, body, headers }) && status == 429 && body == limit && headers.get("retry-after") == .Some("7")
             assert denied is .Err(.Api { status, .. }) && status == 401
             assert seen[3].head.contains("\r\nAuthorization: Bearer wrong\r\n")
         }

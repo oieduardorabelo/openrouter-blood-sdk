@@ -1,0 +1,30 @@
+namespace openrouter
+
+@derive(std.Json)
+pub struct RouterAttempt { model: Option<str>, provider: Option<str>, status: Option<u64> }
+
+/// How OpenRouter handled the request. Sent only when `Chat.metadata` is "enabled".
+/// Any field can be missing or null. A field with a different type still fails to decode.
+@derive(std.Json)
+pub struct RouterMetadata {
+    requested: Option<str>
+    strategy: Option<str>
+    summary: Option<str>
+    r#region: Option<str>
+    is_byok: Option<bool>
+    /// Milliseconds from dispatch until the provider response ended.
+    generation_time: Option<u64>
+    attempt: Option<u64>
+    attempts: Option<Vec<RouterAttempt>>
+}
+
+test "router metadata is optional and tolerates missing and new fields" {
+    let plain = std.json.decode<Chunk>("{\"choices\":[]}")?
+    assert plain.openrouter_metadata.is_none()
+    let chunk = std.json.decode<Chunk>("{\"choices\":[],\"openrouter_metadata\":{\"strategy\":\"fallback\",\"new\":[1],\"region\":\"AKL\",\"attempts\":[{\"model\":\"a\",\"provider\":\"P\",\"status\":503}]}}")?
+    let .Some(meta) = chunk.openrouter_metadata else { fail Error.Decode }
+    assert meta.strategy == .Some("fallback")
+    assert meta.r#region == .Some("AKL")
+    let attempts = meta.attempts.clone() ?? []
+    assert attempts.len() == 1 && attempts[0].status == .Some(503)
+}

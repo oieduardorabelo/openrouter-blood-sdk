@@ -7,7 +7,7 @@ pub fn main() fails { openrouter.Error, dotenv.Error } {
         }
         let client = openrouter.Client { key }
         let prompt = openrouter.Chat.prompt("openrouter/auto", "Say hello in Portuguese.")
-        client.stream(prompt) { chunk =>
+        let _ = client.stream(prompt) { chunk =>
             for choice in chunk.choices {
                 if choice.delta.content is .Some(text) { std.sys.Stdio.eprintln(text) }
             }

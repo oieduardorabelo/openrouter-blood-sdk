@@ -121,6 +121,23 @@ uint64_t or_http_status(Request *r) {
     return status;
 }
 
+// Write "name:value\n" for each final response header. Return the size needed.
+uint64_t or_http_headers(Request *r, char *out, size_t cap) {
+    size_t used = 0;
+    struct curl_header *h = NULL;
+    while ((h = curl_easy_nextheader(r->easy, CURLH_HEADER, -1, h))) {
+        size_t name = strlen(h->name), value = strlen(h->value), size = name + value + 2;
+        if (used + size <= cap) {
+            memcpy(out + used, h->name, name);
+            out[used + name] = ':';
+            memcpy(out + used + name + 1, h->value, value);
+            out[used + size - 1] = '\n';
+        }
+        used += size;
+    }
+    return used;
+}
+
 uint64_t or_http_format(Request *r) {
     char *type = NULL;
     curl_easy_getinfo(r->easy, CURLINFO_CONTENT_TYPE, &type);
