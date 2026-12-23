@@ -2,11 +2,11 @@
 
 Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270) at commit `2267f31f4af9992714219df43e8d56de28127aa9`. Match HTTP behavior and expose typed Blood calls. Use the Go SDK only as a reference and test oracle. Consumers should need no Go runtime.
 
-**First release** — list models, send a text chat and read streamed chat deltas. Mark this release as partial. Full coverage means all 216 methods across 44 resources in [the operation inventory](operations.csv), including the two pairs sharing routes.
+**First release** — full coverage, tagged `v0.1.0`. Full coverage means all 216 methods across 44 resources in [the operation inventory](operations.csv), including the two pairs sharing routes.
 
 ## Roadmap
 
-**Next up** — Publishing.
+**Next up** — Automate schema updates.
 
 The SDK supports all 216 upstream operations. `Beta.Responses.Send` is an alias of `respond`, and the setup guide is served at two addresses. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
@@ -91,7 +91,7 @@ See the [management guide](management.md). Only `get_current_key` was tested liv
 - [ ] Automate schema updates
 - [x] Run compatibility tests against the Go SDK
 - [x] Cover all 216 upstream operations
-- [ ] Publish the SDK
+- [x] Publish the SDK
 
 ## Source of truth
 
@@ -106,13 +106,12 @@ Each numbered step is a separate change with tests. Split large resource groups 
 
 ### 1. Prove the transport and JSON design
 
-Use the local compiler, verified as Blood 0.0.19 build 54f5e63e. In a temporary directory outside this repo run the following commands.
+Use Blood 0.0.19 build 54f5e63e. In a temporary directory outside this repo run the following commands.
 
 ```sh
-B=/Users/oieduardorabelo/Desktop/blood/.blood/bin/blood
-"$B" new --lib openrouter
+blood new --lib openrouter
 cd openrouter
-"$B" check && "$B" test && "$B" lint
+blood check && blood test && blood lint
 ```
 
 Bring the generated package.blood and lib.blood into the repo root. Keep the existing Git history. Expose the client and resource modules from lib.blood. Keep transport, codecs and generated types separate.
@@ -138,7 +137,7 @@ Test JSON and server-sent events from saved fixtures. Split UTF-8 and CRLF acros
 
 Use a fake clock to test retry delays, deadline and attempt limits. Go chat defaults to backoff on connection errors and 5xx responses. Propose opt-in retries for billable POSTs to limit duplicate charges. Document this difference and provide a Go-compatible setting. Never replay an unreadable body.
 
-Publish runnable examples for all three first-release flows. Make live tests optional and require explicit opt-in for paid calls. Keep credentials out of fixtures and logs.
+Publish runnable examples for listing models, chat and streaming. Make live tests optional and require explicit opt-in for paid calls. Keep credentials out of fixtures and logs.
 
 ### 4. Generate the remaining typed API
 
@@ -149,7 +148,7 @@ First regenerate the models and chat subset and rerun the same fixtures. Expand 
 `tools/generate` does this for 149 calls, mostly management. It writes `generated/` and `tests/http/generated/` from the pinned `tools/generate/openapi.json`. Never edit those by hand.
 
 ```sh
-"$B" build generate.main -o .blood/generate
+blood build generate.main -o .blood/generate
 .blood/generate                  # write the code again
 .blood/generate pin full.json    # first, when the spec changes
 ```
@@ -172,7 +171,7 @@ For each row, capture a Go request with a fake HTTP client and return a syntheti
 `tests/compat` compares both SDKs on this machine only. It needs Go, no key and no network after the first build. A Blood program makes every call to a local server, eight times each. A Go program turns each request back into Go arguments and sends it through the Go SDK. Method, path, query, headers and body must match. Replies are built from the Go types with all fields, few fields and other enum values, and both SDKs must read them.
 
 ```sh
-"$B" build compat.main -o .blood/compat
+blood build compat.main -o .blood/compat
 (cd tests/compat && go build -o ../../.blood/compat-go .)
 .blood/compat-go    # from the repository root, takes a few seconds
 ```

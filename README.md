@@ -1,19 +1,26 @@
 # OpenRouter for Blood
 
-A partial Blood SDK based on [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270). It covers chat, streaming, responses, models, providers, credits, generations, embeddings, rerank, images, audio, video, files and batches. No Go runtime required.
+An unofficial [OpenRouter](https://openrouter.ai) SDK for [Blood](https://blood-lang.org/). It covers all 216 operations of [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270): chat, streaming, responses, models, embeddings, rerank, images, audio, video, files, batches and account management. No Go runtime required.
 
 Tested on macOS with Blood 0.0.19 (54f5e63e) and libcurl 8.7.1. Building requires Clang and libcurl 7.84 or newer with its headers. The native adapter uses POSIX APIs.
 
 [Roadmap](docs/PLAN.md#roadmap) · [Upstream operations](docs/operations.csv)
 
-## Examples
-
-Run [list models](examples/models/main.blood) without a key.
+## Install
 
 ```sh
-B=/Users/oieduardorabelo/Desktop/blood/.blood/bin/blood
-"$B" pkg fetch
-"$B" run models.main
+blood pkg add github:oieduardorabelo/openrouter-blood-sdk@v0.1.0 --name openrouter --allow-ffi
+```
+
+`--allow-ffi` is needed because the SDK calls libcurl.
+
+## Examples
+
+Clone this repo to run them. [List models](examples/models/main.blood) works without a key.
+
+```sh
+blood pkg fetch
+blood run models.main
 ```
 
 For [chat](examples/chat/main.blood) and [streaming](examples/stream/main.blood), create a `.env` file in the repo root. Keep it out of Git.
@@ -25,8 +32,8 @@ OPENROUTER_API_KEY=your-key-here
 The chat examples use [blood-dotenv v0.0.5](https://github.com/oieduardorabelo/blood-dotenv/tree/v0.0.5), pinned in `package.lock`. A shell variable takes priority over the file. Run from the repo root. Each call may cost money.
 
 ```sh
-"$B" run chat.main
-"$B" run stream.main
+blood run chat.main
+blood run stream.main
 ```
 
 More examples. All but `offline` use free models, which can be rate limited.
@@ -42,7 +49,7 @@ More examples. All but `offline` use free models, which can be rate limited.
 
 ## Use the library
 
-See the [example package](examples/chat/package.blood) for a workspace dependency with `allow_ffi: true`. Provide `openrouter.Http` at the application root. The library accepts credentials through `Client.key`. It does not read environment variables.
+Provide `openrouter.Http` at the application root. The library accepts credentials through `Client.key`. It does not read environment variables.
 
 | Method | Input | Output |
 | --- | --- | --- |
@@ -97,7 +104,7 @@ Streaming is synchronous. Return false from the callback to close the connection
 
 The default timeout is 60 seconds for the entire operation. Retries are off by default. Setting `Client.max_retries` above zero enables backoff for HTTP 5xx and selected connection failures, including on billable POSTs. A retry may duplicate a charge. No retries occur after the first stream bytes. This differs from Go's default retry policy.
 
-JSON responses are limited to 128 MiB and SSE events to 16 MiB. HTTP failures expose the status, headers and up to 8 KiB of response text in `Error.Api`. Treat the text and headers as sensitive. Audio, video and file downloads have no size limit, so stop them from the callback if you need one. Other resources are outside this release.
+JSON responses are limited to 128 MiB and SSE events to 16 MiB. HTTP failures expose the status, headers and up to 8 KiB of response text in `Error.Api`. Treat the text and headers as sensitive. Audio, video and file downloads have no size limit, so stop them from the callback if you need one.
 
 Print a readable line with `message()`. It can quote OpenRouter's error text, but never headers or a raw body.
 
@@ -125,9 +132,9 @@ See [response headers and router metadata](docs/chat.md#response-headers-and-rou
 Run from the repository root. The [HTTP tests](tests/http/tests.blood) need OpenSSL 1.1.1 or newer on the PATH. The LibreSSL that ships with macOS does not work. They use a temporary loopback server and fake credentials. No paid requests.
 
 ```sh
-"$B" check
-"$B" test
-"$B" lint
+blood check
+blood test
+blood lint
 ```
 
 ### Optional live checks
@@ -135,7 +142,7 @@ Run from the repository root. The [HTTP tests](tests/http/tests.blood) need Open
 Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The [live driver](tests/live/main.blood) restricts model IDs to free options and sets zero price limits. The exception is `api`, which sends one short chat, embedding and rerank to cheap paid models for under $0.0001 in total. `media` is free. It uploads one small text file and deletes it, then runs one free speech and one free transcription model. `keys` is free and only reads. `responses` costs under $0.0002, `make-image` about $0.024, `make-video` $0.015 and `batch` under $0.0001. Availability and rate limits vary.
 
 ```sh
-"$B" build live.main -o .blood/live
+blood build live.main -o .blood/live
 .blood/live api
 .blood/live media
 .blood/live schema
@@ -156,3 +163,7 @@ Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The 
 .blood/live batch
 .blood/live batch ID
 ```
+
+## Licence
+
+[Apache 2.0](LICENSE), the same as the Go SDK. See [NOTICE](NOTICE) for the parts that come from it.

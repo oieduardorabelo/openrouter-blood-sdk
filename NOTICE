@@ -1,0 +1,12 @@
+OpenRouter for Blood
+Copyright 2026 Eduardo Rabelo
+
+This is an unofficial SDK. It is not made or endorsed by OpenRouter.
+
+It is based on the OpenRouter Go SDK v0.9.270, licensed under Apache 2.0.
+https://github.com/OpenRouterTeam/go-sdk
+
+These files are changed forms of material from that SDK:
+- tools/generate/openapi.json, a reduced copy of its OpenAPI spec as JSON
+- generated/ and tests/http/generated/, Blood code made from that spec
+- docs/operations.csv, a list of its operations
