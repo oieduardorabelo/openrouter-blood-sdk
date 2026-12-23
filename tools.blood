@@ -63,6 +63,8 @@ pub struct ToolDelta { index: u64, id: Option<str>, function: Option<FunctionDel
 /// Keep a separate accumulator for each streamed choice.
 pub struct ToolCalls { priv calls: Vec<ToolCall> = [] }
 
+pub fn ToolCalls.new() -> ToolCalls { ToolCalls {} }
+
 pub fn ToolCalls.push(mut state: ToolCalls, part: ToolDelta) fails { Error } {
     let i = part.index
     if i > state.calls.len() { fail .Decode }

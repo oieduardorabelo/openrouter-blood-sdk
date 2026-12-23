@@ -21,6 +21,34 @@ class Handler(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         expected = {"model": "test/model", "stream": False,
                     "messages": [{"role": "user", "content": "Name the third planet from the Sun."}]}
+        if self.path == "/media/chat/completions":
+            if payload != {
+                "models": ["test/vision", "test/backup"],
+                "provider": {"only": ["test"], "require_parameters": True},
+                "reasoning": {"effort": "low"},
+                "stream": True, "stream_options": {"include_usage": True},
+                "messages": [{"role": "user", "content": [
+                    {"type": "text", "text": "Describe"},
+                    {"type": "image_url", "image_url": {"url": "https://example.org/photo.png"}},
+                ]}],
+                "tools": [{"type": "function", "function": {
+                    "name": "lookup", "description": "Look up a planet", "parameters": {"type": "object"}
+                }}],
+            }:
+                return self.reply(b"{}", 400)
+            events = []
+            for part in [
+                {"index": 0, "id": "call_1", "type": "function",
+                 "function": {"name": "lookup", "arguments": '{"name":'}},
+                {"index": 0, "function": {"arguments": '"Earth"}'}},
+            ]:
+                events.append({"choices": [{"index": 0, "delta": {"tool_calls": [part]}}]})
+            for count in [1, 2]:
+                events.append({"choices": [], "usage": {
+                    "prompt_tokens": 9, "completion_tokens": count, "total_tokens": 9 + count, "cost": 0.25
+                }})
+            data = "".join(f"data: {json.dumps(event)}\n\n" for event in events)
+            return self.reply((data + "data: [DONE]\n\n").encode(), mime="text/event-stream")
         if self.path == "/conversation/chat/completions":
             expected["messages"].insert(0, {"role": "system", "content": "Use one word."})
             if payload.get("stream") is True:
@@ -111,6 +139,10 @@ class SDK(unittest.TestCase):
         result = self.call("/cut", mode="stream")
         self.assertGreater(result.returncode, 0)
         self.assertIn(b"one", result.stderr)
+
+    def test_media_and_streamed_tools(self):
+        result = self.call("/media", mode="media")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_conversation(self):
         result = self.call("/conversation", mode="conversation")
