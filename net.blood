@@ -22,7 +22,7 @@ pub layer Http: Transport needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.
         let method: http.Method = match request.method { .Get => .Get, .Post => .Post, .Put => .Put, .Patch => .Patch, .Delete => .Delete }
         let headers = http.ClientHeaders.new()
         try {
-            headers.append("User-Agent", "openrouter-blood/0.2")?
+            headers.append("User-Agent", "openrouter-blood")?
             for item in request.headers.items { headers.append(item.name, item.value)? }
         } catch { _ => fail .InvalidConfig }
         let call = http.ClientRequest {

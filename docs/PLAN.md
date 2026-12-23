@@ -2,7 +2,7 @@
 
 Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270) at commit `2267f31f4af9992714219df43e8d56de28127aa9`. Match HTTP behavior and expose typed Blood calls. Use the Go SDK only as a reference and test oracle. Consumers should need no Go runtime.
 
-**First release** — full coverage, tagged `v0.1.0`. Full coverage means all 216 methods across 44 resources in [the operation inventory](operations.csv), including the two pairs sharing routes.
+**First release** — full coverage, tagged `v0.0.1`. Full coverage means all 216 methods across 44 resources in [the operation inventory](operations.csv), including the two pairs sharing routes.
 
 ## Roadmap
 
@@ -13,7 +13,7 @@ The SDK supports all 216 upstream operations. `Beta.Responses.Send` is an alias 
 ### Phase 1 — Foundation
 
 - [x] Blood package setup
-- [x] HTTP transport, on Blood's `http` package since v0.2.0
+- [x] HTTP transport, on Blood's `http` package
 - [x] Bearer authentication
 - [x] Error handling
 - [x] Timeouts and opt-in retries
@@ -117,7 +117,7 @@ blood check && blood test && blood lint
 Bring the generated package.blood and lib.blood into the repo root. Keep the existing Git history. Expose the client and resource modules from lib.blood. Keep transport, codecs and generated types separate.
 
 - Define a Blood service for sending requests and reading bounded byte chunks. Inject a fake for tests. A response owns its stream and closes it on completion, cancellation or error.
-- Use Blood's `http` and `http.tls` packages, so the SDK has no native code. HTTP and TLS are tested there, not here. Blood calls its TLS unaudited, so the README warns about it. v0.1.0 used libcurl.
+- Use Blood's `http` and `http.tls` packages, so the SDK has no native code. HTTP and TLS are tested there, not here. Blood calls its TLS unaudited, so the README warns about it.
 - Prove that a local server can deliver a first chunk while the connection stays open. Test cancellation, timeout, invalid certificates and cleanup. Reject a transport that buffers the whole stream.
 - Try `@derive(std.Json)` on a simple model and `std.json.Cursor` on a union. Round-trip absent, null and present fields separately. Preserve unknown enum strings. Write explicit codecs where derivation loses information.
 

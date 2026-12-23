@@ -5,7 +5,7 @@ An unofficial [OpenRouter](https://openrouter.ai) SDK for [Blood](https://blood-
 Written only in Blood. HTTPS comes from Blood's own `http` and `http.tls` packages. Tested on macOS with Blood 0.0.19 (54f5e63e).
 
 > [!WARNING]
-> Blood calls its TLS code early, unaudited and not for production. Your API key goes through it. For libcurl instead, use [v0.1.0](https://github.com/oieduardorabelo/openrouter-blood-sdk/tree/v0.1.0) or a [custom transport](#custom-transport).
+> Blood calls its TLS code early, unaudited and not for production. Your API key goes through it. To use something else, write a [custom transport](#custom-transport).
 
 [Roadmap](docs/PLAN.md#roadmap) · [Upstream operations](docs/operations.csv)
 
@@ -26,7 +26,7 @@ First add these grants to your `package.blood`, or to `workspace.blood` if you h
 Then add the SDK.
 
 ```sh
-blood pkg add github:oieduardorabelo/openrouter-blood-sdk@v0.2.0 --name openrouter --caps Clock,Fs,Net,Process,Random,Scheduler
+blood pkg add github:oieduardorabelo/openrouter-blood-sdk@v0.0.1 --name openrouter --caps Clock,Fs,Net,Process,Random,Scheduler
 ```
 
 ## Examples
