@@ -1,3 +1,4 @@
+/// Unofficial OpenRouter SDK: chat, streaming, responses, embeddings, images, audio, video, files and batches.
 Package {
     name: "openrouter"
     version: "0.0.2"
