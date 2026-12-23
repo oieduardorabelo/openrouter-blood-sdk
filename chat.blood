@@ -6,6 +6,9 @@ pub struct Message { role: str, content: str }
 pub struct Chat {
     model: str
     messages: Vec<Message>
+    fallbacks: Vec<str> = []
+    provider: Option<Provider> = .None
+    reasoning: Option<Reasoning> = .None
     metadata: str = ""
     temperature: Option<f64> = .None
     max_tokens: Option<u64> = .None
@@ -46,7 +49,10 @@ pub fn Chat.assistant(mut chat: Chat, text: str) {
 
 @derive(std.Json)
 priv struct Payload {
-    model: str
+    @std.Json(omit_empty) model: str
+    @std.Json(omit_empty) models: Vec<str>
+    @std.Json(omit_empty) provider: Option<Provider>
+    @std.Json(omit_empty) reasoning: Option<Reasoning>
     messages: Vec<Message>
     stream: bool
     @std.Json(omit_empty) temperature: Option<f64>
@@ -62,8 +68,12 @@ priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
     if chat.temperature is .Some(t) && !(t >= 0.0 && t <= 2.0) { fail .InvalidConfig }
     if chat.top_p is .Some(p) && !(p >= 0.0 && p <= 1.0) { fail .InvalidConfig }
     if chat.max_tokens is .Some(0) || chat.stop.len() > 4 { fail .InvalidConfig }
+    let models = model_order(chat)?
     std.json.encode(Payload {
-        model: chat.model.clone()
+        model: if models.is_empty() { chat.model.clone() } else { "" }
+        models
+        provider: chat.provider.clone()
+        reasoning: chat.reasoning.clone()
         messages: chat.messages.clone()
         stream
         temperature: chat.temperature

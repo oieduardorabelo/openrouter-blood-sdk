@@ -1,0 +1,65 @@
+namespace openrouter
+
+@derive(std.Json)
+pub struct Reasoning {
+    @std.Json(omit_empty) effort: Option<str> = .None
+    @std.Json(omit_empty) max_tokens: Option<u64> = .None
+    @std.Json(omit_empty) enabled: Option<bool> = .None
+    @std.Json(omit_empty) exclude: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct Provider {
+    @std.Json(omit_empty) order: Vec<str> = []
+    @std.Json(omit_empty) only: Vec<str> = []
+    @std.Json(omit_empty) ignore: Vec<str> = []
+    @std.Json(omit_empty) allow_fallbacks: Option<bool> = .None
+    @std.Json(omit_empty) require_parameters: Option<bool> = .None
+    @std.Json(omit_empty) zdr: Option<bool> = .None
+    @std.Json(omit_empty) sort: Option<str> = .None
+}
+
+priv fn model_order(chat: Chat) -> Vec<str> fails { Error } {
+    if chat.model.trim().is_empty() { fail .InvalidConfig }
+    if chat.reasoning is .Some(r) {
+        if r.max_tokens.is_some() && r.effort.is_some() { fail .InvalidConfig }
+        if r.effort is .Some(e) {
+            let levels: Vec<str> = ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+            if !levels.contains(e) { fail .InvalidConfig }
+        }
+    }
+    let models = Vec.new<str>()
+    if !chat.fallbacks.is_empty() {
+        models.push(chat.model.clone())
+        for model in chat.fallbacks {
+            if model.trim().is_empty() || models.contains(model) { fail .InvalidConfig }
+            models.push(model.clone())
+        }
+    }
+    models
+}
+
+test "fallback order and explicit false flags" {
+    let chat = Chat.prompt("first", "Hello")
+    chat.reasoning = .Some(Reasoning { enabled: .Some(false) })
+    chat.provider = .Some(Provider { order: ["alpha", "beta"], allow_fallbacks: .Some(false) })
+    chat.fallbacks = ["second", "third"]
+    for stream in [true, false] {
+        let body = payload(chat, stream)?
+        assert body.contains("\"models\":[\"first\",\"second\",\"third\"]")
+        assert !body.contains("\"model\":")
+        assert body.contains("\"enabled\":false")
+        assert body.contains("\"allow_fallbacks\":false")
+        assert body.contains("\"order\":[\"alpha\",\"beta\"]")
+    }
+    chat.fallbacks = ["first"]
+    let result = try payload(chat, false)
+    assert result is .Err(.InvalidConfig)
+}
+
+test "reasoning effort conflicts with token budget" {
+    let chat = Chat.prompt("test", "Hello")
+    chat.reasoning = .Some(Reasoning { effort: .Some("low"), max_tokens: .Some(100) })
+    let result = try payload(chat, true)
+    assert result is .Err(.InvalidConfig)
+}
