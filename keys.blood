@@ -1,0 +1,243 @@
+namespace openrouter
+
+/// One field in an update.
+@derive(Copy)
+pub enum Change<T> {
+    Keep
+    /// Remove the current value.
+    Clear
+    Set { value: T }
+}
+
+/// Left out of the JSON for `Keep`, null for `Clear`.
+priv fn change_json<T: std.Json + std.Clone>(change: Change<T>) -> Option<Option<T>> {
+    match change {
+        .Keep => .None,
+        .Clear => .Some(.None),
+        .Set { value } => .Some(.Some(value.clone()))
+    }
+}
+
+/// How often a spending limit starts again.
+@std.Json(rename_all: "snake_case")
+@derive(std.Json, Copy)
+pub enum LimitReset { Daily, Weekly, Monthly }
+
+@derive(std.Json)
+pub struct KeyTag { key: str, value: Option<str> = .None }
+
+/// An API key without its secret. Amounts are US dollars. Times are ISO 8601.
+@derive(std.Json)
+pub struct ApiKey {
+    /// Identifies the key in `get_key`, `update_key` and `delete_key`.
+    hash: str
+    name: str
+    /// Shortened form of the secret, safe to show.
+    label: str
+    disabled: bool
+    workspace_id: str
+    creator_user_id: Option<str>
+    external_user: Option<str>
+    tags: Vec<KeyTag>
+    /// `None` when there is no limit.
+    limit: Option<f64>
+    limit_remaining: Option<f64>
+    limit_reset: Option<str>
+    include_byok_in_limit: bool
+    usage: f64
+    usage_daily: f64
+    usage_weekly: f64
+    usage_monthly: f64
+    byok_usage: f64
+    byok_usage_daily: f64
+    byok_usage_weekly: f64
+    byok_usage_monthly: f64
+    created_at: str
+    updated_at: Option<str>
+    last_used_at: Option<str>
+    expires_at: Option<str>
+}
+
+pub struct KeyFilters {
+    include_disabled: bool = false
+    include_expired: bool = false
+    /// Skip this many keys, to read the next page.
+    offset: Option<u64> = .None
+    workspace_id: str = ""
+    /// "team" for any value of that tag, or "team:billing".
+    tag: str = ""
+    creator_user_id: str = ""
+}
+
+/// All calls on keys need a management key, except `get_current_key`. Without `workspace_id` this lists one workspace, usually the default one.
+pub fn Client.list_keys(c: Client, filters: KeyFilters) -> Vec<ApiKey> needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "keys"
+    if filters.include_disabled { param(mut path, "include_disabled", "true") }
+    if filters.include_expired { param(mut path, "include_expired", "true") }
+    if filters.offset is .Some(n) { param(mut path, "offset", "$n") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    param(mut path, "tag", filters.tag)
+    param(mut path, "creator_user_id", filters.creator_user_id)
+    fetch<Vec<ApiKey>>(c, path, "")?
+}
+
+pub fn Client.get_key(c: Client, hash: str) -> ApiKey needs { Transport, std.sys.Clock } fails { Error } {
+    fetch<ApiKey>(c, "keys/${segment(hash)?}", "")?
+}
+
+@derive(std.Json)
+priv struct ExternalOwner { user: str }
+
+pub struct KeyRequest {
+    name: str
+    /// US dollars. No limit when `None`.
+    limit: Option<f64> = .None
+    limit_reset: Option<LimitReset> = .None
+    /// Count spending on your own provider keys too.
+    include_byok_in_limit: Option<bool> = .None
+    /// ISO 8601 in UTC, such as "2027-12-31T23:59:59Z". Cannot be changed later.
+    expires_at: str = ""
+    workspace_id: str = ""
+    /// The organization member who owns the key. Empty for a key owned by the workspace.
+    creator_user_id: str = ""
+    /// Your own ID for the person who will use the key.
+    external_user: str = ""
+    tags: Vec<KeyTag> = []
+}
+
+@derive(std.Json)
+priv struct KeyPayload {
+    name: str
+    @std.Json(omit_empty) limit: Option<f64>
+    @std.Json(omit_empty) limit_reset: Option<LimitReset>
+    @std.Json(omit_empty) include_byok_in_limit: Option<bool>
+    @std.Json(omit_empty) expires_at: str
+    @std.Json(omit_empty) workspace_id: str
+    @std.Json(omit_empty) creator_user_id: str
+    @std.Json(omit_empty) external: Option<ExternalOwner>
+    @std.Json(omit_empty) tags: Vec<KeyTag>
+}
+
+/// `secret` is the key itself. OpenRouter shows it only once, so store it safely and keep it out of logs.
+@derive(std.Json)
+pub struct NewKey { @std.Json(rename: "key") secret: str, @std.Json(rename: "data") info: ApiKey }
+
+/// OpenRouter takes 0, or at least 0.000001 and less than 1000000.
+priv fn check_limit(limit: f64) fails { Error } {
+    if limit != 0.0 && !(limit >= 0.000001 && limit < 1000000.0) { fail .InvalidConfig }
+}
+
+/// Never retried, because a retry could leave a second key behind.
+pub fn Client.create_key(c: Client, request: KeyRequest) -> NewKey needs { Transport, std.sys.Clock } fails { Error } {
+    if request.name.trim().is_empty() { fail .InvalidConfig }
+    if request.limit is .Some(limit) { check_limit(limit)? }
+    let external: Option<ExternalOwner> = if request.external_user.is_empty() { .None } else { .Some(ExternalOwner { user: request.external_user.clone() }) }
+    let body = std.json.encode(KeyPayload {
+        name: request.name.clone()
+        limit: request.limit
+        limit_reset: request.limit_reset
+        include_byok_in_limit: request.include_byok_in_limit
+        expires_at: request.expires_at.clone()
+        workspace_id: request.workspace_id.clone()
+        creator_user_id: request.creator_user_id.clone()
+        external
+        tags: request.tags.clone()
+    })
+    parse<NewKey>(send(without_retries(c), "keys", body)?.text)?
+}
+
+/// Only the fields you set change.
+pub struct KeyUpdate {
+    name: str = ""
+    disabled: Option<bool> = .None
+    /// `Clear` removes the limit.
+    limit: Change<f64> = .Keep
+    /// `Clear` makes the limit a lifetime total.
+    limit_reset: Change<LimitReset> = .Keep
+    include_byok_in_limit: Option<bool> = .None
+    /// Replaces all tags. An empty list removes them.
+    tags: Option<Vec<KeyTag>> = .None
+    /// Moves the key to another workspace.
+    workspace_id: str = ""
+}
+
+@derive(std.Json)
+priv struct KeyUpdatePayload {
+    @std.Json(omit_empty) name: str
+    @std.Json(omit_empty) disabled: Option<bool>
+    @std.Json(omit_empty) limit: Option<Option<f64>>
+    @std.Json(omit_empty) limit_reset: Option<Option<LimitReset>>
+    @std.Json(omit_empty) include_byok_in_limit: Option<bool>
+    @std.Json(omit_empty) tags: Option<Vec<KeyTag>>
+    @std.Json(omit_empty) workspace_id: str
+}
+
+/// A change can take up to 5 minutes to reach every server.
+pub fn Client.update_key(c: Client, hash: str, update: KeyUpdate) -> ApiKey needs { Transport, std.sys.Clock } fails { Error } {
+    if update.limit is .Set { value } { check_limit(value)? }
+    let body = std.json.encode(KeyUpdatePayload {
+        name: update.name.clone()
+        disabled: update.disabled
+        limit: change_json(update.limit)
+        limit_reset: change_json(update.limit_reset)
+        include_byok_in_limit: update.include_byok_in_limit
+        tags: update.tags.clone()
+        workspace_id: update.workspace_id.clone()
+    })
+    if body == "{}" { fail .InvalidConfig }
+    let received = perform(c, Call { method: .Patch, path: "keys/${segment(hash)?}", body: std.bytes.of_str(body) })?
+    parse<Data<ApiKey>>(received.text)?.data.clone()
+}
+
+/// Cannot be undone. The key can keep working for up to 5 minutes.
+pub fn Client.delete_key(c: Client, hash: str) needs { Transport, std.sys.Clock } fails { Error } {
+    let _ = perform(c, Call { method: .Delete, path: "keys/${segment(hash)?}" })?
+}
+
+/// One spending limit that applies to the current key. Amounts are US dollars.
+@derive(std.Json)
+pub struct KeyBudget {
+    /// Where the limit comes from, such as "key_limit" or "workspace".
+    scope: str
+    limit_usd: f64
+    spend_usd: f64
+    remaining_usd: f64
+    reset_interval: Option<str>
+    resets_at: Option<str>
+    include_byok: bool
+    budget_id: Option<str>
+    guardrail_id: Option<str>
+}
+
+@derive(std.Json, Copy)
+pub struct FreeRequests { limit: u64, remaining: u64, used: u64 }
+
+/// The key this client uses.
+@derive(std.Json)
+pub struct CurrentKey {
+    label: str
+    is_free_tier: bool
+    is_management_key: bool
+    workspace_id: Option<str>
+    organization_id: Option<str>
+    creator_user_id: Option<str>
+    limit: Option<f64>
+    limit_remaining: Option<f64>
+    limit_reset: Option<str>
+    include_byok_in_limit: bool
+    usage: f64
+    usage_daily: f64
+    usage_weekly: f64
+    usage_monthly: f64
+    expires_at: Option<str>
+    /// Free model requests today.
+    free_model_daily_requests: Option<FreeRequests>
+    budgets: Option<Vec<KeyBudget>>
+    /// The budget that will stop requests first.
+    effective_budget: Option<KeyBudget>
+}
+
+/// Works with any key.
+pub fn Client.get_current_key(c: Client) -> CurrentKey needs { Transport, std.sys.Clock } fails { Error } {
+    fetch<CurrentKey>(c, "key", "")?
+}

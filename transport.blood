@@ -10,10 +10,10 @@ pub struct Client {
 }
 
 @derive(Copy)
-pub enum Method { Get, Post, Delete }
+pub enum Method { Get, Post, Patch, Delete }
 
 pub fn Method.name(method: Method) -> str {
-    match method { .Get => "GET", .Post => "POST", .Delete => "DELETE" }
+    match method { .Get => "GET", .Post => "POST", .Patch => "PATCH", .Delete => "DELETE" }
 }
 
 /// One HTTP attempt. Headers include the API key.

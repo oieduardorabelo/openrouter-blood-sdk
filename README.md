@@ -50,7 +50,7 @@ See the [example package](examples/chat/package.blood) for a workspace dependenc
 | `client.chat(chat)?` | `Chat` with a model and a list of text messages | `Completion` with choices, optional text, reasoning, finish reasons and usage |
 | `client.stream(chat) { chunk => true }?` | Same chat plus a callback | Calls the callback for each JSON event, including usage-only events. Returns the response `Headers` |
 
-See [other endpoints](docs/api.md) for models, providers, credits, generations, embeddings and rerank. See the [Responses API](docs/responses.md) guide. See [media, files and batches](docs/media.md) for images, speech, transcription, video, uploads and batches.
+See [other endpoints](docs/api.md) for models, providers, credits, generations, embeddings and rerank. See the [Responses API](docs/responses.md) guide. See [management calls](docs/management.md) for API keys. See [media, files and batches](docs/media.md) for images, speech, transcription, video, uploads and batches.
 
 Set `limit` and `offset` to `.None` to omit pagination, for example with category filters. Defaults are 500 and 0. Set `Client.title`, `Client.referer` and `Chat.metadata` for optional OpenRouter headers.
 
@@ -132,7 +132,7 @@ Run from the repository root. The [HTTP tests](tests/http/tests.blood) need Open
 
 ### Optional live checks
 
-Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The [live driver](tests/live/main.blood) restricts model IDs to free options and sets zero price limits. The exception is `api`, which sends one short chat, embedding and rerank to cheap paid models for under $0.0001 in total. `media` is free. It uploads one small text file and deletes it, then runs one free speech and one free transcription model. `responses` costs under $0.0002, `make-image` about $0.024, `make-video` $0.015 and `batch` under $0.0001. Availability and rate limits vary.
+Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The [live driver](tests/live/main.blood) restricts model IDs to free options and sets zero price limits. The exception is `api`, which sends one short chat, embedding and rerank to cheap paid models for under $0.0001 in total. `media` is free. It uploads one small text file and deletes it, then runs one free speech and one free transcription model. `keys` is free and only reads. `responses` costs under $0.0002, `make-image` about $0.024, `make-video` $0.015 and `batch` under $0.0001. Availability and rate limits vary.
 
 ```sh
 "$B" build live.main -o .blood/live
@@ -150,6 +150,7 @@ Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The 
 .blood/live generation ID
 .blood/live feedback ID
 .blood/live responses
+.blood/live keys
 .blood/live make-image
 .blood/live make-video FRAME.png
 .blood/live batch

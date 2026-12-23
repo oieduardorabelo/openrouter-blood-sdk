@@ -1,0 +1,16 @@
+namespace live
+
+/// Reads only. Prints no names, labels or amounts.
+priv fn check_keys(client: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let current = client.get_current_key()?
+    std.sys.Stdio.eprintln("current key passed, management key: ${current.is_management_key}")
+    match (try client.list_keys(openrouter.KeyFilters { include_disabled: true })) {
+        .Ok(keys) => {
+            std.sys.Stdio.eprintln("key list passed")
+            if keys.is_empty() { return }
+            if client.get_key(keys[0].hash)?.hash != keys[0].hash { fail .Decode }
+            std.sys.Stdio.eprintln("one key passed")
+        },
+        .Err(e) => skip("key list", e)?
+    }
+}

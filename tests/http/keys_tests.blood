@@ -1,0 +1,86 @@
+namespace http_tests
+
+const KEY: str = r#"{"hash":"h1","name":"App","label":"sk-or-v1-0e6...1c9","disabled":false,"workspace_id":"w1","creator_user_id":null,"external_user":null,"tags":[{"key":"team","value":null}],"limit":5,"limit_remaining":4.5,"limit_reset":"monthly","include_byok_in_limit":false,"usage":0.5,"usage_daily":0,"usage_weekly":0,"usage_monthly":0.5,"byok_usage":0,"byok_usage_daily":0,"byok_usage_weekly":0,"byok_usage_monthly":0,"created_at":"2026-12-23","updated_at":null,"last_used_at":null}"#
+
+test "list, read and delete keys" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET keys", "{\"data\":[]}") } { assert c.list_keys(openrouter.KeyFilters {})?.is_empty() }
+    provide { std.sys.Clock.Test, Canned("GET keys?include_disabled=true&include_expired=true&offset=100&workspace_id=w1&tag=team%3Abilling&creator_user_id=u1", "{\"data\":[$KEY]}") } {
+        let keys = c.list_keys(openrouter.KeyFilters {
+            include_disabled: true, include_expired: true, offset: .Some(100), workspace_id: "w1", tag: "team:billing", creator_user_id: "u1"
+        })?
+        assert keys[0].limit == .Some(5.0) && keys[0].tags[0].key == "team" && keys[0].expires_at.is_none()
+    }
+    provide { std.sys.Clock.Test, Canned("GET keys/h1", "{\"data\":$KEY}") } {
+        assert c.get_key("h1")?.limit_reset == .Some("monthly")
+        assert (try c.get_key("..")) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("DELETE keys/h1", r#"{"deleted":true,"propagation_seconds":300}"#) } {
+        c.delete_key("h1")?
+        assert (try c.delete_key("")) is .Err(.InvalidConfig)
+    }
+}
+
+test "create a key" {
+    let c = openrouter.Client { max_retries: 3 }
+    let request = openrouter.KeyRequest {
+        name: "App", limit: .Some(5.0), limit_reset: .Some(.Monthly), expires_at: "2027-12-31T23:59:59Z"
+        external_user: "u9", tags: [openrouter.KeyTag { key: "team" }]
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST keys {"name":"App","limit":5.0,"limit_reset":"monthly","expires_at":"2027-12-31T23:59:59Z","external":{"user":"u9"},"tags":[{"key":"team","value":null}]}"#, "{\"data\":$KEY,\"key\":\"secret\"}") } {
+        let created = c.create_key(request)?
+        assert created.secret == "secret" && created.info.hash == "h1"
+        assert (try c.create_key(openrouter.KeyRequest { name: " " })) is .Err(.InvalidConfig)
+        for limit in [-1.0f64, 0.0000001, 1000000.0] {
+            assert (try c.create_key(openrouter.KeyRequest { name: "a", limit: .Some(limit) })) is .Err(.InvalidConfig)
+        }
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST keys {"name":"a","limit":0.0}"#, "{\"data\":$KEY,\"key\":\"secret\"}") } {
+        assert c.create_key(openrouter.KeyRequest { name: "a", limit: .Some(0.0) })?.info.name == "App"
+    }
+    provide { std.sys.Clock.Test, Counted(503, "X-Test", "1", "{}") } {
+        assert (try c.create_key(request)) is .Err(.Api { headers, .. }) && headers.get("x-calls") == .Some("1")
+    }
+}
+
+test "an update keeps, clears or sets each field" {
+    let c = openrouter.Client {}
+    let reply = "{\"data\":$KEY}"
+    provide { std.sys.Clock.Test, Canned(r#"PATCH keys/h1 {"limit":null,"limit_reset":null,"tags":[]}"#, reply) } {
+        assert c.update_key("h1", openrouter.KeyUpdate { limit: .Clear, limit_reset: .Clear, tags: .Some([]) })?.hash == "h1"
+    }
+    provide { std.sys.Clock.Test, Canned(r#"PATCH keys/h1 {"name":"New","disabled":false,"limit":0.0,"limit_reset":"weekly"}"#, reply) } {
+        let update = openrouter.KeyUpdate { name: "New", disabled: .Some(false), limit: .Set { value: 0.0 }, limit_reset: .Set { value: .Weekly } }
+        assert c.update_key("h1", update)?.name == "App"
+        assert (try c.update_key("h1", openrouter.KeyUpdate {})) is .Err(.InvalidConfig)
+        assert (try c.update_key("h1", openrouter.KeyUpdate { limit: .Set { value: -1.0 } })) is .Err(.InvalidConfig)
+    }
+}
+
+test "PATCH with libcurl" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        scope {
+            let server = fork { serve(listener, [reply(200, JSON, "{\"data\":$KEY}")])? }
+            let result = try c.update_key("h1", openrouter.KeyUpdate { disabled: .Some(true) })
+            let seen = std.tasks.Task.join(move server)?
+            assert result?.hash == "h1"
+            assert seen[0].head.starts_with("PATCH /api/v1/keys/h1 HTTP/1.1\r\n")
+            assert seen[0].head.contains("\r\nContent-Type: application/json\r\n")
+            assert std.text.from_utf8_lossy(seen[0].body) == r#"{"disabled":true}"#
+        }
+    }
+}
+
+test "current key" {
+    let c = openrouter.Client {}
+    let budget = r#"{"scope":"key_limit","limit_usd":5,"spend_usd":1,"remaining_usd":4,"reset_interval":"daily","resets_at":null,"include_byok":false,"budget_id":null,"guardrail_id":null}"#
+    provide { std.sys.Clock.Test, Canned("GET key", "{\"data\":{\"label\":\"sk\",\"is_free_tier\":false,\"is_management_key\":true,\"workspace_id\":\"w1\",\"limit\":null,\"include_byok_in_limit\":false,\"usage\":1,\"usage_daily\":1,\"usage_weekly\":1,\"usage_monthly\":1,\"free_model_daily_requests\":{\"limit\":50,\"remaining\":49,\"used\":1},\"budgets\":[$budget],\"effective_budget\":$budget}}") } {
+        let key = c.get_current_key()?
+        assert key.is_management_key && key.limit.is_none()
+        assert key.effective_budget is .Some(found) && found.remaining_usd == 4.0
+        assert key.free_model_daily_requests is .Some(free) && free.remaining == 49
+    }
+}

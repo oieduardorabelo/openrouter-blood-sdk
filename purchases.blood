@@ -58,9 +58,7 @@ pub fn Client.buy_credits(c: Client, request: PurchaseRequest) -> PurchaseStep n
     let key = request.idempotency_key.len()
     if !valid_amount(request.credit_amount_usd) || key == 0 || key > 255 { fail .InvalidConfig }
     if !request.payment.is_empty() && !request.payment.starts_with("Payment ") { fail .InvalidConfig }
-    let once = c.clone()
-    once.max_retries = 0
-    let result = try perform(once, Call {
+    let result = try perform(without_retries(c), Call {
         method: .Post, path: "credits/purchases"
         body: std.bytes.of_str(std.json.encode(PurchasePayload { credit_amount_usd: request.credit_amount_usd.clone() }))
         idempotency_key: request.idempotency_key.clone(), payment: request.payment.clone()

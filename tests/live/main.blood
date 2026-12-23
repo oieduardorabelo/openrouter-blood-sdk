@@ -12,13 +12,14 @@ pub fn main() fails { openrouter.Error, dotenv.Error } {
         let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else { fail openrouter.Error.InvalidConfig }
         let client = openrouter.Client { key }
         let mode = std.sys.Env.arg(0) ?? "schema"
-        let direct: Vec<str> = ["api", "media", "generation", "feedback", "make-image", "make-video", "batch", "responses"]
+        let direct: Vec<str> = ["api", "media", "generation", "feedback", "make-image", "make-video", "batch", "responses", "keys"]
         if direct.contains(mode) {
             let id = std.sys.Env.arg(1) ?? ""
             let result = if mode == "api" { try check_api(client) }
                 else if mode == "media" { try check_media(client) }
                 else if mode == "make-image" { try check_image_generation(client) }
                 else if mode == "make-video" { try check_video(client, id) }
+                else if mode == "keys" { try check_keys(client) }
                 else if mode == "responses" { try check_responses(client) }
                 else if mode == "batch" { try check_batch(client, id) }
                 else if mode == "generation" { try check_generation(client, id) }

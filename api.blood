@@ -24,6 +24,13 @@ priv fn fetch<T: std.Json + std.Clone>(c: Client, path: str, body: str) -> T nee
     wrapped.data.clone()
 }
 
+/// For calls where a second attempt could do harm.
+priv fn without_retries(c: Client) -> Client {
+    let once = c.clone()
+    once.max_retries = 0
+    once
+}
+
 priv fn encode(mut out: str, value: str) {
     let hex = "0123456789ABCDEF"
     for i in 0..value.len() {

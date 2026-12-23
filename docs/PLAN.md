@@ -6,9 +6,9 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 ## Roadmap
 
-**Next up** — Phase 6, starting with API keys.
+**Next up** — Workspaces and organizations.
 
-The SDK supports 43 of 216 upstream operations. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
+The SDK supports 49 of 216 upstream operations. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
 ### Phase 1 — Foundation
 
@@ -74,7 +74,7 @@ See the [media guide](media.md) for examples and gaps.
 
 ### Phase 6 — Management APIs
 
-- [ ] API keys
+- [x] API keys
 - [ ] OAuth
 - [ ] Organizations
 - [ ] Workspaces
@@ -82,6 +82,8 @@ See the [media guide](media.md) for examples and gaps.
 - [ ] Analytics
 - [ ] Presets
 - [ ] Remaining management resources
+
+See the [management guide](management.md). Only `get_current_key` was tested live. The other key calls need a management key and were tested against fakes.
 
 ### Phase 7 — Full SDK parity
 
