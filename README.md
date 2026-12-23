@@ -20,7 +20,7 @@ For [chat](examples/chat/main.blood) and [streaming](examples/stream/main.blood)
 OPENROUTER_API_KEY=your-key-here
 ```
 
-The chat examples use [blood-dotenv v0.1.0](https://github.com/oieduardorabelo/blood-dotenv/tree/v0.1.0), pinned in `package.lock`. A shell variable takes priority over the file. Run from the repo root. Each call may cost money.
+The chat examples use [blood-dotenv v0.0.5](https://github.com/oieduardorabelo/blood-dotenv/tree/v0.0.5), pinned in `package.lock`. A shell variable takes priority over the file. Run from the repo root. Each call may cost money.
 
 ```sh
 "$B" run chat.main

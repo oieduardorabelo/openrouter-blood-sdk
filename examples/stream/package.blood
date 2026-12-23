@@ -3,7 +3,7 @@ Package {
     version: "0.1.0"
     entry: "stream.main"
     deps: [
-        Dep { name: "dotenv", source: .Git { url: "https://github.com/oieduardorabelo/blood-dotenv.git", tag: "v0.1.0" }, caps: [.Env, .Fs] }
+        Dep { name: "dotenv", source: .Git { url: "https://github.com/oieduardorabelo/blood-dotenv.git", tag: "v0.0.5" }, caps: [.Env, .Fs] }
         Dep { name: "openrouter", source: .Path { path: "../.." }, allow_ffi: true }
     ]
 }
