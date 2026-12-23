@@ -1,6 +1,6 @@
 # OpenRouter for Blood
 
-A partial Blood SDK based on [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270). It covers chat, streaming, models, providers, credits, generations, embeddings, rerank, images, audio, video, files and batches. No Go runtime required.
+A partial Blood SDK based on [OpenRouter Go v0.9.270](https://github.com/OpenRouterTeam/go-sdk/tree/v0.9.270). It covers chat, streaming, responses, models, providers, credits, generations, embeddings, rerank, images, audio, video, files and batches. No Go runtime required.
 
 Tested on macOS with Blood 0.0.19 (54f5e63e) and libcurl 8.7.1. Building requires Clang and libcurl 7.84 or newer with its headers. The native adapter uses POSIX APIs.
 
@@ -50,7 +50,7 @@ See the [example package](examples/chat/package.blood) for a workspace dependenc
 | `client.chat(chat)?` | `Chat` with a model and a list of text messages | `Completion` with choices, optional text, reasoning, finish reasons and usage |
 | `client.stream(chat) { chunk => true }?` | Same chat plus a callback | Calls the callback for each JSON event, including usage-only events. Returns the response `Headers` |
 
-See [other endpoints](docs/api.md) for models, providers, credits, generations, embeddings and rerank. See [media, files and batches](docs/media.md) for images, speech, transcription, video, uploads and batches.
+See [other endpoints](docs/api.md) for models, providers, credits, generations, embeddings and rerank. See the [Responses API](docs/responses.md) guide. See [media, files and batches](docs/media.md) for images, speech, transcription, video, uploads and batches.
 
 Set `limit` and `offset` to `.None` to omit pagination, for example with category filters. Defaults are 500 and 0. Set `Client.title`, `Client.referer` and `Chat.metadata` for optional OpenRouter headers.
 
@@ -93,11 +93,11 @@ Temperature accepts 0–2 and top-p accepts 0–1. Set a positive token limit an
 
 ### Streaming and errors
 
-Streaming is synchronous. Return false from the callback to close the connection early. To stop a call from another task, see [cancellation](docs/chat.md#cancellation). The SDK closes it automatically on completion or error. A clean EOF before `[DONE]` raises `Interrupted`. Provider errors in events raise `Stream`. The client requests the chosen response format explicitly and rejects mismatched content types.
+Streaming is synchronous. Return false from the callback to close the connection early. To stop a call from another task, see [cancellation](docs/chat.md#cancellation). The SDK closes it automatically on completion or error. A clean EOF before `[DONE]` raises `Interrupted`. Provider errors in events raise `Failed`. The client requests the chosen response format explicitly and rejects mismatched content types.
 
 The default timeout is 60 seconds for the entire operation. Retries are off by default. Setting `Client.max_retries` above zero enables backoff for HTTP 5xx and selected connection failures, including on billable POSTs. A retry may duplicate a charge. No retries occur after the first stream bytes. This differs from Go's default retry policy.
 
-JSON responses are limited to 128 MiB and SSE events to 1 MiB. HTTP failures expose the status, headers and up to 8 KiB of response text in `Error.Api`. Treat the text and headers as sensitive. Audio, video and file downloads have no size limit, so stop them from the callback if you need one. Other resources are outside this release.
+JSON responses are limited to 128 MiB and SSE events to 16 MiB. HTTP failures expose the status, headers and up to 8 KiB of response text in `Error.Api`. Treat the text and headers as sensitive. Audio, video and file downloads have no size limit, so stop them from the callback if you need one. Other resources are outside this release.
 
 Print a readable line with `message()`. It can quote OpenRouter's error text, but never headers or a raw body.
 
@@ -132,7 +132,7 @@ Run from the repository root. The [HTTP tests](tests/http/tests.blood) need Open
 
 ### Optional live checks
 
-Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The [live driver](tests/live/main.blood) restricts model IDs to free options and sets zero price limits. The exception is `api`, which sends one short chat, embedding and rerank to cheap paid models for under $0.0001 in total. `media` is free. It uploads one small text file and deletes it, then runs one free speech and one free transcription model. `make-image` costs about $0.024, `make-video` $0.015 and `batch` under $0.0001. Availability and rate limits vary.
+Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The [live driver](tests/live/main.blood) restricts model IDs to free options and sets zero price limits. The exception is `api`, which sends one short chat, embedding and rerank to cheap paid models for under $0.0001 in total. `media` is free. It uploads one small text file and deletes it, then runs one free speech and one free transcription model. `responses` costs under $0.0002, `make-image` about $0.024, `make-video` $0.015 and `batch` under $0.0001. Availability and rate limits vary.
 
 ```sh
 "$B" build live.main -o .blood/live
@@ -149,6 +149,7 @@ Set `OPENROUTER_API_KEY` first. These commands send requests to OpenRouter. The 
 ```sh
 .blood/live generation ID
 .blood/live feedback ID
+.blood/live responses
 .blood/live make-image
 .blood/live make-video FRAME.png
 .blood/live batch

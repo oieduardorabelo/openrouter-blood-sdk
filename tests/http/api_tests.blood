@@ -7,7 +7,7 @@ priv layer Canned(expected: str, body: str): openrouter.Transport {
     fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
         let got = "${request.method.name()} ${request.url.replace(API, "")}"
         if !request.body.is_empty() { got.push(" ${std.text.from_utf8_lossy(request.body)}") }
-        if got != expected { fail .Stream(got) }
+        if got != expected { fail .Failed(got) }
         let head = json_head(200)
         let _ = receive(head, std.bytes.of_str(body))
         head

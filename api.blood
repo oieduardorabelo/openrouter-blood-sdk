@@ -16,7 +16,7 @@ priv fn send(c: Client, path: str, body: str) -> Received needs { Transport, std
 
 /// For calls that expect JSON.
 priv fn perform(c: Client, call: Call) -> Received needs { Transport, std.sys.Clock } fails { Error } {
-    request(c, call, { _ => .Ok(true) })?
+    exchange(c, call, { _ => .Ok(true) })?
 }
 
 priv fn fetch<T: std.Json + std.Clone>(c: Client, path: str, body: str) -> T needs { Transport, std.sys.Clock } fails { Error } {
@@ -77,7 +77,7 @@ test "model ids become safe paths" {
 
 /// Passes a binary reply to `receive` as it arrives.
 priv fn download(c: Client, call: Call, receive: [u8] -> bool) -> Headers needs { Transport, std.sys.Clock } fails { Error } {
-    request(c, call, { part =>
+    exchange(c, call, { part =>
         let more: Result<bool, Error> = .Ok(receive(part))
         more
     })?.headers.clone()

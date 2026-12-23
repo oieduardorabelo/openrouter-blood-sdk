@@ -20,6 +20,24 @@ Every call takes a `Client` and fails with `openrouter.Error`. Retries, timeouts
 
 `get_credits` needs a management key or an admin's key in an organization. `send_feedback` always needs a management key.
 
+## Buy credits
+
+This spends real money. It needs a management key with billing access and a wallet that signs payments. The SDK does not sign or pay. Read `client.get_purchase_guide()?` for wallets, fees and recovery.
+
+1. Call `buy_credits` without a payment. It returns `Quote` with the ways to pay. Nothing is charged.
+2. Pay one challenge with your wallet, which gives a signed credential.
+3. Call again with the same amount and `idempotency_key`, and the credential in `payment`. It returns `Paid`.
+4. Poll `get_purchase(id)` until `state()` is no longer `Running`. `Completed` means the credits arrived.
+
+```blood
+let step = client.buy_credits(openrouter.PurchaseRequest { credit_amount_usd: "10.00", idempotency_key: key })?
+if step is .Quote { challenges } {
+    for challenge in challenges { std.sys.Stdio.eprintln(challenge) }
+}
+```
+
+`buy_credits` is never retried. If a paid call fails, the money may be gone. Repeat it with the same key and credential, and do not pay a new challenge.
+
 ## Cost of a request
 
 ```blood

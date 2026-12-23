@@ -76,14 +76,22 @@ priv struct Payload {
     @std.Json(omit_empty) response_format: Option<ResponseFormat>
 }
 
+priv fn check_sampling(temperature: Option<f64>, top_p: Option<f64>, max_tokens: Option<u64>, stop: Vec<str>) fails { Error } {
+    if temperature is .Some(t) && !(t >= 0.0 && t <= 2.0) { fail .InvalidConfig }
+    if top_p is .Some(p) && !(p >= 0.0 && p <= 1.0) { fail .InvalidConfig }
+    if max_tokens is .Some(0) || stop.len() > 4 { fail .InvalidConfig }
+}
+
 priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
-    check_tools(chat)?
+    for tool in chat.tools {
+        if tool.kind != "function" { fail .InvalidConfig }
+        check_function(tool.function)?
+    }
+    check_tool_choice(chat.tool_choice, chat.tools.len())?
     if chat.response_format is .Some(format) { check_format(format)? }
     if chat.messages.is_empty() { fail .InvalidConfig }
-    if chat.temperature is .Some(t) && !(t >= 0.0 && t <= 2.0) { fail .InvalidConfig }
-    if chat.top_p is .Some(p) && !(p >= 0.0 && p <= 1.0) { fail .InvalidConfig }
-    if chat.max_tokens is .Some(0) || chat.stop.len() > 4 { fail .InvalidConfig }
-    let models = model_order(chat)?
+    check_sampling(chat.temperature, chat.top_p, chat.max_tokens, chat.stop)?
+    let models = model_order(chat.model, chat.fallbacks, chat.reasoning)?
     std.json.encode(Payload {
         model: if models.is_empty() { chat.model.clone() } else { "" }
         models

@@ -25,22 +25,21 @@ priv struct Events {
     line: std.bytes.Bytes
     data: str = ""
     cr: bool = false
+    /// True once `[DONE]` arrived.
+    marker: bool = false
 }
 
-priv fn Events.flush(mut s: Events, emit: Chunk -> bool) -> bool fails { Error } {
+/// `emit` gets the data of one event.
+priv fn Events.flush(mut s: Events, emit: str -> Result<bool, Error>) -> bool fails { Error } {
     let line = try { s.line.to_str()? } catch { std.Malformed { .. } => fail .Decode }
     s.line.clear()
     if line.is_empty() {
         if s.data.is_empty() { return true }
-        if s.data.trim() == "[DONE]" { return false }
-        let chunk = try {
-            let envelope = std.json.decode<Envelope>(s.data)?
-            if envelope.error is .Some(e) { fail .Stream(e.message.clone()) }
-            std.json.decode<Chunk>(s.data)?
-        } catch { std.json.Bad { .. } => fail .Decode, _ => ? }
+        if s.data.trim() == "[DONE]" { s.marker = true; return false }
+        let data = s.data.clone()
         s.data = ""
         check_cancelled()?
-        return emit(chunk)
+        return emit(data)?
     }
     if line == "data" || line.starts_with("data:") {
         if !s.data.is_empty() { s.data.push("\n") }
@@ -50,7 +49,7 @@ priv fn Events.flush(mut s: Events, emit: Chunk -> bool) -> bool fails { Error }
     true
 }
 
-priv fn Events.feed(mut s: Events, bytes: [u8], emit: Chunk -> bool) -> bool fails { Error } {
+priv fn feed(mut s: Events, bytes: [u8], emit: str -> Result<bool, Error>) -> bool fails { Error } {
     for b in bytes {
         let skip = s.cr && b == 10
         s.cr = b == 13
@@ -58,7 +57,7 @@ priv fn Events.feed(mut s: Events, bytes: [u8], emit: Chunk -> bool) -> bool fai
             if b == 10 || b == 13 {
                 if !s.flush(emit)? { return false }
             } else {
-                if s.line.len() + s.data.len() >= 1048576 { fail .TooLarge }
+                if s.line.len() + s.data.len() >= 16777216 { fail .TooLarge }
                 s.line.push_byte(b)
             }
         }
@@ -66,14 +65,20 @@ priv fn Events.feed(mut s: Events, bytes: [u8], emit: Chunk -> bool) -> bool fai
     true
 }
 
+priv fn read_chunk(data: str, emit: Chunk -> bool) -> bool fails { Error } {
+    let envelope = parse<Envelope>(data)?
+    if envelope.error is .Some(e) { fail .Failed(e.message.clone()) }
+    emit(parse<Chunk>(data)?)
+}
+
 /// Return false from emit to cancel immediately. Returns the response headers.
 pub fn Client.stream(c: Client, chat: Chat, emit: Chunk -> bool) -> Headers
     needs { Transport, std.sys.Clock } fails { Error } {
     let events = Events { line: std.bytes.Bytes.new() }
-    let received = request(c, Call {
+    let received = exchange(c, Call {
         method: .Post, path: "chat/completions", body: std.bytes.of_str(payload(chat, true)?)
         metadata: chat.metadata.clone(), expect: .Events
-    }, { bytes => try events.feed(bytes, emit) })?
+    }, { bytes => try feed(mut events, bytes) { data => try read_chunk(data, emit) } })?
     received.headers.clone()
 }
 
@@ -82,10 +87,9 @@ test "split UTF-8, CRLF, comments, multiline data and done" {
     let bytes = std.bytes.of_str(": ping\r\ndata: {\"choices\":\r\ndata: [{\"index\":0,\"delta\":{\"content\":\"Earth 🌍\"},\"finish_reason\":null}]}\r\n\r\ndata: [DONE]\n\n")
     let seen = false
     for i in 0..bytes.len() {
-        let more = s.feed(bytes[i..i+1]) { chunk =>
-            assert chunk.choices[0].delta.content == .Some("Earth 🌍")
+        let more = feed(mut s, bytes[i..i+1]) { data =>
             seen = true
-            true
+            try read_chunk(data) { chunk => chunk.choices[0].delta.content == .Some("Earth 🌍") }
         }?
         assert more == (i + 1 < bytes.len())
     }
@@ -94,6 +98,6 @@ test "split UTF-8, CRLF, comments, multiline data and done" {
 
 test "provider failure inside stream" {
     let s = Events { line: std.bytes.Bytes.new() }
-    let result = try s.feed(std.bytes.of_str("data: {\"error\":{\"message\":\"busy\"}}\n\n"), { _ => true })
-    assert result is .Err(.Stream("busy"))
+    let result = try feed(mut s, std.bytes.of_str("data: {\"error\":{\"message\":\"busy\"}}\n\n")) { data => try read_chunk(data) { _ => true } }
+    assert result is .Err(.Failed("busy"))
 }

@@ -1,0 +1,397 @@
+namespace openrouter
+
+/// A request for the Responses API. OpenRouter stores nothing, so `input` holds the whole conversation.
+pub struct ResponseRequest {
+    model: str
+    instructions: str = ""
+    /// JSON items in order. The methods below add them. Push your own for item types they do not cover.
+    input: Vec<str> = []
+    fallbacks: Vec<str> = []
+    provider: Option<Provider> = .None
+    /// `exclude` is not part of this API.
+    reasoning: Option<Reasoning> = .None
+    /// "auto", "concise" or "detailed". Some models only return a summary of their reasoning.
+    reasoning_summary: str = ""
+    tools: Vec<Function> = []
+    tool_choice: Option<str> = .None
+    parallel_tool_calls: Option<bool> = .None
+    metadata: str = ""
+    temperature: Option<f64> = .None
+    max_output_tokens: Option<u64> = .None
+    top_p: Option<f64> = .None
+    stop: Vec<str> = []
+    response_format: Option<ResponseFormat> = .None
+}
+
+@derive(std.Json)
+priv struct InputMessage { role: str, @std.Json(raw) content: str }
+
+@derive(std.Json)
+@std.Json(tag: "type")
+priv enum InputPart {
+    @std.Json(rename: "input_text") Text { text: str }
+    @std.Json(rename: "input_image") Image { image_url: str, detail: str }
+    @std.Json(rename: "input_video") Video { video_url: str }
+    @std.Json(rename: "input_audio") Audio { input_audio: AudioInput }
+}
+
+/// Apart from the enum so empty fields can be left out.
+@derive(std.Json)
+priv struct InputFile {
+    @std.Json(rename: "type") kind: str = "input_file"
+    @std.Json(omit_empty) filename: str
+    @std.Json(omit_empty) file_data: str
+    @std.Json(omit_empty) file_id: str
+}
+
+@derive(std.Json)
+priv struct FunctionOutput { @std.Json(rename: "type") kind: str = "function_call_output", call_id: str, output: str }
+
+/// Start a conversation with one user message.
+pub fn ResponseRequest.prompt(model: str, text: str) -> ResponseRequest {
+    let request = ResponseRequest { model: model.clone() }
+    request.user(text)
+    request
+}
+
+priv fn ResponseRequest.message(mut request: ResponseRequest, role: str, content: str) {
+    request.input.push(std.json.encode(InputMessage { role: role.clone(), content: content.clone() }))
+}
+
+pub fn ResponseRequest.user(mut request: ResponseRequest, text: str) { request.message("user", std.json.encode(text)) }
+
+/// For replies you kept as text. Use `append` for a `Response`.
+pub fn ResponseRequest.assistant(mut request: ResponseRequest, text: str) { request.message("assistant", std.json.encode(text)) }
+
+pub fn ResponseRequest.user_parts(mut request: ResponseRequest, parts: Vec<Part>) {
+    let items = [input_part(part) for part in parts]
+    request.message("user", json_list(items))
+}
+
+/// Add everything the model returned, including reasoning and function calls.
+pub fn ResponseRequest.append(mut request: ResponseRequest, response: Response) {
+    for item in response.output { request.input.push(item.clone()) }
+}
+
+/// `id` is `ToolCall.id`.
+pub fn ResponseRequest.tool_result(mut request: ResponseRequest, id: str, output: str) {
+    request.input.push(std.json.encode(FunctionOutput { call_id: id.clone(), output: output.clone() }))
+}
+
+pub fn ResponseRequest.tool(mut request: ResponseRequest, name: str, description: str, parameters: str) {
+    request.tools.push(Function { name: name.clone(), description: description.clone(), parameters: parameters.clone() })
+}
+
+pub fn ResponseRequest.json_schema(mut request: ResponseRequest, name: str, schema: str) {
+    request.response_format = .Some(schema_format(name, schema))
+}
+
+priv fn input_part(part: Part) -> str {
+    match part {
+        .Text { text } => std.json.encode(InputPart.Text { text: text.clone() }),
+        .Image { image_url } => std.json.encode(InputPart.Image { image_url: image_url.url.clone(), detail: image_url.detail.clone() ?? "auto" }),
+        .Video { video_url } => std.json.encode(InputPart.Video { video_url: video_url.url.clone() }),
+        .Audio { input_audio } => std.json.encode(InputPart.Audio { input_audio: input_audio.clone() }),
+        .File { file } => std.json.encode(InputFile {
+            filename: file.filename.clone(), file_data: file.file_data.clone(), file_id: file.file_id.clone()
+        })
+    }
+}
+
+priv fn json_list(items: Vec<str>) -> str {
+    let out = "["
+    for item in items {
+        if out.len() > 1 { out.push(",") }
+        out.push(item)
+    }
+    out.push("]")
+    out
+}
+
+/// Same as the chat types, but flat.
+@derive(std.Json)
+priv struct FlatFunction {
+    @std.Json(rename: "type") kind: str = "function"
+    name: str
+    @std.Json(omit_empty) description: str
+    @std.Json(raw) parameters: str
+    @std.Json(omit_empty) strict: Option<bool>
+}
+
+@derive(std.Json)
+priv struct SchemaFormat {
+    @std.Json(rename: "type") kind: str
+    name: str
+    @std.Json(raw) schema: str
+    strict: bool
+}
+
+@derive(std.Json)
+priv struct ObjectFormat { @std.Json(rename: "type") kind: str }
+
+@derive(std.Json)
+priv struct TextOptions { @std.Json(raw) format: str }
+
+@derive(std.Json)
+priv struct ReasoningOptions {
+    @std.Json(omit_empty) effort: Option<str>
+    @std.Json(omit_empty) max_tokens: Option<u64>
+    @std.Json(omit_empty) enabled: Option<bool>
+    @std.Json(omit_empty) summary: str
+}
+
+@derive(std.Json)
+priv struct ResponsePayload {
+    @std.Json(omit_empty) model: str
+    @std.Json(omit_empty) models: Vec<str>
+    @std.Json(omit_empty) instructions: str
+    @std.Json(raw) input: str
+    stream: bool
+    @std.Json(omit_empty) provider: Option<Provider>
+    @std.Json(omit_empty) reasoning: Option<ReasoningOptions>
+    @std.Json(omit_empty) tools: Vec<FlatFunction>
+    @std.Json(omit_empty) tool_choice: Option<str>
+    @std.Json(omit_empty) parallel_tool_calls: Option<bool>
+    @std.Json(omit_empty) temperature: Option<f64>
+    @std.Json(omit_empty) max_output_tokens: Option<u64>
+    @std.Json(omit_empty) top_p: Option<f64>
+    @std.Json(omit_empty) stop: Vec<str>
+    @std.Json(omit_empty) text: Option<TextOptions>
+}
+
+priv fn flat_format(format: ResponseFormat) -> TextOptions fails { Error } {
+    check_format(format)?
+    let text = if format.json_schema is .Some(spec) {
+        std.json.encode(SchemaFormat { kind: format.kind.clone(), name: spec.name.clone(), schema: spec.schema.clone(), strict: spec.strict })
+    } else { std.json.encode(ObjectFormat { kind: format.kind.clone() }) }
+    TextOptions { format: text }
+}
+
+priv fn reasoning_options(request: ResponseRequest) -> Option<ReasoningOptions> fails { Error } {
+    if request.reasoning.is_none() && request.reasoning_summary.is_empty() { return .None }
+    let base = request.reasoning.clone() ?? Reasoning {}
+    if base.exclude.is_some() { fail .InvalidConfig }
+    .Some(ReasoningOptions {
+        effort: base.effort.clone(), max_tokens: base.max_tokens, enabled: base.enabled, summary: request.reasoning_summary.clone()
+    })
+}
+
+priv fn response_payload(request: ResponseRequest, stream: bool) -> str fails { Error } {
+    if request.input.is_empty() { fail .InvalidConfig }
+    for item in request.input { if !object_json(item) { fail .InvalidConfig } }
+    for function in request.tools { check_function(function)? }
+    check_tool_choice(request.tool_choice, request.tools.len())?
+    check_sampling(request.temperature, request.top_p, request.max_output_tokens, request.stop)?
+    let models = model_order(request.model, request.fallbacks, request.reasoning)?
+    let text: Option<TextOptions> = if request.response_format is .Some(format) { .Some(flat_format(format)?) } else { .None }
+    std.json.encode(ResponsePayload {
+        model: if models.is_empty() { request.model.clone() } else { "" }
+        models
+        instructions: request.instructions.clone()
+        input: json_list(request.input)
+        stream
+        provider: request.provider.clone()
+        reasoning: reasoning_options(request)?
+        tools: [FlatFunction {
+            name: f.name.clone(), description: f.description.clone(), parameters: f.parameters.clone(), strict: f.strict
+        } for f in request.tools]
+        tool_choice: request.tool_choice.clone()
+        parallel_tool_calls: request.parallel_tool_calls
+        temperature: request.temperature
+        max_output_tokens: request.max_output_tokens
+        top_p: request.top_p
+        stop: request.stop.clone()
+        text
+    })
+}
+
+pub struct Response {
+    id: str
+    model: str
+    /// All text the model wrote. Empty when it only called functions or refused.
+    text: str
+    /// Reasoning text, or its summary when the model gives only that.
+    reasoning: str
+    refusal: str
+    tool_calls: Vec<ToolCall>
+    /// Why the reply was cut short, such as "max_output_tokens". `None` for a full reply.
+    incomplete: Option<str>
+    /// Every output item as JSON, including types this SDK does not read.
+    output: Vec<str>
+    usage: Option<Usage>
+    openrouter_metadata: Option<RouterMetadata>
+    headers: Headers
+}
+
+/// Read the text as JSON.
+pub fn Response.decode<T: std.Json>(response: Response) -> T fails { Error } { parse<T>(response.text)? }
+
+@derive(std.Json)
+priv struct Kind { @std.Json(rename: "type") kind: str }
+
+@derive(std.Json)
+priv struct Content { @std.Json(rename: "type") kind: str, text: Option<str>, refusal: Option<str> }
+
+@derive(std.Json)
+priv struct ContentItem { content: Option<Vec<Content>>, summary: Option<Vec<Content>> }
+
+@derive(std.Json)
+priv struct CallItem { call_id: str, name: str, arguments: str }
+
+@derive(std.Json)
+priv struct Incomplete { reason: Option<str> }
+
+@derive(std.Json, Copy)
+priv struct ResponseUsage { input_tokens: u64, output_tokens: u64, total_tokens: u64, cost: Option<f64> }
+
+@derive(std.Json)
+priv struct ResponseBody {
+    id: str
+    model: str
+    status: str
+    output: Vec<std.json.Value>
+    error: Option<Problem>
+    incomplete_details: Option<Incomplete>
+    usage: Option<ResponseUsage>
+    openrouter_metadata: Option<RouterMetadata>
+}
+
+priv fn read_call(item: str) -> ToolCall fails { Error } {
+    let call = parse<CallItem>(item)?
+    ToolCall { id: call.call_id.clone(), function: Invocation { name: call.name.clone(), arguments: call.arguments.clone() } }
+}
+
+priv fn read_response(body: ResponseBody, headers: Headers) -> Response fails { Error } {
+    let incomplete: Option<str> = match body.status {
+        "completed" => .None,
+        "incomplete" => .Some(if body.incomplete_details is .Some(found) { found.reason.clone() ?? "" } else { "" }),
+        "failed" | "cancelled" => fail .Failed(if body.error is .Some(problem) { problem.message.clone() } else { body.status.clone() }),
+        _ => fail .Decode
+    }
+    let usage: Option<Usage> = if body.usage is .Some(found) {
+        .Some(Usage { prompt_tokens: found.input_tokens, completion_tokens: found.output_tokens, total_tokens: found.total_tokens, cost: found.cost })
+    } else { .None }
+    let response = Response {
+        id: body.id.clone(), model: body.model.clone(), text: "", reasoning: "", refusal: "", tool_calls: [], incomplete
+        output: [std.json.encode(item) for item in body.output]
+        usage, openrouter_metadata: body.openrouter_metadata.clone(), headers: headers.clone()
+    }
+    for item in response.output.clone() {
+        match parse<Kind>(item)?.kind {
+            "message" => {
+                for part in parse<ContentItem>(item)?.content ?? [] {
+                    response.text.push(part.text ?? "")
+                    response.refusal.push(part.refusal ?? "")
+                }
+            },
+            "reasoning" => {
+                let found = parse<ContentItem>(item)?
+                let full = found.content.clone() ?? []
+                for part in (if full.is_empty() { found.summary.clone() ?? [] } else { full }) { response.reasoning.push(part.text ?? "") }
+            },
+            "function_call" => response.tool_calls.push(read_call(item)?),
+            _ => ()
+        }
+    }
+    response
+}
+
+pub fn Client.respond(c: Client, request: ResponseRequest) -> Response needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call {
+        method: .Post, path: "responses", body: std.bytes.of_str(response_payload(request, false)?), metadata: request.metadata.clone()
+    })?
+    read_response(parse<ResponseBody>(received.text)?, received.headers)?
+}
+
+pub enum ResponseEvent {
+    Text { delta: str }
+    Reasoning { delta: str }
+    Refusal { delta: str }
+    /// A complete function call.
+    Call { call: ToolCall }
+    /// The last event. Holds the whole reply without headers.
+    Done { response: Response }
+    /// Any other event, as JSON.
+    Other { kind: str, json: str }
+}
+
+@derive(std.Json)
+priv struct DeltaEvent { delta: str }
+
+@derive(std.Json)
+priv struct ItemEvent { item: std.json.Value }
+
+@derive(std.Json)
+priv struct ResponseEnvelope { response: ResponseBody }
+
+priv fn read_event(data: str) -> ResponseEvent fails { Error } {
+    if parse<Envelope>(data)?.error is .Some(problem) { fail .Failed(problem.message.clone()) }
+    let kind = parse<Kind>(data)?.kind.clone()
+    match kind {
+        "response.output_text.delta" => .Text { delta: parse<DeltaEvent>(data)?.delta.clone() },
+        "response.reasoning_text.delta" | "response.reasoning_summary_text.delta" => .Reasoning { delta: parse<DeltaEvent>(data)?.delta.clone() },
+        "response.refusal.delta" => .Refusal { delta: parse<DeltaEvent>(data)?.delta.clone() },
+        "response.output_item.done" => {
+            let item = std.json.encode(parse<ItemEvent>(data)?.item)
+            if parse<Kind>(item)?.kind == "function_call" { .Call { call: read_call(item)? } } else { .Other { kind, json: data.clone() } }
+        },
+        "response.completed" | "response.incomplete" | "response.failed" =>
+            .Done { response: read_response(parse<ResponseEnvelope>(data)?.response, Headers {})? },
+        "error" => fail .Failed(parse<Problem>(data)?.message.clone()),
+        _ => .Other { kind, json: data.clone() }
+    }
+}
+
+/// False after `Done`, or when the caller stops.
+priv fn pass_event(data: str, emit: ResponseEvent -> bool) -> bool fails { Error } {
+    let event = read_event(data)?
+    let last = event is .Done { .. }
+    emit(event) && !last
+}
+
+/// Return false from `emit` to stop. Returns the response headers.
+/// Fails with `Interrupted` when the stream ends before `Done`.
+pub fn Client.stream_response(c: Client, request: ResponseRequest, emit: ResponseEvent -> bool) -> Headers
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let events = Events { line: std.bytes.Bytes.new() }
+    let received = exchange(c, Call {
+        method: .Post, path: "responses", body: std.bytes.of_str(response_payload(request, true)?)
+        metadata: request.metadata.clone(), expect: .Events
+    }, { bytes => try feed(mut events, bytes) { data => try pass_event(data, emit) } })?
+    // Reading stops at `Done`, so reaching the marker means it never came.
+    if events.marker { fail .Interrupted }
+    received.headers.clone()
+}
+
+test "responses payload is flat and reuses chat settings" {
+    let request = ResponseRequest.prompt("m", "Hi \"there\"")
+    request.instructions = "Be brief."
+    request.assistant("Hello")
+    request.user_parts([
+        .Text("See"), .Image(MediaURL { url: "https://example.org/a.png" }), .Video(MediaURL { url: "https://example.org/a.mp4" }),
+        .Audio(AudioInput { data: "AA==", format: "wav" }), .File(FileInput { file_id: "f1" })
+    ])
+    request.tool_result("c1", "2")
+    request.tool("count", "Count", r#"{"type":"object"}"#)
+    request.json_schema("planet", r#"{"type":"object"}"#)
+    request.max_output_tokens = .Some(9)
+    request.reasoning_summary = "auto"
+    assert response_payload(request, false)? == r#"{"model":"m","instructions":"Be brief.","input":[{"role":"user","content":"Hi \"there\""},{"role":"assistant","content":"Hello"},{"role":"user","content":[{"type":"input_text","text":"See"},{"type":"input_image","image_url":"https://example.org/a.png","detail":"auto"},{"type":"input_video","video_url":"https://example.org/a.mp4"},{"type":"input_audio","input_audio":{"data":"AA==","format":"wav"}},{"type":"input_file","file_id":"f1"}]},{"type":"function_call_output","call_id":"c1","output":"2"}],"stream":false,"reasoning":{"summary":"auto"},"tools":[{"type":"function","name":"count","description":"Count","parameters":{"type":"object"}}],"max_output_tokens":9,"text":{"format":{"type":"json_schema","name":"planet","schema":{"type":"object"},"strict":true}}}"#
+}
+
+test "responses reject bad settings before sending" {
+    let good = ResponseRequest.prompt("m", "Hi")
+    assert (try response_payload(ResponseRequest { model: "m" }, false)) is .Err(.InvalidConfig)
+    let bad = good.clone()
+    bad.input.push("[]")
+    assert (try response_payload(bad, false)) is .Err(.InvalidConfig)
+    let excluded = good.clone()
+    excluded.reasoning = .Some(Reasoning { exclude: .Some(true) })
+    assert (try response_payload(excluded, false)) is .Err(.InvalidConfig)
+    let choice = good.clone()
+    choice.tool_choice = .Some("required")
+    assert (try response_payload(choice, false)) is .Err(.InvalidConfig)
+    let hot = good.clone()
+    hot.temperature = .Some(3.0)
+    assert (try response_payload(hot, true)) is .Err(.InvalidConfig)
+}

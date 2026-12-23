@@ -1,0 +1,151 @@
+namespace http_tests
+
+const REASONING: str = r#"{"id":"rs_1","type":"reasoning","status":"completed","content":[{"type":"reasoning_text","text":"Use the tool."}],"summary":[]}"#
+const CALL: str = r#"{"id":"fc_1","type":"function_call","status":"completed","call_id":"call_1","name":"lookup","arguments":"{\"name\":\"Earth\"}"}"#
+const MESSAGE: str = r#"{"id":"m_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Earth has ","annotations":[]},{"type":"output_text","text":"one moon."}]}"#
+
+priv fn response_json(status: str, output: str, extra: str) -> str {
+    "{\"id\":\"gen-1\",\"object\":\"response\",\"model\":\"m\",\"status\":\"$status\",\"output\":[$output],\"usage\":{\"input_tokens\":289,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":77,\"total_tokens\":366,\"cost\":0.5}$extra}"
+}
+
+/// Sends each text as one part of an event stream.
+priv layer Sse(parts: Vec<str>): openrouter.Transport {
+    fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let head = openrouter.Head { status: 200, headers: openrouter.Headers { items: [
+            openrouter.Header { name: "Content-Type", value: "text/event-stream" }
+        ] } }
+        for part in parts { if !receive(head, std.bytes.of_str("data: $part\n\n")) { return head } }
+        head
+    }
+}
+
+/// Counts calls in the `X-Calls` reply header and answers with a fixed status.
+priv layer Counted(status: u64, header: str, value: str, body: str): openrouter.Transport {
+    let calls: std.sync.Shared<std.sync.Atomic<u64>> = std.sync.Shared.new_atomic<u64>(0)
+    fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let call = calls.with { n => n.fetch_add(1, .SeqCst) } + 1
+        let head = json_head(status)
+        head.headers.items.push(openrouter.Header { name: header.clone(), value: value.clone() })
+        head.headers.items.push(openrouter.Header { name: header.clone(), value: "Payment two" })
+        head.headers.items.push(openrouter.Header { name: "X-Calls", value: "$call" })
+        head.headers.items.push(openrouter.Header { name: "X-Payment", value: request.headers.get("payment-authorization") ?? "none" })
+        head.headers.items.push(openrouter.Header { name: "X-Key", value: request.headers.get("idempotency-key") ?? "none" })
+        let _ = receive(head, std.bytes.of_str(body))
+        head
+    }
+}
+
+test "responses run a tool call and send every item back" {
+    let c = openrouter.Client {}
+    let request = openrouter.ResponseRequest.prompt("m", "Look up Earth.")
+    provide { std.sys.Clock.Test, Canned(r#"POST responses {"model":"m","input":[{"role":"user","content":"Look up Earth."}],"stream":false}"#, response_json("completed", "$REASONING,$CALL,{\"type\":\"new_kind\",\"n\":1}", ",\"error\":null,\"incomplete_details\":null")) } {
+        let first = c.respond(request)?
+        assert first.text == "" && first.reasoning == "Use the tool."
+        assert first.tool_calls.len() == 1 && first.tool_calls[0].id == "call_1" && first.tool_calls[0].function.name == "lookup"
+        assert first.output.len() == 3 && first.incomplete.is_none()
+        assert first.usage is .Some(usage) && usage.prompt_tokens == 289 && usage.completion_tokens == 77 && usage.cost == .Some(0.5)
+        assert first.headers.get("content-type").is_some()
+        request.append(first)
+        request.tool_result(first.tool_calls[0].id, "1 moon")
+    }
+    let next = "POST responses {\"model\":\"m\",\"input\":[{\"role\":\"user\",\"content\":\"Look up Earth.\"},$REASONING,$CALL,{\"type\":\"new_kind\",\"n\":1},{\"type\":\"function_call_output\",\"call_id\":\"call_1\",\"output\":\"1 moon\"}],\"stream\":false}"
+    provide { std.sys.Clock.Test, Canned(next, response_json("completed", MESSAGE, "")) } {
+        assert c.respond(request)?.text == "Earth has one moon."
+    }
+}
+
+test "responses report cut, failed and refused replies" {
+    let c = openrouter.Client {}
+    let request = openrouter.ResponseRequest.prompt("m", "Hi")
+    let sent = r#"POST responses {"model":"m","input":[{"role":"user","content":"Hi"}],"stream":false}"#
+    provide { std.sys.Clock.Test, Canned(sent, response_json("incomplete", MESSAGE, ",\"incomplete_details\":{\"reason\":\"max_output_tokens\"}")) } {
+        assert c.respond(request)?.incomplete == .Some("max_output_tokens")
+    }
+    provide { std.sys.Clock.Test, Canned(sent, response_json("failed", "", ",\"error\":{\"code\":\"server_error\",\"message\":\"Busy\"}")) } {
+        assert (try c.respond(request)) is .Err(.Failed("Busy"))
+    }
+    provide { std.sys.Clock.Test, Canned(sent, response_json("queued", "", "")) } {
+        assert (try c.respond(request)) is .Err(.Decode)
+    }
+    provide { std.sys.Clock.Test, Canned(sent, response_json("completed", r#"{"type":"message","content":[{"type":"refusal","refusal":"No."}]},{"type":"reasoning","summary":[{"type":"summary_text","text":"Short."}]}"#, "")) } {
+        let reply = c.respond(request)?
+        assert reply.refusal == "No." && reply.text == "" && reply.reasoning == "Short."
+    }
+}
+
+test "responses stream typed events" {
+    let c = openrouter.Client {}
+    let request = openrouter.ResponseRequest.prompt("m", "Hi")
+    let started = "{\"type\":\"response.created\",\"response\":${response_json("in_progress", "", "")}}"
+    let think = r#"{"type":"response.reasoning_text.delta","delta":"Hm"}"#
+    let item = "{\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":$CALL}"
+    let text = r#"{"type":"response.output_text.delta","delta":"Earth"}"#
+    let done = "{\"type\":\"response.completed\",\"response\":${response_json("completed", "$CALL,$MESSAGE", "")}}"
+    provide { std.sys.Clock.Test, Sse([started.clone(), think, item, text.clone(), done, "[DONE]"]) } {
+        let seen = Vec.new<str>()
+        let _ = c.stream_response(request) { event =>
+            seen.push(match event {
+                .Text { delta } => "text $delta",
+                .Reasoning { delta } => "reasoning $delta",
+                .Refusal { delta } => "refusal $delta",
+                .Call { call } => "call ${call.id} ${call.function.arguments}",
+                .Done { response } => "done ${response.text} ${response.tool_calls.len()}",
+                .Other { kind, .. } => kind.clone()
+            })
+            true
+        }?
+        assert seen == ["response.created", "reasoning Hm", r#"call call_1 {"name":"Earth"}"#, "text Earth", "done Earth has one moon. 1"]
+    }
+    for ending in [Vec.new<str>(), ["[DONE]"]] {
+        let parts: Vec<str> = [started.clone(), text.clone()]
+        for part in ending { parts.push(part.clone()) }
+        provide { std.sys.Clock.Test, Sse(parts) } {
+            assert (try c.stream_response(request) { _ => true }) is .Err(.Interrupted)
+            let count: u64 = 0
+            assert (try c.stream_response(request) { _ => count = count + 1; false }).is_ok()
+            assert count == 1
+        }
+    }
+    let failed = "{\"type\":\"response.failed\",\"response\":${response_json("failed", "", ",\"error\":{\"code\":\"server_error\",\"message\":\"Busy\"}")}}"
+    for bad in [failed, r#"{"type":"error","code":"rate_limit_exceeded","message":"Busy","param":null}"#, r#"{"error":{"message":"Busy"}}"#] {
+        provide { std.sys.Clock.Test, Sse([bad.clone()]) } {
+            assert (try c.stream_response(request) { _ => true }) is .Err(.Failed("Busy"))
+        }
+    }
+}
+
+const PURCHASE: str = r#"{"data":{"id":"pi_1","status":"processing","credit_amount_usd":"10.00","platform_fee_usd":"0.50","total_charged_usd":"10.50","protocol":"mpp","network":"tempo","failure_reason":null,"created_at":"2026-12-23"}}"#
+
+test "a purchase asks for payment first and is never retried" {
+    let c = openrouter.Client { max_retries: 3 }
+    let request = openrouter.PurchaseRequest { credit_amount_usd: "10.00", idempotency_key: "k1" }
+    let paid = openrouter.PurchaseRequest { credit_amount_usd: "10.00", idempotency_key: "k1", payment: "Payment abc" }
+    provide { std.sys.Clock.Test, Counted(402, "WWW-Authenticate", "Payment one", r#"{"title":"Payment required"}"#) } {
+        assert c.buy_credits(request)? is .Quote { challenges } && challenges == ["Payment one", "Payment two"]
+        // A new challenge after a payment must not look like a quote, or a caller could pay twice.
+        assert (try c.buy_credits(paid)) is .Err(.Api { status, headers, .. }) && status == 402
+            && headers.get("x-payment") == .Some("Payment abc") && headers.get("x-key") == .Some("k1")
+    }
+    provide { std.sys.Clock.Test, Counted(503, "Location", "/x", "{}") } {
+        assert (try c.buy_credits(paid)) is .Err(.Api { headers, .. }) && headers.get("x-calls") == .Some("1")
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST credits/purchases {"credit_amount_usd":"10.00"}"#, PURCHASE) } {
+        assert c.buy_credits(paid)? is .Paid { purchase } && purchase.state() is .Running && purchase.total_charged_usd == "10.50"
+        for bad in [
+            openrouter.PurchaseRequest { credit_amount_usd: "10.001", idempotency_key: "k" }
+            openrouter.PurchaseRequest { credit_amount_usd: "10", idempotency_key: "" }
+            openrouter.PurchaseRequest { credit_amount_usd: "10", idempotency_key: "k", payment: "Bearer abc" }
+        ] { assert (try c.buy_credits(bad)) is .Err(.InvalidConfig) }
+    }
+}
+
+test "read a purchase and the guide" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET credits/purchases/pi_1", PURCHASE.replace("processing", "credited")) } {
+        assert c.get_purchase("pi_1")?.state() is .Completed
+    }
+    provide { std.sys.Clock.Test, Binary("text/markdown; charset=utf-8") } {
+        // The fake sends bytes that are not UTF-8.
+        assert (try c.get_purchase_guide()) is .Err(.Decode)
+    }
+}

@@ -1,6 +1,6 @@
 namespace openrouter
 
-/// Videos and batches run in the background. Poll until the state is no longer `Running`.
+/// Videos, batches and credit purchases run in the background. Poll until the state is no longer `Running`.
 @derive(Copy, std.Eq)
 pub enum JobState {
     Running
@@ -13,8 +13,9 @@ pub enum JobState {
 
 priv fn job_state(status: str) -> JobState {
     match status {
-        "pending" | "in_progress" | "validating" | "finalizing" | "cancelling" => .Running,
-        "completed" => .Completed,
+        "pending" | "in_progress" | "validating" | "finalizing" | "cancelling"
+            | "awaiting_payment" | "processing" => .Running,
+        "completed" | "credited" => .Completed,
         "failed" | "cancelled" | "expired" => .Failed,
         _ => .Unknown
     }

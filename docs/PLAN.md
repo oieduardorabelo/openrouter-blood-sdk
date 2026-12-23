@@ -6,9 +6,9 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 ## Roadmap
 
-**Next up** — Responses API.
+**Next up** — Phase 6, starting with API keys.
 
-The SDK supports 38 of 216 upstream operations. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
+The SDK supports 43 of 216 upstream operations. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
 ### Phase 1 — Foundation
 
@@ -53,11 +53,13 @@ See the [chat guide](chat.md) for examples and limits. Local tests cover all fiv
 - [x] Providers
 - [x] Endpoints
 - [x] Credits balance
-- [ ] Credit purchases, which spend real money
+- [x] Credit purchases, which spend real money
 - [x] Generations
 - [x] Embeddings for text
 - [x] Rerank for text
-- [ ] Responses API
+- [x] Responses API
+
+See the [Responses guide](responses.md). `buy_credits` and `get_purchase` were only tested against fakes.
 
 ### Phase 5 — Media and files
 

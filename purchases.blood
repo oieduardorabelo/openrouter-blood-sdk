@@ -1,0 +1,94 @@
+namespace openrouter
+
+/// `protocol` and `network` say how it was paid. Amounts are US dollars, such as "25.00".
+@derive(std.Json)
+pub struct CreditPurchase {
+    id: str
+    /// Raw status from OpenRouter. `state()` is easier to use.
+    status: str
+    credit_amount_usd: str
+    platform_fee_usd: str
+    total_charged_usd: str
+    protocol: str
+    network: str
+    failure_reason: Option<str>
+    created_at: str
+}
+
+/// `Completed` means the credits arrived.
+pub fn CreditPurchase.state(purchase: CreditPurchase) -> JobState { job_state(purchase.status) }
+
+pub struct PurchaseRequest {
+    /// US dollars with at most two decimals, such as "25.00". OpenRouter adds its fee.
+    credit_amount_usd: str
+    /// A new value for each purchase. Keep it for the paid call and when you recover from an error.
+    idempotency_key: str
+    /// Signed payment, "Payment ...". Leave empty to get a quote. With it, this call spends real money.
+    payment: str = ""
+}
+
+pub enum PurchaseStep {
+    /// Nothing was charged. Pay one challenge with a wallet, then call again with its signed credential.
+    Quote { challenges: Vec<str> }
+    /// Paid. Poll `get_purchase` until the state is no longer `Running`.
+    Paid { purchase: CreditPurchase }
+}
+
+@derive(std.Json)
+priv struct PurchasePayload { credit_amount_usd: str }
+
+priv fn valid_amount(text: str) -> bool {
+    let parts = text.split(".")
+    if parts.len() > 2 || parts[0].is_empty() { return false }
+    if parts.len() == 2 && (parts[1].is_empty() || parts[1].len() > 2) { return false }
+    let positive = false
+    for part in parts {
+        for i in 0..part.len() {
+            let b = part.byte(i)
+            if b < 48 || b > 57 { return false }
+            if b != 48 { positive = true }
+        }
+    }
+    positive
+}
+
+/// Needs a management key with billing access. Never retried, whatever `Client.max_retries` says.
+/// After an error on a paid call the money may be gone. Repeat with the same key and payment. Do not pay again.
+pub fn Client.buy_credits(c: Client, request: PurchaseRequest) -> PurchaseStep needs { Transport, std.sys.Clock } fails { Error } {
+    let key = request.idempotency_key.len()
+    if !valid_amount(request.credit_amount_usd) || key == 0 || key > 255 { fail .InvalidConfig }
+    if !request.payment.is_empty() && !request.payment.starts_with("Payment ") { fail .InvalidConfig }
+    let once = c.clone()
+    once.max_retries = 0
+    let result = try perform(once, Call {
+        method: .Post, path: "credits/purchases"
+        body: std.bytes.of_str(std.json.encode(PurchasePayload { credit_amount_usd: request.credit_amount_usd.clone() }))
+        idempotency_key: request.idempotency_key.clone(), payment: request.payment.clone()
+    })
+    match move result {
+        .Ok(received) => .Paid { purchase: parse<Data<CreditPurchase>>(received.text)?.data.clone() },
+        .Err(.Api { status: 402, headers, .. }) if request.payment.is_empty() => {
+            let challenges = [item.value.trim().clone() for item in headers.items if std.text.eq_ignore_ascii_case(item.name, "www-authenticate")]
+            if challenges.is_empty() { fail .Decode }
+            .Quote { challenges }
+        },
+        .Err(e) => fail e
+    }
+}
+
+/// Needs a management key with billing access.
+pub fn Client.get_purchase(c: Client, id: str) -> CreditPurchase needs { Transport, std.sys.Clock } fails { Error } {
+    fetch<CreditPurchase>(c, "credits/purchases/${segment(id)?}", "")?
+}
+
+/// OpenRouter's guide to wallets and payments, in Markdown.
+pub fn Client.get_purchase_guide(c: Client) -> str needs { Transport, std.sys.Clock } fails { Error } {
+    let data = std.bytes.Bytes.new()
+    let _ = download(c, Call { path: "credits/purchases/setup", expect: .Bytes { kind: "text" } }) { part => data.push_bytes(part); true }?
+    try { data.to_str()? } catch { std.Malformed { .. } => fail .Decode }
+}
+
+test "purchase amounts" {
+    for good in ["5", "25.00", "10.5", "0.01"] { assert valid_amount(good) }
+    for bad in ["", "0", "0.00", ".5", "5.", "1.234", "1,5", "-5", "1.2.3", "1e3", " 5"] { assert !valid_amount(bad) }
+}

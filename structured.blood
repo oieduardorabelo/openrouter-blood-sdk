@@ -18,10 +18,11 @@ pub fn Chat.json_object(mut chat: Chat) {
 }
 
 pub fn Chat.json_schema(mut chat: Chat, name: str, schema: str) {
-    chat.response_format = .Some(ResponseFormat {
-        kind: "json_schema"
-        json_schema: .Some(Schema { name: name.clone(), schema: schema.clone() })
-    })
+    chat.response_format = .Some(schema_format(name, schema))
+}
+
+priv fn schema_format(name: str, schema: str) -> ResponseFormat {
+    ResponseFormat { kind: "json_schema", json_schema: .Some(Schema { name: name.clone(), schema: schema.clone() }) }
 }
 
 priv fn object_json(text: str) -> bool {

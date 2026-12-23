@@ -42,16 +42,14 @@ pub fn Chat.tool_result(mut chat: Chat, id: str, content: str) {
     chat.messages.push(Message { role: "tool", content: content.clone(), tool_call_id: id.clone() })
 }
 
-priv fn check_tools(chat: Chat) fails { Error } {
-    for tool in chat.tools {
-        if tool.kind != "function" || tool.function.name.is_empty() || !object_json(tool.function.parameters) {
-            fail .InvalidConfig
-        }
-    }
-    if chat.tool_choice is .Some(choice) {
-        if choice != "none" && choice != "auto" && choice != "required" { fail .InvalidConfig }
-        if choice == "required" && chat.tools.is_empty() { fail .InvalidConfig }
-    }
+priv fn check_function(function: Function) fails { Error } {
+    if function.name.is_empty() || !object_json(function.parameters) { fail .InvalidConfig }
+}
+
+priv fn check_tool_choice(choice: Option<str>, tools: u64) fails { Error } {
+    let .Some(value) = choice else { return }
+    if value != "none" && value != "auto" && value != "required" { fail .InvalidConfig }
+    if value == "required" && tools == 0 { fail .InvalidConfig }
 }
 
 @derive(std.Json)

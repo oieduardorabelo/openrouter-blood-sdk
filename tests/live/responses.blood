@@ -1,0 +1,34 @@
+namespace live
+
+/// Two short calls and one stream on a cheap paid model, under $0.0002 in total.
+priv fn check_responses(client: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let request = openrouter.ResponseRequest.prompt("deepseek/deepseek-v4.1-flash-1214", "Call lookup with name set to Earth. Then say what it returned.")
+    request.tool("lookup", "Look up a planet by name", schema())
+    request.max_output_tokens = .Some(400)
+    // US dollars per million tokens.
+    request.provider = .Some(openrouter.Provider { max_price: .Some(openrouter.MaxPrice { prompt: "0.1", completion: "0.3" }) })
+    let first = client.respond(request)?
+    if first.tool_calls.len() != 1 || first.tool_calls[0].decode<Planet>()?.name != "Earth" { fail .Decode }
+    request.append(first)
+    request.tool_result(first.tool_calls[0].id, "Earth has one moon.")
+    let second = client.respond(request)?
+    if second.text.is_empty() || second.usage.is_none() { fail .Decode }
+    std.sys.Stdio.eprintln("responses with a tool passed")
+
+    let text = ""
+    let done: Option<openrouter.Response> = .None
+    let _ = client.stream_response(request) { event =>
+        match event {
+            .Text { delta } => text.push(delta),
+            .Done { response } => done = .Some(response.clone()),
+            _ => ()
+        }
+        true
+    }?
+    let .Some(reply) = done else { fail .Decode }
+    if text.is_empty() || text != reply.text { fail .Decode }
+    std.sys.Stdio.eprintln("response stream passed")
+
+    if !client.get_purchase_guide()?.contains("credits") { fail .Decode }
+    std.sys.Stdio.eprintln("purchase guide passed")
+}

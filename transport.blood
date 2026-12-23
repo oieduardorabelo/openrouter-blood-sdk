@@ -51,6 +51,7 @@ priv struct Call {
     content_type: str = "application/json"
     metadata: str = ""
     idempotency_key: str = ""
+    payment: str = ""
     expect: Expect = .Json
 }
 
@@ -81,7 +82,7 @@ test "only allow plain HTTP on loopback" {
 
 priv fn now_ms() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1000000 }
 
-priv fn request(c: Client, call: Call, consume: [u8] -> Result<bool, Error>) -> Received needs { Transport, std.sys.Clock } fails { Error } {
+priv fn exchange(c: Client, call: Call, consume: [u8] -> Result<bool, Error>) -> Received needs { Transport, std.sys.Clock } fails { Error } {
     if !valid_base(c.base_url) { fail .InvalidConfig }
     if c.timeout_ms == 0 || c.timeout_ms > 2147483647 { fail .InvalidConfig }
     let headers = Headers {}
@@ -93,6 +94,7 @@ priv fn request(c: Client, call: Call, consume: [u8] -> Result<bool, Error>) -> 
     add_header(mut headers, "X-Title", c.title)?
     add_header(mut headers, "X-OpenRouter-Metadata", call.metadata)?
     add_header(mut headers, "Idempotency-Key", call.idempotency_key)?
+    add_header(mut headers, "Payment-Authorization", call.payment)?
     let url = c.base_url.clone()
     if !url.ends_with("/") { url.push("/") }
     url.push(call.path)
