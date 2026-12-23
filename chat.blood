@@ -7,13 +7,36 @@ pub struct Chat {
     model: str
     messages: Vec<Message>
     metadata: str = ""
+    temperature: Option<f64> = .None
+    max_tokens: Option<u64> = .None
+    top_p: Option<f64> = .None
+    stop: Vec<str> = []
 }
 
 @derive(std.Json)
-priv struct Payload { model: str, messages: Vec<Message>, stream: bool }
+priv struct Payload {
+    model: str
+    messages: Vec<Message>
+    stream: bool
+    @std.Json(omit_empty) temperature: Option<f64>
+    @std.Json(omit_empty) max_completion_tokens: Option<u64>
+    @std.Json(omit_empty) top_p: Option<f64>
+    @std.Json(omit_empty) stop: Vec<str>
+}
 
-priv fn payload(chat: Chat, stream: bool) -> str {
-    std.json.encode(Payload { model: chat.model.clone(), messages: chat.messages.clone(), stream })
+priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
+    if chat.temperature is .Some(t) && !(t >= 0.0 && t <= 2.0) { fail .InvalidConfig }
+    if chat.top_p is .Some(p) && !(p >= 0.0 && p <= 1.0) { fail .InvalidConfig }
+    if chat.max_tokens is .Some(0) || chat.stop.len() > 4 { fail .InvalidConfig }
+    std.json.encode(Payload {
+        model: chat.model.clone()
+        messages: chat.messages.clone()
+        stream
+        temperature: chat.temperature
+        max_completion_tokens: chat.max_tokens
+        top_p: chat.top_p
+        stop: chat.stop.clone()
+    })
 }
 
 @derive(Copy, std.Json)
@@ -39,13 +62,13 @@ pub struct Completion {
 }
 
 pub fn Client.chat(c: Client, chat: Chat) -> Completion needs { Native } fails { Error } {
-    let text = request(c, "chat/completions", payload(chat, false), chat.metadata, false, { _ => .Ok(true) })?
+    let text = request(c, "chat/completions", payload(chat, false)?, chat.metadata, false, { _ => .Ok(true) })?
     try { std.json.decode<Completion>(text)? } catch { std.json.Bad { .. } => fail .Decode }
 }
 
 test "text messages round trip" {
     let chat = Chat.prompt("test", "Earth 🌍\n\"hello\"")
-    let parsed = std.json.decode<Payload>(payload(chat, false))?
+    let parsed = std.json.decode<Payload>(payload(chat, false)?)?
     assert parsed.messages[0].content == chat.messages[0].content
     assert !parsed.stream
 }
@@ -53,4 +76,42 @@ test "text messages round trip" {
 /// Start a conversation with one user message.
 pub fn Chat.prompt(model: str, text: str) -> Chat {
     Chat { model: model.clone(), messages: [Message { role: "user", content: text.clone() }] }
+}
+
+test "chat options use the same JSON fields in both modes" {
+    let chat = Chat.prompt("test", "Hello")
+    chat.temperature = .Some(0.0)
+    chat.max_tokens = .Some(128)
+    chat.top_p = .Some(0.9)
+    chat.stop = ["END", "\n", "\"stop\"", "🌍"]
+    for stream in [false, true] {
+        let body = payload(chat, stream)?
+        let parsed = std.json.decode<Payload>(body)?
+        assert parsed.stream == stream
+        assert parsed.temperature == .Some(0.0)
+        assert parsed.max_completion_tokens == .Some(128)
+        assert parsed.top_p == .Some(0.9)
+        assert parsed.stop == chat.stop
+        assert body.contains("\"max_completion_tokens\":128")
+        assert !body.contains("\"max_tokens\"")
+    }
+}
+
+test "reject invalid chat options before sending" {
+    let chat = Chat.prompt("test", "Hello")
+    chat.temperature = .Some(2.1)
+    let temperature = try payload(chat, false)
+    assert temperature is .Err(.InvalidConfig)
+    chat.temperature = .Some(2.0)
+    chat.top_p = .Some(-0.1)
+    let probability = try payload(chat, true)
+    assert probability is .Err(.InvalidConfig)
+    chat.top_p = .Some(0.0)
+    chat.max_tokens = .Some(0)
+    let tokens = try payload(chat, false)
+    assert tokens is .Err(.InvalidConfig)
+    chat.max_tokens = .Some(1)
+    chat.stop = ["A", "B", "C", "D", "E"]
+    let stop = try payload(chat, true)
+    assert stop is .Err(.InvalidConfig)
 }

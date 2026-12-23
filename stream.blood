@@ -67,7 +67,7 @@ priv fn Events.feed(mut s: Events, bytes: [u8], emit: Chunk -> bool) -> bool fai
 /// Return false from emit to cancel immediately.
 pub fn Client.stream(c: Client, chat: Chat, emit: Chunk -> bool) needs { Native } fails { Error } {
     let events = Events { line: std.bytes.Bytes.new() }
-    let _ = request(c, "chat/completions", payload(chat, true), chat.metadata, true,
+    let _ = request(c, "chat/completions", payload(chat, true)?, chat.metadata, true,
                     { bytes => try events.feed(bytes, emit) })?
 }
 

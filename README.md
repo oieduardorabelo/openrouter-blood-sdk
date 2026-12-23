@@ -39,6 +39,23 @@ See the [example package](examples/chat/package.blood) for a workspace dependenc
 
 Set `limit` and `offset` to `.None` to omit pagination, for example with category filters. Defaults are 500 and 0. Set `Client.title`, `Client.referer` and `Chat.metadata` for optional OpenRouter headers.
 
+### Chat options
+
+The same options work with `client.chat` and `client.stream`. Unset options stay out of the request.
+
+```blood
+let chat = openrouter.Chat.prompt("openrouter/auto", "Name three planets.")
+chat.temperature = .Some(0.7)
+chat.max_tokens = .Some(100)
+chat.top_p = .Some(0.9)
+chat.stop = ["END", "\n\n"]
+let reply = client.chat(chat)?
+```
+
+Temperature accepts 0–2 and top-p accepts 0–1. Set a positive token limit and up to four stop sequences. The SDK sends `max_tokens` as `max_completion_tokens`. Invalid options return `Error.InvalidConfig` before sending.
+
+### Streaming and errors
+
 Streaming is synchronous. Return false from the callback to close the connection early. The SDK closes it automatically on completion or error. A clean EOF before `[DONE]` raises `Interrupted`. Provider errors in events raise `Stream`. The client requests the chosen response format explicitly and rejects mismatched content types.
 
 The default timeout is 60 seconds for the entire operation. Retries are off by default. Setting `Client.max_retries` above zero enables backoff for HTTP 5xx and selected connection failures, including on billable POSTs. A retry may duplicate a charge. No retries occur after the first stream bytes. This differs from Go's default retry policy.
