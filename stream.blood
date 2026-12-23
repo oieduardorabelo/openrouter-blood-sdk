@@ -73,11 +73,11 @@ pub fn Client.stream(c: Client, chat: Chat, emit: Chunk -> bool) needs { Native 
 
 test "split UTF-8, CRLF, comments, multiline data and done" {
     let s = Events { line: std.bytes.Bytes.new() }
-    let bytes = std.bytes.of_str(": ping\r\ndata: {\"choices\":\r\ndata: [{\"index\":0,\"delta\":{\"content\":\"Olá\"},\"finish_reason\":null}]}\r\n\r\ndata: [DONE]\n\n")
+    let bytes = std.bytes.of_str(": ping\r\ndata: {\"choices\":\r\ndata: [{\"index\":0,\"delta\":{\"content\":\"Earth 🌍\"},\"finish_reason\":null}]}\r\n\r\ndata: [DONE]\n\n")
     let seen = false
     for i in 0..bytes.len() {
         let more = s.feed(bytes[i..i+1]) { chunk =>
-            assert chunk.choices[0].delta.content == .Some("Olá")
+            assert chunk.choices[0].delta.content == .Some("Earth 🌍")
             seen = true
             true
         }?

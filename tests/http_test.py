@@ -20,7 +20,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         expected = {"model": "test/model", "stream": False,
-                    "messages": [{"role": "user", "content": "Say hello in Portuguese."}]}
+                    "messages": [{"role": "user", "content": "Name the third planet from the Sun."}]}
         if payload.get("stream") is True:
             expected["stream"] = True
             if payload != expected or self.headers.get("Accept") != "text/event-stream":
@@ -47,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(json.dumps({
             "id": "gen", "model": "test/model",
             "choices": [{"index": 0, "finish_reason": "stop",
-                         "message": {"role": "assistant", "content": "Olá"}}],
+                         "message": {"role": "assistant", "content": "Earth"}}],
             "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6, "cost": 0.01}
         }).encode())
 
@@ -103,7 +103,7 @@ class SDK(unittest.TestCase):
     def test_chat(self):
         result = self.call(mode="chat")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Olá".encode(), result.stderr)
+        self.assertIn("Earth".encode(), result.stderr)
 
     def test_retry(self):
         for retries, timeout, attempts in [("0", "4000", 1), ("1", "200", 1), ("1", "4000", 2)]:

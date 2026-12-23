@@ -12,7 +12,7 @@ pub fn main() fails { openrouter.Error } {
         if mode == "chat" || mode == "stream" || mode == "cancel" {
             let chat = openrouter.Chat {
                 model: std.sys.Env.var("OPENROUTER_MODEL") ?? "openrouter/auto"
-                messages: [openrouter.Message { role: "user", content: "Say hello in Portuguese." }]
+                messages: [openrouter.Message { role: "user", content: "Name the third planet from the Sun." }]
             }
             if mode != "chat" {
                 c.stream(chat) { chunk =>

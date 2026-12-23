@@ -44,7 +44,7 @@ pub fn Client.chat(c: Client, chat: Chat) -> Completion needs { Native } fails {
 }
 
 test "text messages round trip" {
-    let chat = Chat.prompt("test", "Olá\n\"hello\"")
+    let chat = Chat.prompt("test", "Earth 🌍\n\"hello\"")
     let parsed = std.json.decode<Payload>(payload(chat, false))?
     assert parsed.messages[0].content == chat.messages[0].content
     assert !parsed.stream

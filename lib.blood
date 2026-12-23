@@ -86,5 +86,5 @@ pub fn Client.list_models(c: Client, filters: Filters) -> Models needs { Native 
 }
 
 test "escape query" {
-    assert catalog_path(Filters { q: "a& é", offset: .Some(0) }) == "models?q=a%26%20%C3%A9&limit=500&offset=0"
+    assert catalog_path(Filters { q: "Earth & Moon 🌙", offset: .Some(0) }) == "models?q=Earth%20%26%20Moon%20%F0%9F%8C%99&limit=500&offset=0"
 }
