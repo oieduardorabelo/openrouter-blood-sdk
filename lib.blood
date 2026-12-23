@@ -1,0 +1,64 @@
+namespace openrouter
+
+@derive(std.Json)
+pub struct Model { id: str, name: str, context_length: Option<u64> }
+
+@derive(std.Json)
+pub struct Models { data: Vec<Model> }
+
+test "catalog" {
+    let m = std.json.decode<Models>("{\"data\":[{\"id\":\"x\",\"name\":\"X\",\"extra\":true}]}")?
+    assert m.data.len() == 1
+}
+
+pub struct Filters {
+    q: str = ""
+    limit: Option<u64> = .None
+    offset: Option<u64> = .None
+    input_modalities: str = ""
+    output_modalities: str = ""
+    supported_parameters: str = ""
+    sort: str = ""
+    category: str = ""
+}
+
+fn param(mut path: str, name: str, value: str) {
+    if value.is_empty() { return }
+    path.push(if path.contains("?") { "&" } else { "?" })
+    path.push("$name=")
+    let hex = "0123456789ABCDEF"
+    for i in 0..value.len() {
+        let b = value.byte(i).to_u64()
+        if (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || (b >= 48 && b <= 57) || b == 45 || b == 46 || b == 95 || b == 126 {
+            path.push(value[i..i+1])
+        } else {
+            let hi = b / 16
+            let lo = b % 16
+            path.push("%")
+            path.push(hex[hi..hi+1])
+            path.push(hex[lo..lo+1])
+        }
+    }
+}
+
+fn catalog_path(f: Filters) -> str {
+    let p = "models"
+    param(mut p, "q", f.q)
+    if f.limit is .Some(n) { param(mut p, "limit", "$n") }
+    if f.offset is .Some(n) { param(mut p, "offset", "$n") }
+    param(mut p, "input_modalities", f.input_modalities)
+    param(mut p, "output_modalities", f.output_modalities)
+    param(mut p, "supported_parameters", f.supported_parameters)
+    param(mut p, "sort", f.sort)
+    param(mut p, "category", f.category)
+    p
+}
+
+pub fn Client.list_models(c: Client, filters: Filters) -> Models needs { Native } fails { Error } {
+    let text = request(c, catalog_path(filters), "", "", false, { _ => .Ok(true) })?
+    try { std.json.decode<Models>(text)? } catch { std.json.Bad { .. } => fail .Decode }
+}
+
+test "escape query" {
+    assert catalog_path(Filters { q: "a& é", offset: .Some(0) }) == "models?q=a%26%20%C3%A9&offset=0"
+}

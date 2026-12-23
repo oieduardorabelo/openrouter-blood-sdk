@@ -1,0 +1,8 @@
+Package {
+    name: "openrouter"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: ["or_http_*"]
+        common: Link { c_sources: ["transport.c"], libs: ["curl"] }
+    }
+}

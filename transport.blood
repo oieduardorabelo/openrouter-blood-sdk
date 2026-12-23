@@ -1,0 +1,94 @@
+namespace openrouter
+
+extern service Native {
+    fn open(url: [u8], headers: [u8], body: [u8], timeout: u64) -> std.ffi.MutPtr<u8> = "or_http_open"
+    fn read(handle: std.ffi.MutPtr<u8>, mut out: [u8]) -> i64 = "or_http_read"
+    fn status(handle: std.ffi.MutPtr<u8>) -> u64 = "or_http_status"
+    fn format(handle: std.ffi.MutPtr<u8>) -> u64 = "or_http_format"
+    fn close(handle: std.ffi.MutPtr<u8>) = "or_http_close"
+}
+
+pub struct Client {
+    key: str = ""
+    base_url: str = "https://openrouter.ai/api/v1"
+    title: str = ""
+    referer: str = ""
+    timeout_ms: u64 = 60000
+}
+
+pub enum Error {
+    InvalidConfig
+    Transport { code: i64 }
+    Timeout
+    Api { status: u64, body: str }
+    UnexpectedContent
+    TooLarge
+    Decode
+    Interrupted
+}
+
+fn add_header(mut headers: str, name: str, value: str) fails { Error } {
+    if value.contains("\r") || value.contains("\n") || value.contains("\0") { fail .InvalidConfig }
+    if !value.is_empty() { headers.push("$name $value\n") }
+}
+
+fn valid_base(url: str) -> bool {
+    if url.starts_with("https://") { return true }
+    let prefix = "http://127.0.0.1:"
+    if !url.starts_with(prefix) { return false }
+    for i in prefix.len()..url.len() {
+        let b = url.byte(i)
+        if b == 47 { return i > prefix.len() }
+        if b < 48 || b > 57 { return false }
+    }
+    url.len() > prefix.len()
+}
+
+test "only allow plain HTTP on loopback" {
+    assert !valid_base("http://127.0.0.1:80@example.com")
+    assert !valid_base("http://example.com")
+    assert valid_base("http://127.0.0.1:3000/v1")
+}
+
+fn request(c: Client, path: str, body: str, metadata: str, stream: bool,
+           consume: [u8] -> Result<bool, Error>) -> str needs { Native } fails { Error } {
+    if !valid_base(c.base_url) { fail .InvalidConfig }
+    if c.timeout_ms == 0 || c.timeout_ms > 2147483647 { fail .InvalidConfig }
+    let headers = if stream { "Accept: text/event-stream\n" } else { "Accept: application/json\n" }
+    add_header(mut headers, "Authorization: Bearer", c.key)?
+    add_header(mut headers, "HTTP-Referer:", c.referer)?
+    add_header(mut headers, "X-Title:", c.title)?
+    add_header(mut headers, "X-OpenRouter-Metadata:", metadata)?
+    let url = c.base_url.clone()
+    if !url.ends_with("/") { url.push("/") }
+    url.push(path)
+    let h = Native.open(std.bytes.of_str(url), std.bytes.of_str(headers), std.bytes.of_str(body), c.timeout_ms)
+    if h.is_null() { fail .Transport(-1) }
+    defer Native.close(h)
+    let buf = std.bytes.Bytes.zeroed(65536)
+    let data = std.bytes.Bytes.new()
+    loop {
+        let n = Native.read(h, mut buf.slice_mut(0, 65536))
+        if n == -28 { fail .Timeout }
+        if n < 0 { fail .Transport(-n) }
+        let status = Native.status(h)
+        let part = buf.view_range(0, n.to_u64())
+        if status < 200 || status >= 300 {
+            data.push_bytes(part[..std.num.min(part.len(), 8192 - data.len())])
+            if n == 0 || data.len() >= 8192 {
+                fail .Api { status, body: data.to_str() ?? "" }
+            }
+        } else if stream {
+            if Native.format(h) != 2 { fail .UnexpectedContent }
+            if n == 0 { fail .Interrupted }
+            if !consume(part)? { return "" }
+        } else {
+            if Native.format(h) != 1 { fail .UnexpectedContent }
+            if n == 0 { return try { data.to_str()? } catch { std.Malformed { .. } => fail .Decode } }
+            if data.len() + n.to_u64() > 33554432 { fail .TooLarge }
+            data.push_bytes(part)
+        }
+    }
+}
+
+pub bundle Http = { Native }
