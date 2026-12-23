@@ -1,20 +1,59 @@
 namespace http_tests
 
+test "image and speech jobs" {
+    let c = openrouter.Client {}
+    let image = openrouter.ImageRequest { model: "m", prompt: "A cat" }
+    provide { std.sys.Clock.Test, Canned(r#"POST images/jobs {"model":"m","prompt":"A cat"}"#, r#"{"id":"j","polling_url":"/x","status":"pending"}"#) } {
+        let job = c.create_image_job(image, "")?
+        assert job.state() == .Running && job.urls.is_none()
+        assert (try c.create_image_job(openrouter.ImageRequest { model: "", prompt: "x" }, "")) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Keyed("k") } {
+        assert (try c.create_image_job(image, "k")) is .Err(.Failed { message }) && message == "key sent"
+        assert (try c.create_speech_job(openrouter.SpeechRequest { model: "m", input: "Hi" }, "k")) is .Err(.Failed { message }) && message == "key sent"
+    }
+    provide { std.sys.Clock.Test, Canned("GET images/jobs/a%2Fb", r#"{"id":"j","polling_url":"/x","status":"completed","urls":["https://x"],"expires_at":9,"usage":{"prompt_tokens":1,"completion_tokens":2,"total_tokens":3,"cost":0.1}}"#) } {
+        let job = c.get_image_job("a/b")?
+        assert job.state() == .Completed && job.urls == .Some(["https://x"]) && job.expires_at == .Some(9)
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST audio/speech/jobs {"model":"m","input":"Hi"}"#, r#"{"id":"j","generation_id":"g","polling_url":"/x","status":"in_progress"}"#) } {
+        assert c.create_speech_job(openrouter.SpeechRequest { model: "m", input: "Hi" }, "")?.state() == .Running
+    }
+    provide { std.sys.Clock.Test, Canned("GET audio/speech/jobs/j", r#"{"id":"j","generation_id":"g","polling_url":"/x","status":"failed","error":"No","usage":{"cost":null,"input_characters":2}}"#) } {
+        let job = c.get_speech_job("j")?
+        assert job.state() == .Failed && job.error == .Some("No")
+    }
+}
+
+test "media model details" {
+    let c = openrouter.Client {}
+    let reply = r#"{"id":"a/b","name":"B","created":1,"description":"","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"speech","supported_parameters":{"voice":{"type":"enum","values":["v"]}}}],"endpoints":[{"provider_name":"P","provider_slug":"p","input_modalities":[{"type":"text","max_characters":9}],"output_modalities":[{"type":"speech"}]}]}"#
+    provide { std.sys.Clock.Test, Canned("GET audio/speech/models/a/b", reply) } {
+        let details = c.get_speech_model("a/b")?
+        assert details.model.options("voice") == ["v"] && details.endpoints[0].provider_slug == "p"
+    }
+    provide { std.sys.Clock.Test, Canned("GET audio/transcriptions/models/a/b", reply) } { assert c.get_transcription_model("a/b")?.endpoints.len() == 1 }
+    provide { std.sys.Clock.Test, Canned("GET images/models/a/b/endpoints", r#"{"id":"a/b","endpoints":[{"provider_name":"P","provider_slug":"p","provider_tag":null,"supported_parameters":{"n":{"type":"range","min":1,"max":4}},"pricing":[{"billable":"output_image","unit":"image","cost_usd":0.04}],"supports_streaming":false,"allowed_passthrough_parameters":[]}]}"#) } {
+        let endpoints = c.list_image_endpoints("a/b")?
+        assert endpoints[0].pricing[0].cost_usd == 0.04 && endpoints[0].supported_parameters.get("n")?.max == .Some(4.0)
+    }
+}
+
+test "transcribe a file as a form" {
+    let c = openrouter.Client {}
+    let request = openrouter.TranscriptionRequest { model: "m", audio: .File { filename: "a.wav", bytes: [104, 105] }, prompt: "openrouter-blood-0", diarize: .Some(true) }
+    let b = "--openrouter-blood-1\r\nContent-Disposition: form-data; name="
+    let sent = "POST audio/transcriptions $b\"model\"\r\n\r\nm\r\n$b\"prompt\"\r\n\r\nopenrouter-blood-0\r\n$b\"diarize\"\r\n\r\ntrue\r\n$b\"file\"; filename=\"a.wav\"\r\nContent-Type: application/octet-stream\r\n\r\nhi\r\n--openrouter-blood-1--\r\n"
+    provide { std.sys.Clock.Test, Form(sent, "multipart/form-data; boundary=openrouter-blood-1", r#"{"text":"Hi"}"#) } {
+        assert c.transcribe(request)?.text == "Hi"
+        request.audio = .File { filename: "", bytes: [1] }
+        assert (try c.transcribe(request)) is .Err(.InvalidConfig)
+    }
+}
+
 const JOB: str = r#"{"id":"job/1","status":"in_progress","progress":12.5,"polling_url":"https://example.org"}"#
 const FILE: str = r#"{"id":"f1","filename":"a.txt","mime_type":"text/plain","size_bytes":3,"created_at":"2026-12-23","downloadable":true}"#
 const BATCH: str = r#"{"id":"b1","object":"batch","status":"validating","endpoint":"/v1/chat/completions","model":"m","created_at":1,"expires_at":null,"error":null,"request_counts":{"total":1,"completed":0,"failed":0},"results":null,"usage":null}"#
-
-/// Sends two binary parts. Fails if the SDK reads on after asking to stop.
-priv layer Binary(mime: str): openrouter.Transport {
-    fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
-        let head = openrouter.Head { status: 200, headers: openrouter.Headers { items: [openrouter.Header { name: "Content-Type", value: mime.clone() }] } }
-        let first: Vec<u8> = [0, 255]
-        let second: Vec<u8> = [10, 128]
-        if !receive(head, first) { return head }
-        if receive(head, second) { return head }
-        fail .Transport(.Lost)
-    }
-}
 
 test "generate images" {
     let c = openrouter.Client {}
@@ -94,85 +133,6 @@ test "video jobs" {
         let size: u64 = 0
         let headers = c.download_video("x", 0) { part => size = size + part.len(); true }?
         assert size == 4 && headers.get("content-type") == .Some("video/mp4")
-    }
-}
-
-test "file details and storage" {
-    let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Canned("GET files?cursor=a%3D", "{\"data\":[$FILE],\"has_more\":true,\"cursor\":\"b\"}") } {
-        let page = c.list_files("a=")?
-        assert page.data[0].size_bytes == 3
-        assert page.has_more && page.cursor == .Some("b")
-    }
-    provide { std.sys.Clock.Test, Canned("GET files/f1", FILE) } { assert c.get_file("f1")?.downloadable }
-    provide { std.sys.Clock.Test, Canned("DELETE files/f1", r#"{"id":"f1","type":"file_deleted"}"#) } {
-        c.delete_file("f1")?
-        assert (try c.delete_file("..")) is .Err(.InvalidConfig)
-    }
-    provide { std.sys.Clock.Test, Canned("GET files/usage", r#"{"used_bytes":3,"limit_bytes":10}"#) } {
-        assert c.get_storage_usage()?.used_bytes == 3
-        assert (try c.upload_file("a", [])) is .Err(.InvalidConfig)
-    }
-}
-
-test "batches" {
-    let c = openrouter.Client {}
-    let batch = openrouter.BatchRequest { model: "m", provider: .Some(openrouter.BatchProvider { only: ["p"] }), callback_url: "https://example.org/done" }
-    batch.chat("one", openrouter.Chat.prompt("m", "Hi"))?
-    assert (try batch.chat("two", openrouter.Chat.prompt("other", "Hi"))) is .Err(.InvalidConfig)
-    let expected = "POST batches {\"endpoint\":\"/v1/chat/completions\",\"model\":\"m\",\"provider\":{\"only\":[\"p\"]},\"callback_url\":\"https://example.org/done\",\"requests\":[{\"custom_id\":\"one\",\"body\":${batch.requests[0].body}}]}"
-    provide { std.sys.Clock.Test, Canned(expected, BATCH) } {
-        let created = c.create_batch(batch)?
-        assert created.state() == .Running && created.request_counts.total == 1
-        for (id, body) in [("one", "{}"), ("", "{}"), ("two", "[]"), ("two", "{")] {
-            let bad = batch.clone()
-            bad.requests.push(openrouter.BatchItem { custom_id: id.clone(), body: body.clone() })
-            assert (try c.create_batch(bad)) is .Err(.InvalidConfig)
-        }
-        assert (try c.create_batch(openrouter.BatchRequest { model: "m" })) is .Err(.InvalidConfig)
-        let other = openrouter.Chat.prompt("m", "Hi")
-        other.fallbacks = ["n"]
-        assert (try batch.chat("z", other)) is .Err(.InvalidConfig)
-    }
-    provide { std.sys.Clock.Test, Canned("GET batches/b1", BATCH) } { assert c.get_batch("b1")?.id == "b1" }
-    provide { std.sys.Clock.Test, Canned("GET batches?after=b0", "{\"data\":[$BATCH],\"has_more\":false,\"last_id\":\"b1\"}") } {
-        assert c.list_batches("b0")?.last_id == .Some("b1")
-    }
-    provide { std.sys.Clock.Test, Canned("POST batches/b1/cancel", BATCH) } { assert c.cancel_batch("b1")?.id == "b1" }
-    provide { std.sys.Clock.Test, Canned("DELETE batches/b1", "{}") } { c.delete_batch("b1")? }
-    let results = "{\"data\":[{\"id\":\"1\",\"custom_id\":\"one\",\"error\":null,\"response\":{\"status_code\":200,\"body\":$EARTH}},{\"id\":\"2\",\"custom_id\":\"two\",\"error\":null,\"response\":{\"status_code\":400,\"body\":{\"error\":{\"message\":\"Bad\"}}}},{\"id\":\"3\",\"custom_id\":\"three\",\"error\":{\"type\":\"t\",\"message\":\"Expired\"},\"response\":null}],\"has_more\":true,\"next_cursor\":\"n\"}"
-    provide { std.sys.Clock.Test, Canned("GET batches/b1/results?cursor=c", results) } {
-        let page = c.get_batch_results("b1", "c")?
-        assert page.data[0].completion()?.text() == .Some("Earth")
-        assert (try page.data[1].completion()) is .Err(.Api { status, .. }) && status == 400
-        assert page.data[2].error is .Some(e) && e.message == "Expired"
-        assert page.next_cursor == .Some("n")
-    }
-}
-
-test "upload raw bytes" {
-    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
-        let listener = listen()?
-        defer std.sys.Net.close_quiet(move listener)
-        let c = client(listener)?
-        // Over 1 MB, more than one write.
-        let content = std.bytes.Bytes.new()
-        for i in 0u64..1200000 { content.push_byte((i % 256).to_u8()) }
-        let file = std.bytes.Bytes.into_vec(move content)
-        scope {
-            let server = fork { serve(listener, [reply(200, JSON, FILE)])? }
-            let result = try c.upload_file("a.txt", file)
-            let seen = std.tasks.Task.join(move server)?
-            assert result?.id == "f1"
-            let head = seen[0].head
-            assert head.starts_with("POST /api/v1/files HTTP/1.1\r\n")
-            assert head.contains("\r\nContent-Type: multipart/form-data; boundary=openrouter-blood-0\r\n")
-            assert !head.contains("Expect:")
-            let body = seen[0].body
-            let start = std.bytes.find(body, 0, body.len(), std.bytes.of_str("\r\n\r\n")) + 4
-            assert body[start..start + file.len()] == file[..]
-            assert std.text.from_utf8_lossy(body[start + file.len()..]) == "\r\n--openrouter-blood-0--\r\n"
-        }
     }
 }
 

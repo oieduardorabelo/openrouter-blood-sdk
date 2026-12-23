@@ -1,0 +1,80 @@
+namespace http_tests
+
+test "file details and storage" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET files?cursor=a%3D", "{\"data\":[$FILE],\"has_more\":true,\"cursor\":\"b\"}") } {
+        let page = c.list_files("a=")?
+        assert page.data[0].size_bytes == 3
+        assert page.has_more && page.cursor == .Some("b")
+    }
+    provide { std.sys.Clock.Test, Canned("GET files/f1", FILE) } { assert c.get_file("f1")?.downloadable }
+    provide { std.sys.Clock.Test, Canned("DELETE files/f1", r#"{"id":"f1","type":"file_deleted"}"#) } {
+        c.delete_file("f1")?
+        assert (try c.delete_file("..")) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET files/usage", r#"{"used_bytes":3,"limit_bytes":10}"#) } {
+        assert c.get_storage_usage()?.used_bytes == 3
+        assert (try c.upload_file("a", [])) is .Err(.InvalidConfig)
+    }
+}
+
+test "batches" {
+    let c = openrouter.Client {}
+    let batch = openrouter.BatchRequest { model: "m", provider: .Some(openrouter.BatchProvider { only: ["p"] }), callback_url: "https://example.org/done" }
+    batch.chat("one", openrouter.Chat.prompt("m", "Hi"))?
+    assert (try batch.chat("two", openrouter.Chat.prompt("other", "Hi"))) is .Err(.InvalidConfig)
+    let expected = "POST batches {\"endpoint\":\"/v1/chat/completions\",\"model\":\"m\",\"provider\":{\"only\":[\"p\"]},\"callback_url\":\"https://example.org/done\",\"requests\":[{\"custom_id\":\"one\",\"body\":${batch.requests[0].body}}]}"
+    provide { std.sys.Clock.Test, Canned(expected, BATCH) } {
+        let created = c.create_batch(batch)?
+        assert created.state() == .Running && created.request_counts.total == 1
+        for (id, body) in [("one", "{}"), ("", "{}"), ("two", "[]"), ("two", "{")] {
+            let bad = batch.clone()
+            bad.requests.push(openrouter.BatchItem { custom_id: id.clone(), body: body.clone() })
+            assert (try c.create_batch(bad)) is .Err(.InvalidConfig)
+        }
+        assert (try c.create_batch(openrouter.BatchRequest { model: "m" })) is .Err(.InvalidConfig)
+        let other = openrouter.Chat.prompt("m", "Hi")
+        other.fallbacks = ["n"]
+        assert (try batch.chat("z", other)) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET batches/b1", BATCH) } { assert c.get_batch("b1")?.id == "b1" }
+    provide { std.sys.Clock.Test, Canned("GET batches?after=b0", "{\"data\":[$BATCH],\"has_more\":false,\"last_id\":\"b1\"}") } {
+        assert c.list_batches("b0")?.last_id == .Some("b1")
+    }
+    provide { std.sys.Clock.Test, Canned("POST batches/b1/cancel", BATCH) } { assert c.cancel_batch("b1")?.id == "b1" }
+    provide { std.sys.Clock.Test, Canned("DELETE batches/b1", "{}") } { c.delete_batch("b1")? }
+    let results = "{\"data\":[{\"id\":\"1\",\"custom_id\":\"one\",\"error\":null,\"response\":{\"status_code\":200,\"body\":$EARTH}},{\"id\":\"2\",\"custom_id\":\"two\",\"error\":null,\"response\":{\"status_code\":400,\"body\":{\"error\":{\"message\":\"Bad\"}}}},{\"id\":\"3\",\"custom_id\":\"three\",\"error\":{\"type\":\"t\",\"message\":\"Expired\"},\"response\":null}],\"has_more\":true,\"next_cursor\":\"n\"}"
+    provide { std.sys.Clock.Test, Canned("GET batches/b1/results?cursor=c", results) } {
+        let page = c.get_batch_results("b1", "c")?
+        assert page.data[0].completion()?.text() == .Some("Earth")
+        assert (try page.data[1].completion()) is .Err(.Api { status, .. }) && status == 400
+        assert page.data[2].error is .Some(e) && e.message == "Expired"
+        assert page.next_cursor == .Some("n")
+    }
+}
+
+test "upload raw bytes" {
+    provide { std.sys.Host, std.tasks.PoolTasks, openrouter.Http } {
+        let listener = listen()?
+        defer std.sys.Net.close_quiet(move listener)
+        let c = client(listener)?
+        // Over 1 MB, more than one write.
+        let content = std.bytes.Bytes.new()
+        for i in 0u64..1200000 { content.push_byte((i % 256).to_u8()) }
+        let file = std.bytes.Bytes.into_vec(move content)
+        scope {
+            let server = fork { serve(listener, [reply(200, JSON, FILE)])? }
+            let result = try c.upload_file("a.txt", file)
+            let seen = std.tasks.Task.join(move server)?
+            assert result?.id == "f1"
+            let head = seen[0].head
+            assert head.starts_with("POST /api/v1/files HTTP/1.1\r\n")
+            assert head.contains("\r\nContent-Type: multipart/form-data; boundary=openrouter-blood-0\r\n")
+            assert !head.contains("Expect:")
+            let body = seen[0].body
+            let start = std.bytes.find(body, 0, body.len(), std.bytes.of_str("\r\n\r\n")) + 4
+            assert body[start..start + file.len()] == file[..]
+            assert std.text.from_utf8_lossy(body[start + file.len()..]) == "\r\n--openrouter-blood-0--\r\n"
+        }
+    }
+}

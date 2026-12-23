@@ -8,5 +8,5 @@ https://github.com/OpenRouterTeam/go-sdk
 
 These files are changed forms of material from that SDK:
 - tools/generate/openapi.json, a reduced copy of its OpenAPI spec as JSON
-- generated/ and tests/http/generated/, Blood code made from that spec
+- src/generated/ and tests/http/generated/, Blood code made from that spec
 - docs/operations.csv, a list of its operations

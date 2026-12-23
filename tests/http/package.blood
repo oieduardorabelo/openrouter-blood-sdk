@@ -1,5 +1,6 @@
 Package {
     name: "http_tests"
     version: "0.1.0"
+    batches: [Batch { name: "tests", marks: [.Test, .Leaf], include: ["tests/http/*.blood"] }]
     deps: [Dep { name: "openrouter", source: .Path { path: "../.." }, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }]
 }

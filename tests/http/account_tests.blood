@@ -1,0 +1,90 @@
+namespace http_tests
+
+test "credits, generations and feedback" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET credits", r#"{"data":{"total_credits":10,"total_usage":2.5}}"#) } {
+        let credits = c.get_credits()?
+        assert credits.total_credits == 10.0 && credits.total_usage == 2.5
+        assert credits.grant_credits.is_none()
+    }
+    provide { std.sys.Clock.Test, Canned("GET generation?id=gen%201", r#"{"data":{"id":"gen 1","model":"m","created_at":"2026-12-23","total_cost":0,"latency":12.5,"tokens_prompt":3,"cancelled":null}}"#) } {
+        let generation = c.get_generation("gen 1")?
+        assert generation.total_cost == 0.0
+        assert generation.latency == .Some(12.5)
+        assert generation.tokens_prompt == .Some(3)
+        assert generation.cancelled.is_none()
+        assert (try c.get_generation("")) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET generation/content?id=g", r#"{"data":{"input":{"messages":[{"role":"user","content":"Hi"}]},"output":{"completion":"Hello","reasoning":null},"error":null}}"#) } {
+        let content = c.get_generation_content("g")?
+        let .Some(input) = content.input else { fail openrouter.Error.Decode }
+        assert (input.messages ?? []).len() == 1
+        let .Some(output) = content.output else { fail openrouter.Error.Decode }
+        assert output.completion == .Some("Hello")
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST generation/feedback {"generation_id":"g","category":"incorrect_response","comment":"Wrong"}"#, r#"{"data":{"success":true}}"#) } {
+        assert c.send_feedback(openrouter.Feedback { generation_id: "g", category: .IncorrectResponse, comment: "Wrong" })?
+    }
+}
+
+test "exchange a workload token" {
+    let c = openrouter.Client {}
+    let sent = "POST oauth/token grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt&requested_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token&subject_token=a.b%2Bc%26d&scope=inference"
+    provide { std.sys.Clock.Test, Form(sent, "application/x-www-form-urlencoded", r#"{"access_token":"t","expires_in":900,"issued_token_type":"x","scope":"inference","token_type":"Bearer"}"#) } {
+        let token = c.create_oauth_token(openrouter.WorkloadToken { subject_token: "a.b+c&d", scope: "inference" })?
+        assert token.access_token == "t" && token.expires_in == 900
+        assert (try c.create_oauth_token(openrouter.WorkloadToken { subject_token: "" })) is .Err(.InvalidConfig)
+    }
+}
+
+test "save presets" {
+    let c = openrouter.Client {}
+    let reply = r#"{"data":{"id":"p","slug":"s","name":"S","status":"active","description":null,"creator_user_id":null,"designated_version_id":"v","status_updated_at":null,"workspace_id":null,"created_at":"","updated_at":"","designated_version":{"config":{"model":"m"},"created_at":"","creator_id":"u","id":"v","preset_id":"p","system_prompt":null,"updated_at":"","version":2}}}"#
+    provide { std.sys.Clock.Test, Canned(r#"POST presets/a%2Fb/chat/completions?workspace_id=w {"model":"m","messages":[{"role":"user","content":"Hi"}],"stream":false}"#, reply) } {
+        let saved = c.save_preset_from_chat("a/b", openrouter.Chat.prompt("m", "Hi"), "w")?
+        assert saved.status is .Active && saved.designated_version is .Some(version) && version.version == 2
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST presets/s/responses {"model":"m","input":[{"role":"user","content":"Hi"}],"stream":false}"#, reply) } {
+        assert c.save_preset_from_response("s", openrouter.ResponseRequest.prompt("m", "Hi"), "")?.id == "p"
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST presets/s/messages {"model":"m","messages":[]}"#, reply) } {
+        assert c.save_preset_from_messages("s", r#"{"model":"m","messages":[]}"#, "")?.id == "p"
+        assert (try c.save_preset_from_messages("s", "[]", "")) is .Err(.InvalidConfig)
+    }
+}
+
+const PURCHASE: str = r#"{"data":{"id":"pi_1","status":"processing","credit_amount_usd":"10.00","platform_fee_usd":"0.50","total_charged_usd":"10.50","protocol":"mpp","network":"tempo","failure_reason":null,"created_at":"2026-12-23"}}"#
+
+test "a purchase asks for payment first and is never retried" {
+    let c = openrouter.Client { max_retries: 3 }
+    let request = openrouter.PurchaseRequest { credit_amount_usd: "10.00", idempotency_key: "k1" }
+    let paid = openrouter.PurchaseRequest { credit_amount_usd: "10.00", idempotency_key: "k1", payment: "Payment abc" }
+    provide { std.sys.Clock.Test, Counted(402, "WWW-Authenticate", "Payment one", r#"{"title":"Payment required"}"#) } {
+        assert c.buy_credits(request)? is .Quote { challenges } && challenges == ["Payment one", "Payment two"]
+        // A new challenge after a payment must not look like a quote, or a caller could pay twice.
+        assert (try c.buy_credits(paid)) is .Err(.Api { status, headers, .. }) && status == 402
+            && headers.get("x-payment") == .Some("Payment abc") && headers.get("x-key") == .Some("k1")
+    }
+    provide { std.sys.Clock.Test, Counted(503, "Location", "/x", "{}") } {
+        assert (try c.buy_credits(paid)) is .Err(.Api { headers, .. }) && headers.get("x-calls") == .Some("1")
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST credits/purchases {"credit_amount_usd":"10.00"}"#, PURCHASE) } {
+        assert c.buy_credits(paid)? is .Paid { purchase } && purchase.state() is .Running && purchase.total_charged_usd == "10.50"
+        for bad in [
+            openrouter.PurchaseRequest { credit_amount_usd: "10.001", idempotency_key: "k" }
+            openrouter.PurchaseRequest { credit_amount_usd: "10", idempotency_key: "" }
+            openrouter.PurchaseRequest { credit_amount_usd: "10", idempotency_key: "k", payment: "Bearer abc" }
+        ] { assert (try c.buy_credits(bad)) is .Err(.InvalidConfig) }
+    }
+}
+
+test "read a purchase and the guide" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET credits/purchases/pi_1", PURCHASE.replace("processing", "credited")) } {
+        assert c.get_purchase("pi_1")?.state() is .Completed
+    }
+    provide { std.sys.Clock.Test, Binary("text/markdown; charset=utf-8") } {
+        // The fake sends bytes that are not UTF-8.
+        assert (try c.get_purchase_guide()) is .Err(.Decode)
+    }
+}

@@ -8,7 +8,7 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 **Next up** — Automate schema updates.
 
-The SDK supports all 216 upstream operations. `Beta.Responses.Send` is an alias of `respond`, and the setup guide is served at two addresses. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
+The SDK supports all 216 upstream operations. `Beta.Responses.Send` is an alias of `respond`, and the setup guide is served at two addresses. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. See the [code layout](#code-layout) for where things are.
 
 ### Phase 1 — Foundation
 
@@ -100,52 +100,35 @@ See the [management guide](management.md). Only `get_current_key` was tested liv
 - Resolve differences using the inventory's Go source column, `models/operations`, `models/components` and `models/sdkerrors`. Keep `Beta.Responses.Send` as a deprecated alias of `Responses.Send`. Keep both transcription calls because one sends JSON and the other multipart data.
 - Preserve upstream license and attribution when redistributing upstream material. Record any intentional differences in the release notes.
 
-## Implementation notes
+## Code layout
 
-Each numbered step is a separate change with tests. Split large resource groups into one commit per resource.
+Everything in `src` is one namespace, `openrouter`. Folders only group files. `pub` items are the API. `priv` items can change at any time.
 
-### 1. Prove the transport and JSON design
+| Folder | Contents |
+| --- | --- |
+| `src/core` | `Client`, `Transport`, the default HTTPS transport, errors, retries, stream events and JSON helpers |
+| `src/chat` | Chat, streaming, tools, JSON output, usage, routing and the Responses API |
+| `src/models` | Model lists, providers and endpoints |
+| `src/media` | Images, audio and video |
+| `src/text` | Embeddings, rerank and decisions |
+| `src/files` | File uploads and batches |
+| `src/account` | API keys, credits, generations, purchases, presets and workload tokens |
+| `src/generated` | Written by `tools/generate`. Never edit by hand |
+| `tests/http` | Tests with fakes (`fakes.blood`) and a local server (`server.blood`) |
+| `tests/compat` | Comparison with the Go SDK |
+| `tests/live` | Optional checks against OpenRouter |
 
-Use Blood 0.0.19 build 54f5e63e. In a temporary directory outside this repo run the following commands.
+## Rules
 
-```sh
-blood new --lib openrouter
-cd openrouter
-blood check && blood test && blood lint
-```
+- The SDK owns requests, replies, streams, retries, deadlines and cancellation. HTTP and TLS belong to Blood's `http` and `http.tls` packages and are tested there.
+- Plain HTTP works on loopback only. Never put the key, headers or raw bodies in `Error.message()`.
+- Never retry once a stream or a paid reply has started. Retries are off by default, unlike in Go.
+- Test credit purchases, and account calls that create, change or delete, against fakes only.
+- Keep unknown enum values and unknown fields from breaking a reply.
 
-Bring the generated package.blood and lib.blood into the repo root. Keep the existing Git history. Expose the client and resource modules from lib.blood. Keep transport, codecs and generated types separate.
+## Generated code
 
-- Define a Blood service for sending requests and reading bounded byte chunks. Inject a fake for tests. A response owns its stream and closes it on completion, cancellation or error.
-- Use Blood's `http` and `http.tls` packages, so the SDK has no native code. HTTP and TLS are tested there, not here. Blood calls its TLS unaudited, so the README warns about it.
-- Prove that a local server can deliver a first chunk while the connection stays open. Test cancellation, timeout, invalid certificates and cleanup. Reject a transport that buffers the whole stream.
-- Try `@derive(std.Json)` on a simple model and `std.json.Cursor` on a union. Round-trip absent, null and present fields separately. Preserve unknown enum strings. Write explicit codecs where derivation loses information.
-
-Proceed once these tests pass on the local Mac. Record the tested compiler version.
-
-### 2. Ship one complete read request
-
-Implement client defaults, per-call overrides, base URL joining, encoded path and query values, bearer key or key provider, optional HTTP-Referer and X-Title, timeout and redacted diagnostics. Respect each operation's auth requirements. Return status, headers and typed data. Separate transport, timeout, decoding and API failures. Retain bounded error details for unknown responses.
-
-Start with `Models.List` in models.go. Compare a fake request against the Go client using its WithClient hook and synthetic credentials. Test query filters, empty and populated lists, extra fields, malformed JSON, 401, 429 and unexpected content types. Run the same happy path through a loopback server.
-
-### 3. Add chat and streaming
-
-Implement `Chat.Send` from chat.go with text messages, model, stream flag and optional X-OpenRouter-Metadata. Decode choices, finish reasons and usage. Dispatch by response content type. Expose a typed completion or a stream with next and close operations.
-
-Test JSON and server-sent events from saved fixtures. Split UTF-8 and CRLF across chunks, ignore comments, join multiline data, handle [DONE], in-stream errors and early disconnects. Bound event size. Verify the first delta arrives before EOF and no request restarts after a delta.
-
-Use a fake clock to test retry delays, deadline and attempt limits. Go chat defaults to backoff on connection errors and 5xx responses. Propose opt-in retries for billable POSTs to limit duplicate charges. Document this difference and provide a Go-compatible setting. Never replay an unreadable body.
-
-Publish runnable examples for listing models, chat and streaming. Make live tests optional and require explicit opt-in for paid calls. Keep credentials out of fixtures and logs.
-
-### 4. Generate the remaining typed API
-
-Build a deterministic development tool that reads the pinned schema, resolves references and emits Blood models, codecs and request builders. Map operation IDs to inventory rows with explicit overrides for aliases and media types. Keep handwritten transport and streaming code outside generated files. Fail on unmapped operations, name collisions or unsupported schemas.
-
-First regenerate the models and chat subset and rerun the same fixtures. Expand chat to tools, multimodal content, structured output and provider routing. Test tagged and untagged unions, numeric ranges, recursive types and unknown response fields. Require two runs to produce identical output.
-
-`tools/generate` does this for 149 calls, mostly management. It writes `generated/` and `tests/http/generated/` from the pinned `tools/generate/openapi.json`. Never edit those by hand.
+`tools/generate` writes 149 calls from the OpenAPI spec, mostly management. The output is `src/generated/` and `tests/http/generated/`, made from the pinned `tools/generate/openapi.json`. Never edit those by hand.
 
 ```sh
 blood build generate.main -o .blood/generate
@@ -155,18 +138,7 @@ blood build generate.main -o .blood/generate
 
 `full.json` is the upstream YAML spec converted to JSON. The pinned copy comes from the file with SHA-256 `5193f253332ef80bc549c0dae8b57bea5e90ff2df9ae0ebae7b8897a27fa9903`. The tool prints every field it keeps as raw JSON. Clear names for shared types are in `better` in `types.blood`.
 
-### 5. Finish coverage and release
-
-| Order | Scope | Required checks |
-| --- | --- | --- |
-| 1 | Remaining models, providers, endpoints, generation data, credits, embeddings, rerank and Responses | Path escaping, usage, arrays, typed response events and alias equivalence |
-| 2 | Files, batch, images, speech, transcription and video | Multipart boundaries, binary data, polling, cancellation and bounded downloads |
-| 3 | Keys, OAuth, workspaces, organization, SCIM, guardrails, vault and other management calls | Auth selection, pagination termination, secret redaction and empty responses |
-| 4 | Alpha and every remaining inventory row | Server selection, status mapping and complete inventory comparison |
-
-For each row, capture a Go request with a fake HTTP client and return a synthetic success or error. Compare Blood method, URL, relevant headers, normalized body and decoded result. Ignore volatile headers and multipart boundary values. Exercise destructive operations only against fakes.
-
-### Compatibility tests
+## Compatibility tests
 
 `tests/compat` compares both SDKs on this machine only. It needs Go, no key and no network after the first build. A Blood program makes every call to a local server, eight times each. A Go program turns each request back into Go arguments and sends it through the Go SDK. Method, path, query, headers and body must match. Replies are built from the Go types with all fields, few fields and other enum values, and both SDKs must read them.
 
@@ -178,4 +150,6 @@ blood build compat.main -o .blood/compat
 
 Accepted differences and their reasons are in `intended` in `main.go`. An entry that no longer happens fails the run. Error replies, retries and fields that Blood does not offer are not compared.
 
-Run Blood check, test and lint from the package root in CI. Before a tag, install the package in a new app outside this repo and run `blood check` there. Some rules only apply to fetched packages. Compile examples and verify regeneration leaves a clean tree. Require a fixture for every method and error tests per response family. Report missing methods by resource and operation. Count 216 methods and 214 distinct method/path pairs at this tag. On upgrades, diff the schema and inventory before updating these counts.
+## Before a release
+
+Run Blood check, test and lint from the package root. Before a tag, install the package in a new app outside this repo and run `blood check` there. Some rules only apply to fetched packages. Compile examples and verify regeneration leaves a clean tree. Require a fixture for every method and error tests per response family. Report missing methods by resource and operation. Count 216 methods and 214 distinct method/path pairs at this tag. On upgrades, diff the schema and inventory before updating these counts.

@@ -9,33 +9,6 @@ pub struct Client {
     max_retries: u64 = 0
 }
 
-@derive(Copy)
-pub enum Method { Get, Post, Put, Patch, Delete }
-
-pub fn Method.name(method: Method) -> str {
-    match method { .Get => "GET", .Post => "POST", .Put => "PUT", .Patch => "PATCH", .Delete => "DELETE" }
-}
-
-/// One HTTP attempt. Headers include the API key.
-pub struct Request {
-    method: Method
-    url: str
-    headers: Headers
-    /// Can hold any bytes. Empty when there is nothing to send.
-    body: Vec<u8>
-    /// Time left for this attempt. The transport must enforce it.
-    timeout_ms: u64
-}
-
-pub struct Head { status: u64, headers: Headers }
-
-/// How requests reach the network. Provide your own layer to use a fake, a proxy or another HTTP library.
-pub shareable service Transport {
-    /// Make one attempt, without retries. Pass each body part to `receive` as it arrives and stop when it
-    /// returns false. Return the status and headers. Report HTTP errors as a normal status, not a failure.
-    fn send(request: Request, receive: (Head, [u8]) -> bool) -> Head fails { Error };
-}
-
 /// The reply an endpoint should send. JSON is buffered. Events and bytes go to the caller as they arrive.
 priv enum Expect {
     Json

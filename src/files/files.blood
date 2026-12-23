@@ -1,0 +1,52 @@
+namespace openrouter
+
+/// A stored file. Use `id` as `FileInput.file_id` in a chat.
+@derive(std.Json)
+pub struct FileInfo {
+    id: str
+    filename: str
+    mime_type: str
+    size_bytes: u64
+    created_at: str
+    downloadable: bool
+}
+
+/// Pass `cursor` to `list_files` to read the next page.
+@derive(std.Json)
+pub struct FileList { data: Vec<FileInfo>, has_more: bool, cursor: Option<str> }
+
+@derive(std.Json, Copy)
+pub struct StorageUsage { used_bytes: u64, limit_bytes: Option<u64> }
+
+/// Up to 100 MB. OpenRouter detects the type from the contents. Raise `Client.timeout_ms` for large files.
+pub fn Client.upload_file(c: Client, filename: str, bytes: [u8]) -> FileInfo needs { Transport, std.sys.Clock } fails { Error } {
+    if filename.is_empty() || bytes.is_empty() { fail .InvalidConfig }
+    parse<FileInfo>(send_form(c, "files", [], filename, bytes)?.text)?
+}
+
+/// Pass "" as `cursor` for the first page.
+pub fn Client.list_files(c: Client, cursor: str) -> FileList needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "files"
+    param(mut path, "cursor", cursor)
+    parse<FileList>(send(c, path, "")?.text)?
+}
+
+pub fn Client.get_file(c: Client, id: str) -> FileInfo needs { Transport, std.sys.Clock } fails { Error } {
+    parse<FileInfo>(send(c, "files/${segment(id)?}", "")?.text)?
+}
+
+/// Works when `FileInfo.downloadable` is true. Files you upload usually are not.
+/// Calls `receive` with each part. Return false to stop early. Returns the response headers.
+pub fn Client.download_file(c: Client, id: str, receive: [u8] -> bool) -> Headers
+    needs { Transport, std.sys.Clock } fails { Error } {
+    download(c, Call { path: "files/${segment(id)?}/content", expect: .Bytes { kind: "" } }, receive)?
+}
+
+/// Cannot be undone.
+pub fn Client.delete_file(c: Client, id: str) needs { Transport, std.sys.Clock } fails { Error } {
+    let _ = perform(c, Call { method: .Delete, path: "files/${segment(id)?}" })?
+}
+
+pub fn Client.get_storage_usage(c: Client) -> StorageUsage needs { Transport, std.sys.Clock } fails { Error } {
+    parse<StorageUsage>(send(c, "files/usage", "")?.text)?
+}

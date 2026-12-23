@@ -1,0 +1,41 @@
+namespace http_tests
+
+test "get, count and filter models" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET model/openai/gpt-4o%3Afree", r#"{"data":{"id":"openai/gpt-4o:free","name":"G","context_length":8192,"top_provider":{"context_length":4096,"is_moderated":true,"max_completion_tokens":null},"knowledge_cutoff":null,"links":{}}}"#) } {
+        let model = c.get_model("openai/gpt-4o:free")?
+        assert model.context_length == .Some(8192)
+        let .Some(top) = model.top_provider else { fail openrouter.Error.Decode }
+        assert top.context_length == .Some(4096)
+        assert top.max_completion_tokens.is_none()
+        assert (try c.get_model("gpt-4o")) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET models/count?output_modalities=text%2Cimage", r#"{"data":{"count":482}}"#) } {
+        assert c.count_models("text,image")? == 482
+    }
+    provide { std.sys.Clock.Test, Canned("GET models/user?limit=2&offset=4&output_modalities=text&sort=newest", r#"{"data":[{"id":"a/b","name":"B"}],"links":{"next":null},"total_count":9}"#) } {
+        let models = c.list_user_models(openrouter.UserFilters { limit: .Some(2), offset: .Some(4), output_modalities: "text", sort: "newest" })?
+        assert models.data[0].id == "a/b"
+    }
+}
+
+test "providers and endpoints" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned("GET providers", r#"{"data":[{"name":"P","slug":"p","headquarters":null,"datacenters":["US"],"privacy_policy_url":null}]}"#) } {
+        let providers = c.list_providers()?
+        assert providers[0].slug == "p"
+        assert providers[0].datacenters == .Some(["US"])
+    }
+    let endpoint = r#"{"name":"P | a/b","model_id":"a/b","provider_name":"P","tag":"p/fp8","status":-2,"context_length":10,"quantization":null,"pricing":{"prompt":"0.1","completion":"0.2"},"latency_last_30m":{"p50":1,"p75":2.5,"p90":3,"p99":4},"throughput_last_30m":null,"uptime_last_1d":99.5}"#
+    provide { std.sys.Clock.Test, Canned("GET models/a/b/endpoints", "{\"data\":{\"id\":\"a/b\",\"name\":\"B\",\"endpoints\":[$endpoint]}}") } {
+        let found = c.list_endpoints("a/b")?
+        assert found.id == "a/b"
+        assert found.endpoints[0].status == .Some(-2)
+        let .Some(latency) = found.endpoints[0].latency_last_30m else { fail openrouter.Error.Decode }
+        assert latency.p75 == 2.5
+        assert found.endpoints[0].throughput_last_30m.is_none()
+    }
+    provide { std.sys.Clock.Test, Canned("GET endpoints/zdr", "{\"data\":[$endpoint]}") } {
+        assert c.list_zdr_endpoints()?[0].tag == .Some("p/fp8")
+    }
+}

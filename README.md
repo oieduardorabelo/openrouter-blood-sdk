@@ -144,7 +144,7 @@ See [response headers and router metadata](docs/chat.md#response-headers-and-rou
 
 ## Test
 
-Run from the repository root. The [HTTP tests](tests/http/tests.blood) use a temporary loopback server and fake credentials. No paid requests.
+Run from the repository root. The [HTTP tests](tests/http) use a temporary loopback server and fake credentials. No paid requests.
 
 ```sh
 blood check

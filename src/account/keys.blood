@@ -1,23 +1,5 @@
 namespace openrouter
 
-/// One field in an update.
-@derive(Copy)
-pub enum Change<T> {
-    Keep
-    /// Remove the current value.
-    Clear
-    Set { value: T }
-}
-
-/// Left out of the JSON for `Keep`, null for `Clear`.
-priv fn change_json<T: std.Json + std.Clone>(change: Change<T>) -> Option<Option<T>> {
-    match change {
-        .Keep => .None,
-        .Clear => .Some(.None),
-        .Set { value } => .Some(.Some(value.clone()))
-    }
-}
-
 /// How often a spending limit starts again.
 @std.Json(rename_all: "snake_case")
 @derive(std.Json, Copy)

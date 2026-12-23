@@ -48,7 +48,7 @@ if !calls.is_empty() {
 }
 ```
 
-The application decides which functions to execute. Validate the name and arguments before taking action. For streamed calls, create one `openrouter.ToolCalls.new()` per choice. Push each item in `choice.delta.tool_calls` in arrival order. Call `finish()?` after the stream. It reports incomplete or out-of-order calls. The [HTTP tests](../tests/http/tests.blood) show this pattern.
+The application decides which functions to execute. Validate the name and arguments before taking action. For streamed calls, create one `openrouter.ToolCalls.new()` per choice. Push each item in `choice.delta.tool_calls` in arrival order. Call `finish()?` after the stream. It reports incomplete or out-of-order calls. The [chat tests](../tests/http/chat_tests.blood) show this pattern.
 
 ## Multimodal input
 

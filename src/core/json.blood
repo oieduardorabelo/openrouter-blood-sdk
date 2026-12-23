@@ -1,7 +1,5 @@
 namespace openrouter
 
-// Helpers for the code in `generated/`.
-
 priv fn json_text(bytes: [u8], mut at: u64, depth: u64) -> str fails { std.json.Bad } {
     std.json.decode<str>(std.json.raw_value_at(bytes, mut at, depth)?)?
 }
@@ -61,4 +59,22 @@ test "object members" {
     some_field(mut out, "e", Option.Some(2u64))
     assert "{$out}" == r#"{"b":null,"d":"x\"","e":2}"#
     assert (try json_missing()).is_err()
+}
+
+/// One field in an update.
+@derive(Copy)
+pub enum Change<T> {
+    Keep
+    /// Remove the current value.
+    Clear
+    Set { value: T }
+}
+
+/// Left out of the JSON for `Keep`, null for `Clear`.
+priv fn change_json<T: std.Json + std.Clone>(change: Change<T>) -> Option<Option<T>> {
+    match change {
+        .Keep => .None,
+        .Clear => .Some(.None),
+        .Set { value } => .Some(.Some(value.clone()))
+    }
 }

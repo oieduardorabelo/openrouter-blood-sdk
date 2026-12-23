@@ -40,12 +40,6 @@ priv layer Silent(status: u64): openrouter.Transport {
     }
 }
 
-priv fn json_head(status: u64) -> openrouter.Head {
-    openrouter.Head { status, headers: openrouter.Headers { items: [
-        openrouter.Header { name: "content-type", value: JSON }
-    ] } }
-}
-
 test "a custom transport gets the full request" {
     provide { std.sys.Clock.Test, Echo } {
         let c = openrouter.Client { key: "fake", base_url: "https://example.org/v1/" }

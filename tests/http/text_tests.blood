@@ -1,0 +1,110 @@
+namespace http_tests
+
+test "embed texts" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned(r#"POST embeddings {"model":"m","input":["one","two"],"encoding_format":"float","dimensions":2}"#, r#"{"object":"list","model":"m","data":[{"object":"embedding","index":0,"embedding":[1,-0.5]},{"object":"embedding","index":1,"embedding":[0,2e-3]}],"usage":{"prompt_tokens":2,"total_tokens":2,"cost":0}}"#) } {
+        let result = c.embed(openrouter.EmbeddingRequest { model: "m", input: ["one", "two"], dimensions: .Some(2) })?
+        assert result.data.len() == 2
+        assert result.data[0].embedding == [1.0, -0.5]
+        assert result.data[1].index == .Some(1)
+        assert result.headers.get("content-type").is_some()
+        let .Some(usage) = result.usage else { fail openrouter.Error.Decode }
+        assert usage.total_tokens == 2 && usage.cost == .Some(0.0)
+        assert (try c.embed(openrouter.EmbeddingRequest { model: "m", input: [] })) is .Err(.InvalidConfig)
+        assert (try c.embed(openrouter.EmbeddingRequest { model: "m", input: ["a"], dimensions: .Some(0) })) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET embeddings/models", r#"{"data":[]}"#) } {
+        assert c.list_embedding_models()?.data.is_empty()
+    }
+}
+
+test "rerank documents" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Canned(r#"POST rerank {"model":"m","query":"q","documents":["a","b"],"top_n":1,"provider":{"only":["p"]}}"#, r#"{"model":"m","results":[{"index":1,"relevance_score":0.9,"document":{"text":"b"}}],"usage":{"search_units":1}}"#) } {
+        let request = openrouter.RerankRequest {
+            model: "m", query: "q", documents: ["a", "b"], top_n: .Some(1)
+            provider: .Some(openrouter.Provider { only: ["p"] })
+        }
+        let result = c.rerank(request)?
+        assert result.results[0].index == 1
+        assert result.results[0].relevance_score == 0.9
+        assert result.headers.get("content-type").is_some()
+        request.top_n = .Some(0)
+        assert (try c.rerank(request)) is .Err(.InvalidConfig)
+        request.top_n = .None
+        request.documents = []
+        assert (try c.rerank(request)) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Canned("GET rerank/models", r#"{"data":[]}"#) } {
+        assert c.list_rerank_models()?.data.is_empty()
+    }
+}
+
+const DECIDED: str = r#"{"id":"g","model":"m","answers":{"bug":{"type":"noul","noul":0.96},"team":{"type":"choice","choice":"pay","probabilities":{"pay":0.84}},"tags":{"type":"multi_choice","choices":["a","b"]},"urgency":{"type":"score","score":1.99},"where":{"type":"box","box":{"top":1,"left":2,"bottom":3,"right":4}},"no":{"type":"refusal"},"total":{"type":"extract_number","value":1080},"due":{"type":"date","value":null},"names":{"type":"multi_extract_text","value":["x"],"spans":[[1,2]]},"new":{"type":"dance"}},"truncated":true,"usage":{"input_tokens":476,"output_tokens":70,"cost":0.00002}}"#
+
+test "decide" {
+    let c = openrouter.Client {}
+    let request = openrouter.DecisionRequest.about("m", "Blank page")
+    request.yes_no("bug", "A defect?", openrouter.YesNo { yes: "Broken", no: "A question" })?
+    request.score("urgency", "How urgent?", ["Later", "Now"])?
+    let options = Map.new<str, str>()
+    let _ = options.insert("pay", "Payments")
+    request.choice("team", "Who?", options)?
+    request.question("total", r#"{"type":"extract_number"}"#)?
+    request.asset("page", [0, 255], "png")
+    let sent = r#"{"model":"m","state":"Blank page","questions":{"bug":{"type":"noul","instructions":"A defect?","criteria":{"true":"Broken","false":"A question"}},"urgency":{"type":"score","instructions":"How urgent?","criteria":["Later","Now"]},"team":{"type":"choice","instructions":"Who?","criteria":{"pay":"Payments"}},"total":{"type":"extract_number"}},"assets":{"page":{"data_base64":"AP8=","format":"png"}}}"#
+    provide { std.sys.Clock.Test, Canned("POST decisions $sent", DECIDED) } {
+        let result = c.decide(request)?
+        assert result.answers.get("bug")? is .YesNo { probability } && probability == 0.96
+        assert result.answers.get("team")? is .Choice { key, probabilities } && key == "pay" && probabilities.get("pay")? == 0.84
+        assert result.answers.get("tags")? is .Choices { keys, .. } && keys == ["a", "b"]
+        assert result.answers.get("urgency")? is .Score { score, .. } && score == 1.99
+        assert result.answers.get("where")? is .Box { bounds } && bounds.right == 4.0
+        assert result.answers.get("no")? is .Refusal
+        assert result.answers.get("total")? is .Extracted { value: .Some(value), .. } && std.json.encode(value) == "1080"
+        assert result.answers.get("due")? is .Extracted { value: .None, .. }
+        assert result.answers.get("names")? is .Extracted { kind, .. } && kind == "multi_extract_text"
+        assert result.answers.get("new")? is .Unrecognized { kind } && kind == "dance"
+        assert std.json.encode(result.raw.get("names")?).contains("spans")
+        assert result.truncated && result.usage.total_tokens == 546
+    }
+    // A known type without its value is a broken reply.
+    provide { std.sys.Clock.Test, Canned("POST decisions $sent", r#"{"model":"m","answers":{"bug":{"type":"noul"}},"usage":{"input_tokens":1,"output_tokens":0}}"#) } {
+        assert (try c.decide(request)) is .Err(.Decode)
+    }
+}
+
+test "decision routes and bad requests" {
+    let c = openrouter.Client {}
+    let request = openrouter.DecisionRequest { model: "m", state: .Json { json: r#"{"a":1}"# } }
+    provide { std.sys.Clock.Test, Refuse } {
+        assert (try c.decide(request)) is .Err(.InvalidConfig)
+        request.question("q", r#"{"type":"box","instructions":"Cat"}"#)?
+        for (route, url) in [(openrouter.DecisionRoute.Decisions, "v1/decisions"), (openrouter.DecisionRoute.SystemOne, "v1/systemone"), (openrouter.DecisionRoute.Alpha, "alpha/decisions")] {
+            request.route = route
+            assert (try c.decide(request)) is .Err(.Failed { message }) && message == "https://openrouter.ai/api/$url"
+        }
+        for base in ["https://proxy.test/api/v1/", "https://proxy.test/api/v1"] {
+            let other = openrouter.Client { base_url: base.clone() }
+            assert (try other.decide(request)) is .Err(.Failed { message }) && message == "https://proxy.test/api/alpha/decisions"
+        }
+        assert (try (openrouter.Client { base_url: "https://proxy.test" }).decide(request)) is .Err(.InvalidConfig)
+        assert (try request.question("q", "[1]")) is .Err(.InvalidConfig)
+        request.state = .Json { json: "{" }
+        assert (try c.decide(request)) is .Err(.InvalidConfig)
+        request.state = .Text { text: "" }
+        assert (try c.decide(request)) is .Err(.InvalidConfig)
+        assert (try c.extract(openrouter.ExtractionRequest { model: "m", text: "t" })) is .Err(.InvalidConfig)
+    }
+}
+
+test "extract" {
+    let c = openrouter.Client {}
+    let request = openrouter.ExtractionRequest { model: "m", text: "Due in 3 days", reference_date: "2026-10-28" }
+    request.field("due", "date", "")?
+    request.field_json("who", r#"{"type":"list","items":"text"}"#)?
+    let sent = r#"{"model":"m","state":"Due in 3 days","fields":{"due":{"type":"date"},"who":{"type":"list","items":"text"}},"reference_date":"2026-10-28"}"#
+    provide { std.sys.Clock.Test, Canned("POST https://openrouter.ai/api/alpha/extractions $sent", DECIDED) } {
+        assert c.extract(request)?.answers.get("due")? is .Extracted { value: .None, .. }
+    }
+}

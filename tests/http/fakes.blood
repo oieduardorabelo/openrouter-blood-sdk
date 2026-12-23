@@ -48,6 +48,57 @@ priv fn covers(a: std.json.Value, b: std.json.Value, strict: bool) -> bool {
     true
 }
 
+const API: str = "https://openrouter.ai/api/v1/"
+
+/// Answers with `body` when the request matches `expected`. Otherwise reports what it got.
+priv layer Canned(expected: str, body: str): openrouter.Transport {
+    fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let got = "${request.method.name()} ${request.url.replace(API, "")}"
+        if !request.body.is_empty() { got.push(" ${std.text.from_utf8_lossy(request.body)}") }
+        if got != expected { fail .Failed(got) }
+        let head = json_head(200)
+        let _ = receive(head, std.bytes.of_str(body))
+        head
+    }
+}
+
+priv fn json_head(status: u64) -> openrouter.Head {
+    openrouter.Head { status, headers: openrouter.Headers { items: [
+        openrouter.Header { name: "content-type", value: JSON }
+    ] } }
+}
+
+/// Compares the whole request and its content type.
+priv layer Form(expected: str, kind: str, body: str): openrouter.Transport {
+    fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let got = "${request.method.name()} ${request.url.replace(API, "")} ${std.text.from_utf8_lossy(request.body)}"
+        if got != expected { fail .Failed(got) }
+        if (request.headers.get("Content-Type") ?? "") != kind { fail .Failed("content type") }
+        let head = json_head(200)
+        let _ = receive(head, std.bytes.of_str(body))
+        head
+    }
+}
+
+/// Fails with the URL the SDK called.
+priv layer Refuse(): openrouter.Transport {
+    fn send(request: openrouter.Request, _receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        fail .Failed(request.url.clone())
+    }
+}
+
+/// Sends two binary parts. Fails if the SDK reads on after asking to stop.
+priv layer Binary(mime: str): openrouter.Transport {
+    fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let head = openrouter.Head { status: 200, headers: openrouter.Headers { items: [openrouter.Header { name: "Content-Type", value: mime.clone() }] } }
+        let first: Vec<u8> = [0, 255]
+        let second: Vec<u8> = [10, 128]
+        if !receive(head, first) { return head }
+        if receive(head, second) { return head }
+        fail .Transport(.Lost)
+    }
+}
+
 test "JSON comparison" {
     assert same_json(r#"{"a":1,"b":[{"c":null}]}"#, r#"{"b":[{}],"a":1.0}"#, false)
     assert !same_json(r#"{"a":null}"#, "{}", true)

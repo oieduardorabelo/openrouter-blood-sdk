@@ -5,113 +5,8 @@ const SSE: str = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=ut
 const EARTH: str = "{\"id\":\"gen\",\"model\":\"test/model\",\"choices\":[{\"index\":0,\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"Earth\"}}],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":1,\"total_tokens\":6,\"cost\":0.01}}"
 const QUESTION: str = "Name the third planet from the Sun."
 
-priv struct Request { head: str, body: Vec<u8> }
-
-priv fn listen() -> std.os.Fd from {} needs { std.sys.Net } fails { std.sys.IoError } {
-    std.sys.Net.listen(.V4 { ip: std.sys.Ipv4Addr { addr: 0x7f000001 }, port: 0 }, std.sys.ListenOptions {})?
-}
-
-priv fn client(listener: std.os.Fd) -> openrouter.Client needs { std.sys.Net } fails { std.sys.IoError } {
-    let port = std.sys.Net.local_port(listener)?
-    openrouter.Client { key: "fake", base_url: "http://127.0.0.1:$port/api/v1", timeout_ms: 4000 }
-}
-
-priv fn read_request(fd: std.os.Fd) -> Request needs { std.sys.Net } fails { std.sys.IoError } {
-    let data = std.bytes.Bytes.new()
-    loop {
-        if std.sys.Net.recv_upto(fd, mut data, 65536)? == 0 {
-            fail std.sys.IoError { kind: .UnexpectedEof, path: "request" }
-        }
-        let bytes = data.view_of()
-        let end = std.bytes.find(bytes, 0, bytes.len(), std.bytes.of_str("\r\n\r\n"))
-        if end >= bytes.len() { continue }
-        let head = std.text.from_utf8_lossy(bytes[..end])
-        let want: u64 = 0
-        for line in head.lines() {
-            if line.starts_with("Content-Length: ") { want = std.num.parse_u64(line[16..]) ?? 0 }
-        }
-        if bytes.len() >= end + 4 + want {
-            return Request { head: "$head\r\n", body: bytes[end + 4..].to_vec() }
-        }
-    }
-}
-
-priv fn reply(status: u64, mime: str, body: str) -> str {
-    "HTTP/1.1 $status Test\r\nContent-Type: $mime\r\nX-Generation-Id: gen-1\r\nRetry-After: 7\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body"
-}
-
-/// Answers one connection per reply and returns what the SDK sent.
-priv fn serve(listener: std.os.Fd, replies: Vec<str>) -> Vec<Request>
-    needs { std.sys.Net } fails { std.sys.IoError } {
-    let seen: Vec<Request> = []
-    for text in replies { seen.push(answer(listener, std.bytes.of_str(text))?) }
-    seen
-}
-
-/// Answers one connection with raw bytes.
-priv fn answer(listener: std.os.Fd, bytes: [u8]) -> Request needs { std.sys.Net } fails { std.sys.IoError } {
-    let fd = std.sys.Net.accept(listener)?
-    defer std.sys.Net.close_quiet(move fd)
-    let request = read_request(fd)?
-    std.sys.Net.send(fd, bytes)?
-    request
-}
-
-/// Sends `text`, signals `ready`, then holds the connection open. True once the SDK closes it.
-priv fn serve_until_closed(listener: std.os.Fd, text: str, ready: std.sync.WaitFlag) -> bool
-    needs { std.sys.Net } fails { std.sys.IoError } {
-    let fd = std.sys.Net.accept(listener)?
-    defer std.sys.Net.close_quiet(move fd)
-    let _ = read_request(fd)?
-    if !text.is_empty() { std.sys.Net.send(fd, std.bytes.of_str(text))? }
-    ready.notify_all()
-    let rest = std.bytes.Bytes.new()
-    std.sys.Net.recv_upto(fd, mut rest, 1)? == 0
-}
-
-/// Holds back the second event until the SDK delivers the first. False if it never does.
-priv fn serve_in_steps(listener: std.os.Fd, delivered: std.sync.WaitFlag) -> bool
-    needs { std.sys.Net } fails { std.sys.IoError } {
-    let fd = std.sys.Net.accept(listener)?
-    defer std.sys.Net.close_quiet(move fd)
-    let _ = read_request(fd)?
-    std.sys.Net.send(fd, std.bytes.of_str("$SSE: ping\r\n${delta("one")}"))?
-    if !delivered.wait_timeout(3000000000) { return false }
-    std.sys.Net.send(fd, std.bytes.of_str("${delta("two")}data: [DONE]\n\n"))?
-    true
-}
-
-/// Resets the connection after the SDK delivers one event. Closing with unread bytes sends a RST.
-priv fn serve_then_reset(listener: std.os.Fd, delivered: std.sync.WaitFlag) -> bool
-    needs { std.sys.Net } fails { std.sys.IoError } {
-    let fd = std.sys.Net.accept(listener)?
-    defer std.sys.Net.close_quiet(move fd)
-    let start = std.bytes.Bytes.new()
-    let _ = std.sys.Net.recv_upto(fd, mut start, 1)?
-    std.sys.Net.send(fd, std.bytes.of_str("$SSE${delta("one")}"))?
-    delivered.wait_timeout(3000000000)
-}
-
-/// True when no connection is waiting, so the SDK sent nothing more.
-priv fn idle(listener: std.os.Fd) -> bool needs { std.sys.Net } fails { std.sys.IoError } {
-    std.sys.Net.set_nonblocking(listener, true)?
-    let extra = try std.sys.Net.accept_nonblocking(listener)
-    match move extra {
-        .Ok(fd) => { std.sys.Net.close_quiet(move fd); false },
-        .Err(e) => e.kind == .WouldBlock
-    }
-}
-
 priv fn delta(text: str) -> str {
     "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"$text\"}}]}\r\n\r\n"
-}
-
-priv fn check_post(request: Request, accept: str, body: str) needs { std.test.Asserts } {
-    assert request.head.starts_with("POST /api/v1/chat/completions HTTP/1.1\r\n")
-    assert request.head.contains("\r\nAuthorization: Bearer fake\r\n")
-    assert request.head.contains("\r\nContent-Type: application/json\r\n")
-    assert request.head.contains("\r\nAccept: $accept\r\n")
-    assert std.text.from_utf8_lossy(request.body) == body
 }
 
 test "list models from a large response" {
@@ -406,12 +301,6 @@ test "time out when the server never answers" {
             assert elapsed_ms < 1500
         }
     }
-}
-
-priv fn cancel_when(ready: std.sync.WaitFlag, token: std.tasks.CancelToken) -> bool needs { std.tasks.Tasks } {
-    let seen = ready.wait_timeout(3000000000)
-    token.cancel()
-    seen
 }
 
 test "cancel before the first response" {

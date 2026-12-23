@@ -1,6 +1,6 @@
 namespace openrouter
 
-// The other preset calls are in `generated/presets.blood`.
+// The other preset calls are in `src/generated/presets.blood`.
 
 /// `kind` is the end of the path that reads this body.
 priv struct PresetSource { kind: str, body: str }

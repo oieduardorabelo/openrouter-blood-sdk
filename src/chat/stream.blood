@@ -21,50 +21,6 @@ priv struct Problem { message: str }
 @derive(std.Json)
 priv struct Envelope { error: Option<Problem> }
 
-priv struct Events {
-    line: std.bytes.Bytes
-    data: str = ""
-    cr: bool = false
-    /// True once `[DONE]` arrived.
-    marker: bool = false
-}
-
-/// `emit` gets the data of one event.
-priv fn Events.flush(mut s: Events, emit: str -> Result<bool, Error>) -> bool fails { Error } {
-    let line = try { s.line.to_str()? } catch { std.Malformed { .. } => fail .Decode }
-    s.line.clear()
-    if line.is_empty() {
-        if s.data.is_empty() { return true }
-        if s.data.trim() == "[DONE]" { s.marker = true; return false }
-        let data = s.data.clone()
-        s.data = ""
-        check_cancelled()?
-        return emit(data)?
-    }
-    if line == "data" || line.starts_with("data:") {
-        if !s.data.is_empty() { s.data.push("\n") }
-        if line.starts_with("data: ") { s.data.push(line[6..]) }
-        else if line.starts_with("data:") { s.data.push(line[5..]) }
-    }
-    true
-}
-
-priv fn feed(mut s: Events, bytes: [u8], emit: str -> Result<bool, Error>) -> bool fails { Error } {
-    for b in bytes {
-        let skip = s.cr && b == 10
-        s.cr = b == 13
-        if !skip {
-            if b == 10 || b == 13 {
-                if !s.flush(emit)? { return false }
-            } else {
-                if s.line.len() + s.data.len() >= 16777216 { fail .TooLarge }
-                s.line.push_byte(b)
-            }
-        }
-    }
-    true
-}
-
 priv fn read_chunk(data: str, emit: Chunk -> bool) -> bool fails { Error } {
     let envelope = parse<Envelope>(data)?
     if envelope.error is .Some(e) { fail .Failed(e.message.clone()) }

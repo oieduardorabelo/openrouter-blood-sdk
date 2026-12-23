@@ -114,42 +114,6 @@ test "responses stream typed events" {
     }
 }
 
-const PURCHASE: str = r#"{"data":{"id":"pi_1","status":"processing","credit_amount_usd":"10.00","platform_fee_usd":"0.50","total_charged_usd":"10.50","protocol":"mpp","network":"tempo","failure_reason":null,"created_at":"2026-12-23"}}"#
-
-test "a purchase asks for payment first and is never retried" {
-    let c = openrouter.Client { max_retries: 3 }
-    let request = openrouter.PurchaseRequest { credit_amount_usd: "10.00", idempotency_key: "k1" }
-    let paid = openrouter.PurchaseRequest { credit_amount_usd: "10.00", idempotency_key: "k1", payment: "Payment abc" }
-    provide { std.sys.Clock.Test, Counted(402, "WWW-Authenticate", "Payment one", r#"{"title":"Payment required"}"#) } {
-        assert c.buy_credits(request)? is .Quote { challenges } && challenges == ["Payment one", "Payment two"]
-        // A new challenge after a payment must not look like a quote, or a caller could pay twice.
-        assert (try c.buy_credits(paid)) is .Err(.Api { status, headers, .. }) && status == 402
-            && headers.get("x-payment") == .Some("Payment abc") && headers.get("x-key") == .Some("k1")
-    }
-    provide { std.sys.Clock.Test, Counted(503, "Location", "/x", "{}") } {
-        assert (try c.buy_credits(paid)) is .Err(.Api { headers, .. }) && headers.get("x-calls") == .Some("1")
-    }
-    provide { std.sys.Clock.Test, Canned(r#"POST credits/purchases {"credit_amount_usd":"10.00"}"#, PURCHASE) } {
-        assert c.buy_credits(paid)? is .Paid { purchase } && purchase.state() is .Running && purchase.total_charged_usd == "10.50"
-        for bad in [
-            openrouter.PurchaseRequest { credit_amount_usd: "10.001", idempotency_key: "k" }
-            openrouter.PurchaseRequest { credit_amount_usd: "10", idempotency_key: "" }
-            openrouter.PurchaseRequest { credit_amount_usd: "10", idempotency_key: "k", payment: "Bearer abc" }
-        ] { assert (try c.buy_credits(bad)) is .Err(.InvalidConfig) }
-    }
-}
-
-test "read a purchase and the guide" {
-    let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Canned("GET credits/purchases/pi_1", PURCHASE.replace("processing", "credited")) } {
-        assert c.get_purchase("pi_1")?.state() is .Completed
-    }
-    provide { std.sys.Clock.Test, Binary("text/markdown; charset=utf-8") } {
-        // The fake sends bytes that are not UTF-8.
-        assert (try c.get_purchase_guide()) is .Err(.Decode)
-    }
-}
-
 test "an error inside another event does not end the stream" {
     let c = openrouter.Client {}
     let done = r#"{"type":"response.completed","response":{"id":"r","model":"m","status":"completed","output":[]}}"#

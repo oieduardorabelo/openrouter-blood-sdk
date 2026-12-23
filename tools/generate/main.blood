@@ -27,12 +27,14 @@ priv fn load(path: str) -> std.json.Value needs { std.sys.Fs } fails { std.sys.I
 /// Names declared in the handwritten files.
 priv fn declared() -> Set<str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let out = Set.new<str>()
-    for entry in std.sys.Fs.list(".")? {
-        if !entry.name.ends_with(".blood") || entry.name.starts_with(".") { continue }
-        for line in std.sys.Fs.read_text(entry.name)?.split("\n") {
-            let words = line.replace("<", " ").replace("{", " ").split(" ")
-            for i in 0..words.len() {
-                if i < 3 && i + 1 < words.len() && " struct enum service layer ".contains(" ${words[i]} ") { let _ = out.insert(words[i + 1].clone()) }
+    for folder in std.sys.Fs.list("src")? {
+        if folder.name == "generated" || folder.name.starts_with(".") { continue }
+        for file in std.sys.Fs.list("src/${folder.name}")? {
+            for line in std.sys.Fs.read_text("src/${folder.name}/${file.name}")?.split("\n") {
+                let words = line.replace("<", " ").replace("{", " ").split(" ")
+                for i in 0..words.len() {
+                    if i < 3 && i + 1 < words.len() && " struct enum service layer ".contains(" ${words[i]} ") { let _ = out.insert(words[i + 1].clone()) }
+                }
             }
         }
     }
@@ -125,7 +127,7 @@ priv fn generate() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, 
             count = count + 1
         }
         let file = snake(resource)
-        std.sys.Fs.write("generated/$file.blood", std.bytes.of_str("${HEADER}namespace openrouter\n\n${g.code.trim()}\n"))?
+        std.sys.Fs.write("src/generated/$file.blood", std.bytes.of_str("${HEADER}namespace openrouter\n\n${g.code.trim()}\n"))?
         std.sys.Fs.write("tests/http/generated/${file}_tests.blood", std.bytes.of_str("${HEADER}namespace http_tests\n\n${tests.trim()}\n"))?
     }
     let all = "priv fn generated_calls(c: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } {\n$shown_calls}\n"
