@@ -149,3 +149,33 @@ test "read a purchase and the guide" {
         assert (try c.get_purchase_guide()) is .Err(.Decode)
     }
 }
+
+test "an error inside another event does not end the stream" {
+    let c = openrouter.Client {}
+    let done = r#"{"type":"response.completed","response":{"id":"r","model":"m","status":"completed","output":[]}}"#
+    let panel = r#"{"type":"response.fusion_call.panel.failed","item_id":"i","model":"m","error":"Panel down","output_index":0,"sequence_number":1}"#
+    provide { std.sys.Clock.Test, Lines([panel, done.clone()]) } {
+        let kinds = Vec.new<str>()
+        let _ = c.stream_response(openrouter.ResponseRequest.prompt("m", "Hi")) { event =>
+            kinds.push(match event { .Other { kind, .. } => kind.clone(), .Done { .. } => "done", _ => "wrong" })
+            true
+        }?
+        assert kinds == ["response.fusion_call.panel.failed", "done"]
+    }
+    for problem in [r#"{"type":"error","code":"x","message":"Down"}"#, r#"{"type":"error","error":{"message":"Down"}}"#, r#"{"error":{"message":"Down"}}"#] {
+        provide { std.sys.Clock.Test, Lines([problem.clone(), done.clone()]) } {
+            let result = try c.stream_response(openrouter.ResponseRequest.prompt("m", "Hi")) { _ => true }
+            assert result is .Err(.Failed { message }) && message == "Down"
+        }
+    }
+}
+
+/// Sends each text as one stream event.
+priv layer Lines(events: Vec<str>): openrouter.Transport {
+    fn send(_request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let head = openrouter.Head { status: 200, headers: openrouter.Headers { items: [openrouter.Header { name: "Content-Type", value: "text/event-stream" }] } }
+        for event in events { if !receive(head, std.bytes.of_str("data: $event\n\n")) { return head } }
+        let _ = receive(head, std.bytes.of_str("data: [DONE]\n\n"))
+        head
+    }
+}

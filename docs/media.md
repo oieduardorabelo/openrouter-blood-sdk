@@ -23,6 +23,8 @@ Every call takes a `Client` and fails with `openrouter.Error`. Most of these cal
 
 `get_speech_model(id)` and `get_transcription_model(id)` add each provider's limits. `list_image_endpoints(id)` also has prices.
 
+Set routing with `MediaProvider` for speech, transcription and video, and `ImageProvider` for images. OpenRouter has no price limit for these calls, so check prices first.
+
 Return true from a callback to go on, or false to stop. The SDK never retries once the first part has arrived.
 
 ## Pick a model

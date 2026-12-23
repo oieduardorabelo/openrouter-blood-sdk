@@ -1,0 +1,485 @@
+namespace compat
+
+// Calls to the handwritten part of the SDK. Every optional field is set, so the Go SDK can check its name and type.
+
+priv fn provider() -> openrouter.Provider {
+    openrouter.Provider { max_price: .Some(openrouter.MaxPrice { prompt: "1", completion: "2" }), order: ["a"], only: ["a", "b"], ignore: ["c"], allow_fallbacks: .Some(false), require_parameters: .Some(true), zdr: .Some(true), sort: .Some("price") }
+}
+
+priv fn image_provider() -> openrouter.ImageProvider {
+    openrouter.ImageProvider { order: ["a"], only: ["a", "b"], ignore: ["c"], allow_fallbacks: .Some(false), zdr: .Some(true), sort: .Some("price") }
+}
+
+priv fn media_provider() -> openrouter.MediaProvider {
+    openrouter.MediaProvider { order: ["a"], only: ["a", "b"], ignore: ["c"], allow_fallbacks: .Some(false), zdr: .Some(true) }
+}
+
+priv fn chat() -> openrouter.Chat {
+    let chat = openrouter.Chat.new("m")
+    chat.system("Be brief.")
+    chat.user("Hi")
+    chat.user_parts([
+        .Text("See"), .Image(openrouter.MediaURL { url: "https://example.org/a.png" }), .Video(openrouter.MediaURL { url: "https://example.org/a.mp4" })
+        .Audio(openrouter.AudioInput { data: "AA==", format: "wav" }), .File(openrouter.FileInput { filename: "a.pdf", file_data: "data:application/pdf;base64,AA==" })
+    ])
+    chat.assistant_calls([openrouter.ToolCall { id: "c1", function: openrouter.Invocation { name: "count", arguments: "{}" } }])
+    chat.tool_result("c1", "2")
+    chat.tool("count", "Count", r#"{"type":"object"}"#)
+    chat.tool_choice = .Some("auto")
+    chat.parallel_tool_calls = .Some(false)
+    chat.fallbacks = ["n"]
+    chat.provider = .Some(provider())
+    chat.reasoning = .Some(openrouter.Reasoning { effort: .Some("low"), enabled: .Some(true) })
+    chat.include_usage = true
+    chat.metadata = "enabled"
+    chat.temperature = .Some(0.5)
+    chat.max_tokens = .Some(9)
+    chat.top_p = .Some(0.9)
+    chat.stop = ["x"]
+    chat.json_schema("planet", r#"{"type":"object"}"#)
+    chat
+}
+
+priv fn response() -> openrouter.ResponseRequest {
+    let request = openrouter.ResponseRequest.prompt("m", "Hi")
+    request.instructions = "Be brief."
+    request.assistant("Hello")
+    request.user_parts([
+        .Text("See"), .Image(openrouter.MediaURL { url: "https://example.org/a.png" }), .Video(openrouter.MediaURL { url: "https://example.org/a.mp4" })
+        .Audio(openrouter.AudioInput { data: "AA==", format: "wav" }), .File(openrouter.FileInput { file_id: "f1" })
+    ])
+    request.tool_result("c1", "2")
+    request.tool("count", "Count", r#"{"type":"object"}"#)
+    request.tool_choice = .Some("auto")
+    request.parallel_tool_calls = .Some(false)
+    request.fallbacks = ["n"]
+    request.provider = .Some(provider())
+    request.reasoning = .Some(openrouter.Reasoning { effort: .Some("low"), enabled: .Some(true) })
+    request.reasoning_summary = "auto"
+    request.metadata = "enabled"
+    request.temperature = .Some(0.5)
+    request.max_output_tokens = .Some(9)
+    request.top_p = .Some(0.9)
+    request.stop = ["x"]
+    request.json_schema("planet", r#"{"type":"object"}"#)
+    request
+}
+
+priv fn decision() -> openrouter.DecisionRequest fails { openrouter.Error } {
+    let request = openrouter.DecisionRequest.about("m", "Blank page")
+    request.yes_no("bug", "A defect?", openrouter.YesNo { yes: "Broken", no: "A question" })?
+    request.score("urgency", "How urgent?", ["Later", "Now"])?
+    let options = Map.new<str, str>()
+    let _ = options.insert("pay", "Payments")
+    request.choice("team", "Who?", options)?
+    request.provider = .Some(provider())
+    request
+}
+
+priv fn send_chat(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.chat(chat())?)
+}
+
+priv fn send_stream(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let count: u64 = 0
+    let _ = c.stream(chat()) { _ => count = count + 1; true }?
+    ""
+}
+
+priv fn send_respond(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.respond(response())?
+    ""
+}
+
+priv fn send_stream_response(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.stream_response(response()) { _ => true }?
+    ""
+}
+
+priv fn send_embed(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.embed(openrouter.EmbeddingRequest { model: "m", input: ["a", "b"], dimensions: .Some(8), input_type: "query", provider: .Some(provider()) })?
+    ""
+}
+
+priv fn send_rerank(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.rerank(openrouter.RerankRequest { model: "m", query: "q", documents: ["a", "b"], top_n: .Some(1), provider: .Some(provider()) })?
+    ""
+}
+
+priv fn send_decide(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = decision()?
+    request.route = .Decisions
+    request.reference_date = "2026-10-28"
+    request.asset("page", [0, 255], "png")
+    request.question("total", r#"{"type":"extract_number","instructions":"The total","criteria":{"decimals":2}}"#)?
+    let _ = c.decide(request)?
+    ""
+}
+
+priv fn send_decide_system_one(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = decision()?
+    request.route = .SystemOne
+    let _ = c.decide(request)?
+    ""
+}
+
+priv fn send_decide_alpha(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = decision()?
+    request.route = .Alpha
+    let _ = c.decide(request)?
+    ""
+}
+
+priv fn send_extract(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.ExtractionRequest { model: "m", text: "t", reference_date: "2026-10-28", provider: .Some(provider()) }
+    request.field("due", "date", "When")?
+    request.field_json("who", r#"{"type":"list","items":"text"}"#)?
+    request.asset("page", [0, 255], "pdf")
+    let _ = c.extract(request)?
+    ""
+}
+
+priv fn send_list_models(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.list_models(openrouter.Filters { q: "a b", input_modalities: "text,image", output_modalities: "text", supported_parameters: "tools", sort: "newest", category: "programming" })?
+    ""
+}
+
+priv fn send_list_user_models(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.list_user_models(openrouter.UserFilters { limit: .Some(2), offset: .Some(4), output_modalities: "text", sort: "newest" })?
+    ""
+}
+
+priv fn send_get_model(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_model("a/b:free")?)
+}
+
+priv fn send_count_models(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.count_models("text,image")?
+    ""
+}
+
+priv fn send_list_embedding_models(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.list_embedding_models()?
+    ""
+}
+
+priv fn send_list_rerank_models(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.list_rerank_models()?
+    ""
+}
+
+priv fn send_list_providers(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_providers()?)
+}
+
+priv fn send_list_endpoints(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_endpoints("a/b:free")?)
+}
+
+priv fn send_list_zdr_endpoints(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_zdr_endpoints()?)
+}
+
+priv fn send_save_preset_from_chat(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.save_preset_from_chat("a/b", chat(), "7b0c1e0c-5a3f-4d53-9d0f-0c3f3f5e8a11")?)
+}
+
+priv fn send_save_preset_from_response(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.save_preset_from_response("a/b", response(), "7b0c1e0c-5a3f-4d53-9d0f-0c3f3f5e8a11")?)
+}
+
+priv fn send_save_preset_from_messages(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.save_preset_from_messages("s", r#"{"model":"m","max_tokens":9,"system":"Hi","messages":[{"role":"user","content":"Hi"}]}"#, "")?)
+}
+
+priv fn text_calls(c: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } {
+    show("chat", try send_chat(named(c, "chat")))
+    show("stream", try send_stream(named(c, "stream")))
+    show("respond", try send_respond(named(c, "respond")))
+    show("stream_response", try send_stream_response(named(c, "stream_response")))
+    show("embed", try send_embed(named(c, "embed")))
+    show("rerank", try send_rerank(named(c, "rerank")))
+    show("decide", try send_decide(named(c, "decide")))
+    show("decide_system_one", try send_decide_system_one(named(c, "decide_system_one")))
+    show("decide_alpha", try send_decide_alpha(named(c, "decide_alpha")))
+    show("extract", try send_extract(named(c, "extract")))
+    show("list_models", try send_list_models(named(c, "list_models")))
+    show("list_user_models", try send_list_user_models(named(c, "list_user_models")))
+    show("get_model", try send_get_model(named(c, "get_model")))
+    show("count_models", try send_count_models(named(c, "count_models")))
+    show("list_embedding_models", try send_list_embedding_models(named(c, "list_embedding_models")))
+    show("list_rerank_models", try send_list_rerank_models(named(c, "list_rerank_models")))
+    show("list_providers", try send_list_providers(named(c, "list_providers")))
+    show("list_endpoints", try send_list_endpoints(named(c, "list_endpoints")))
+    show("list_zdr_endpoints", try send_list_zdr_endpoints(named(c, "list_zdr_endpoints")))
+    show("save_preset_from_chat", try send_save_preset_from_chat(named(c, "save_preset_from_chat")))
+    show("save_preset_from_response", try send_save_preset_from_response(named(c, "save_preset_from_response")))
+    show("save_preset_from_messages", try send_save_preset_from_messages(named(c, "save_preset_from_messages")))
+}
+
+priv fn send_generate_image(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.ImageRequest { model: "m", prompt: "p", references: ["https://example.org/a.png"], n: .Some(2), size: "1024x1024", resolution: "1K", aspect_ratio: "1:1", quality: "high", background: "opaque", output_format: "png", seed: .Some(3), provider: .Some(image_provider()) }
+    let _ = c.generate_image(request)?
+    ""
+}
+
+priv fn send_create_image_job(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.ImageRequest { model: "m", prompt: "p", references: ["https://example.org/a.png"], n: .Some(2), size: "1024x1024", resolution: "1K", aspect_ratio: "1:1", quality: "high", background: "opaque", output_format: "png", seed: .Some(3), provider: .Some(image_provider()) }
+    std.json.encode(c.create_image_job(request, "")?)
+}
+
+priv fn send_get_image_job(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_image_job("a/b")?)
+}
+
+priv fn send_list_image_models(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.list_image_models()?
+    ""
+}
+
+priv fn send_list_image_endpoints(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_image_endpoints("a/b")?)
+}
+
+priv fn send_speak(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.SpeechRequest { model: "m", input: "Hi", voice: "v", response_format: "mp3", speed: .Some(1.5), instructions: "Slow", provider: .Some(media_provider()) }
+    let _ = c.speak(request)?
+    ""
+}
+
+priv fn send_create_speech_job(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.SpeechRequest { model: "m", input: "Hi", voice: "v", response_format: "mp3", speed: .Some(1.5), instructions: "Slow", provider: .Some(media_provider()) }
+    std.json.encode(c.create_speech_job(request, "")?)
+}
+
+priv fn send_get_speech_job(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_speech_job("a/b")?)
+}
+
+priv fn send_list_speech_models(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.list_speech_models()?
+    ""
+}
+
+priv fn send_get_speech_model(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.get_speech_model("a/b")?
+    ""
+}
+
+priv fn send_transcribe_data(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.transcribe(openrouter.TranscriptionRequest { model: "m", audio: .Data { bytes: [0, 255], format: "wav" }, language: "en", prompt: "p", verbose: true, diarize: .Some(true), provider: .Some(media_provider()) })?
+    ""
+}
+
+priv fn send_transcribe_link(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.transcribe(openrouter.TranscriptionRequest { model: "m", audio: .Link { url: "https://example.org/a.wav" }, language: "en", prompt: "p", verbose: true, diarize: .Some(true), provider: .Some(media_provider()) })?
+    ""
+}
+
+priv fn send_transcribe_file(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.transcribe(openrouter.TranscriptionRequest { model: "m", audio: .File { filename: "a.wav", bytes: [0, 255, 13, 10] }, language: "en", prompt: "p", verbose: true, diarize: .Some(true), provider: .Some(media_provider()) })?
+    ""
+}
+
+priv fn send_list_transcription_models(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.list_transcription_models()?
+    ""
+}
+
+priv fn send_get_transcription_model(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.get_transcription_model("a/b")?
+    ""
+}
+
+priv fn send_create_video(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.create_video(openrouter.VideoRequest { model: "m", prompt: "p", duration: .Some(4), size: "1280x720", resolution: "720p", aspect_ratio: "16:9", generate_audio: .Some(true), seed: .Some(3), first_frame: "https://example.org/a.png", last_frame: "https://example.org/b.png", references: ["https://example.org/c.png"], provider: .Some(media_provider()) })?)
+}
+
+priv fn send_get_video(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_video("a/b")?)
+}
+
+priv fn send_download_video(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.download_video("a/b", 1) { _ => true }?
+    ""
+}
+
+priv fn send_list_video_models(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.list_video_models()?
+    ""
+}
+
+priv fn send_upload_file(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.upload_file("a \"b\".txt", [0, 255, 13, 10])?)
+}
+
+priv fn send_list_files(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_files("c/1")?)
+}
+
+priv fn send_get_file(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_file("a/b")?)
+}
+
+priv fn send_download_file(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.download_file("a/b") { _ => true }?
+    ""
+}
+
+priv fn send_delete_file(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_file("a/b")?
+    ""
+}
+
+priv fn send_get_storage_usage(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_storage_usage()?)
+}
+
+priv fn send_create_batch(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let batch = openrouter.BatchRequest { model: "m", callback_url: "https://example.org/hook", provider: .Some(openrouter.BatchProvider { only: ["a"], allow_fallbacks: .Some(false) }) }
+    batch.chat("one", openrouter.Chat.prompt("m", "Hi"))?
+    let _ = c.create_batch(batch)?
+    ""
+}
+
+priv fn send_get_batch(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.get_batch("a/b")?
+    ""
+}
+
+priv fn send_cancel_batch(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.cancel_batch("a/b")?
+    ""
+}
+
+priv fn send_list_batches(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.list_batches("x/1")?
+    ""
+}
+
+priv fn send_get_batch_results(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.get_batch_results("a/b", "x/1")?
+    ""
+}
+
+priv fn send_delete_batch(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_batch("a/b")?
+    ""
+}
+
+priv fn media_calls(c: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } {
+    show("generate_image", try send_generate_image(named(c, "generate_image")))
+    show("create_image_job", try send_create_image_job(named(c, "create_image_job")))
+    show("get_image_job", try send_get_image_job(named(c, "get_image_job")))
+    show("list_image_models", try send_list_image_models(named(c, "list_image_models")))
+    show("list_image_endpoints", try send_list_image_endpoints(named(c, "list_image_endpoints")))
+    show("speak", try send_speak(named(c, "speak")))
+    show("create_speech_job", try send_create_speech_job(named(c, "create_speech_job")))
+    show("get_speech_job", try send_get_speech_job(named(c, "get_speech_job")))
+    show("list_speech_models", try send_list_speech_models(named(c, "list_speech_models")))
+    show("get_speech_model", try send_get_speech_model(named(c, "get_speech_model")))
+    show("transcribe_data", try send_transcribe_data(named(c, "transcribe_data")))
+    show("transcribe_link", try send_transcribe_link(named(c, "transcribe_link")))
+    show("transcribe_file", try send_transcribe_file(named(c, "transcribe_file")))
+    show("list_transcription_models", try send_list_transcription_models(named(c, "list_transcription_models")))
+    show("get_transcription_model", try send_get_transcription_model(named(c, "get_transcription_model")))
+    show("create_video", try send_create_video(named(c, "create_video")))
+    show("get_video", try send_get_video(named(c, "get_video")))
+    show("download_video", try send_download_video(named(c, "download_video")))
+    show("list_video_models", try send_list_video_models(named(c, "list_video_models")))
+    show("upload_file", try send_upload_file(named(c, "upload_file")))
+    show("list_files", try send_list_files(named(c, "list_files")))
+    show("get_file", try send_get_file(named(c, "get_file")))
+    show("download_file", try send_download_file(named(c, "download_file")))
+    show("delete_file", try send_delete_file(named(c, "delete_file")))
+    show("get_storage_usage", try send_get_storage_usage(named(c, "get_storage_usage")))
+    show("create_batch", try send_create_batch(named(c, "create_batch")))
+    show("get_batch", try send_get_batch(named(c, "get_batch")))
+    show("cancel_batch", try send_cancel_batch(named(c, "cancel_batch")))
+    show("list_batches", try send_list_batches(named(c, "list_batches")))
+    show("get_batch_results", try send_get_batch_results(named(c, "get_batch_results")))
+    show("delete_batch", try send_delete_batch(named(c, "delete_batch")))
+}
+
+priv fn send_get_credits(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_credits()?)
+}
+
+priv fn send_get_generation(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_generation("a/b")?)
+}
+
+priv fn send_get_generation_content(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_generation_content("a/b")?)
+}
+
+priv fn send_send_feedback(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.send_feedback(openrouter.Feedback { generation_id: "g", category: .IncorrectResponse, comment: "c" })?
+    ""
+}
+
+priv fn send_buy_credits(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.buy_credits(openrouter.PurchaseRequest { credit_amount_usd: "25.00", idempotency_key: "k", payment: "Payment x" })?
+    ""
+}
+
+priv fn send_get_purchase(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_purchase("a/b")?)
+}
+
+priv fn send_get_purchase_guide(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.get_purchase_guide()?
+    ""
+}
+
+priv fn send_get_purchase_skill(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.get_purchase_skill()?
+    ""
+}
+
+priv fn send_list_keys(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_keys(openrouter.KeyFilters { include_disabled: true, include_expired: true, offset: .Some(3), workspace_id: "7b0c1e0c-5a3f-4d53-9d0f-0c3f3f5e8a11", tag: "env:prod", creator_user_id: "u" })?)
+}
+
+priv fn send_get_key(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_key("a/b")?)
+}
+
+priv fn send_create_key(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.create_key(openrouter.KeyRequest { name: "n", limit: .Some(5.0), limit_reset: .Some(.Monthly), include_byok_in_limit: .Some(true), expires_at: "2027-01-01T00:00:00Z", workspace_id: "7b0c1e0c-5a3f-4d53-9d0f-0c3f3f5e8a11", creator_user_id: "u", external_user: "x", tags: [openrouter.KeyTag { key: "env", value: .Some("prod") }] })?)
+}
+
+priv fn send_update_key(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.update_key("a/b", openrouter.KeyUpdate { name: "n", disabled: .Some(true), limit: .Set { value: 5.0 }, limit_reset: .Clear, include_byok_in_limit: .Some(false), tags: .Some([openrouter.KeyTag { key: "env" }]) })?)
+}
+
+priv fn send_delete_key(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_key("a/b")?
+    ""
+}
+
+priv fn send_get_current_key(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_current_key()?)
+}
+
+priv fn send_create_oauth_token(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.create_oauth_token(openrouter.WorkloadToken { subject_token: "a.b+c&d", federation_policy_id: "7b0c1e0c-5a3f-4d53-9d0f-0c3f3f5e8a11", resource: "r/1", scope: "inference" })?)
+}
+
+priv fn account_calls(c: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } {
+    show("get_credits", try send_get_credits(named(c, "get_credits")))
+    show("get_generation", try send_get_generation(named(c, "get_generation")))
+    show("get_generation_content", try send_get_generation_content(named(c, "get_generation_content")))
+    show("send_feedback", try send_send_feedback(named(c, "send_feedback")))
+    show("buy_credits", try send_buy_credits(named(c, "buy_credits")))
+    show("get_purchase", try send_get_purchase(named(c, "get_purchase")))
+    show("get_purchase_guide", try send_get_purchase_guide(named(c, "get_purchase_guide")))
+    show("get_purchase_skill", try send_get_purchase_skill(named(c, "get_purchase_skill")))
+    show("list_keys", try send_list_keys(named(c, "list_keys")))
+    show("get_key", try send_get_key(named(c, "get_key")))
+    show("create_key", try send_create_key(named(c, "create_key")))
+    show("update_key", try send_update_key(named(c, "update_key")))
+    show("delete_key", try send_delete_key(named(c, "delete_key")))
+    show("get_current_key", try send_get_current_key(named(c, "get_current_key")))
+    show("create_oauth_token", try send_create_oauth_token(named(c, "create_oauth_token")))
+}

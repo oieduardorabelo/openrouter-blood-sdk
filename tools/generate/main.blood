@@ -93,19 +93,26 @@ priv fn generate() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, 
     }
     let operations = get(spec, "operations") ?? std.json.Value.Null
     let count: u64 = 0
+    let compat = ""
+    let shown_calls = ""
     for resource in SCOPE.split(" ") {
         let tests = ""
         g.code = ""
         for row in rows()? {
             if row.resource != resource { continue }
             let .Some(op) = get(operations, "${row.method} ${row.path}") else { continue }
-            tests.push(operation(mut g, row.path, row.method, op))
+            let written = operation(mut g, row.path, row.method, op)
+            tests.push(written.test_code)
+            compat.push(written.compat)
+            shown_calls.push("    show(\"${written.name}\", try send_${written.name}(named(c, \"${written.name}\")))\n")
             count = count + 1
         }
         let file = snake(resource)
         std.sys.Fs.write("generated/$file.blood", std.bytes.of_str("${HEADER}namespace openrouter\n\n${g.code.trim()}\n"))?
         std.sys.Fs.write("tests/http/generated/${file}_tests.blood", std.bytes.of_str("${HEADER}namespace http_tests\n\n${tests.trim()}\n"))?
     }
+    let all = "priv fn generated_calls(c: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } {\n$shown_calls}\n"
+    std.sys.Fs.write("tests/compat/generated_calls.blood", std.bytes.of_str("${HEADER}namespace compat\n\n$compat$all"))?
     std.sys.Stdio.eprintln("wrote $count operations. Mixed types kept as JSON:")
     let shown = Set.new<str>()
     for place in g.raw { if shown.insert(place.clone()) { std.sys.Stdio.eprintln("  $place") } }

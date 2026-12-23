@@ -11,8 +11,8 @@ test "list_provider_routing_configs" {
 
 test "delete_provider_routing_config" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("DELETE routing/provider-configs/a%2Fb%20c?updated_at=a%2Fb%20c", "", false, "{\"deleted\":true,\"id\":\"7f1d9c6a-8c34-4a5b-9e8e-1f6d0b4e2a11\"}") } {
-        let reply = c.delete_provider_routing_config("a/b c", openrouter.DeleteProviderRoutingConfigFilters { updated_at: "a/b c" })?
+    provide { std.sys.Clock.Test, Checked("DELETE routing/provider-configs/a%2Fb%20c?updated_at=2026-01-02T03%3A04%3A05Z", "", false, "{\"deleted\":true,\"id\":\"7f1d9c6a-8c34-4a5b-9e8e-1f6d0b4e2a11\"}") } {
+        let reply = c.delete_provider_routing_config("a/b c", openrouter.DeleteProviderRoutingConfigFilters { updated_at: "2026-01-02T03:04:05Z" })?
         assert same_json(std.json.encode(reply), "{\"deleted\":true,\"id\":\"7f1d9c6a-8c34-4a5b-9e8e-1f6d0b4e2a11\"}", false)
     }
 }

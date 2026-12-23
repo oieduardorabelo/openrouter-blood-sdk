@@ -16,7 +16,7 @@ pub struct VideoRequest {
     first_frame: str = ""
     last_frame: str = ""
     references: Vec<str> = []
-    provider: Option<Provider> = .None
+    provider: Option<MediaProvider> = .None
     /// Set a unique value to make retries safe. The same request then returns the first job.
     idempotency_key: str = ""
 }
@@ -33,7 +33,7 @@ priv struct VideoPayload {
     @std.Json(omit_empty) seed: Option<u64>
     @std.Json(omit_empty) frame_images: Vec<ImagePart>
     @std.Json(omit_empty) input_references: Vec<ImagePart>
-    @std.Json(omit_empty) provider: Option<Provider>
+    @std.Json(omit_empty) provider: Option<MediaProvider>
 }
 
 @derive(std.Json, Copy)

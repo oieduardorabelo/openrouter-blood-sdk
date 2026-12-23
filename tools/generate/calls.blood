@@ -99,7 +99,11 @@ priv fn is_flag(schema: std.json.Value) -> bool {
 
 /// Blood for a sample value, and the same value in a URL.
 priv fn param_sample(g: Gen, kind: str, schema: std.json.Value) -> (str, str) {
-    if kind == "str" { return ("\"a/b c\"", "a%2Fb%20c") }
+    if kind == "str" {
+        if constant(g, schema) is .Some(word) { return (quote(word), word) }
+        if text(resolve(g, schema), "format") == "date-time" { return ("\"2026-01-02T03:04:05Z\"", "2026-01-02T03%3A04%3A05Z") }
+        return ("\"a/b c\"", "a%2Fb%20c")
+    }
     if kind == "u64" || kind == "i64" { return ("7", "7") }
     if kind == "bool" { return ("true", "true") }
     let word = strings(list(resolve(g, schema), "enum"))[0].clone()
@@ -124,8 +128,11 @@ priv fn outside(kind: str) -> str {
     out
 }
 
-/// Writes one client method and returns its test.
-priv fn operation(mut g: Gen, path: str, method: str, op: std.json.Value) -> str {
+/// Tests for one call: against a fake, and against the Go SDK in `tests/compat`.
+priv struct Written { test_code: str, compat: str, name: str }
+
+/// Writes one client method.
+priv fn operation(mut g: Gen, path: str, method: str, op: std.json.Value) -> Written {
     let id = text(op, "operationId")
     let name = snake(id)
     let args = ""
@@ -269,5 +276,11 @@ priv fn operation(mut g: Gen, path: str, method: str, op: std.json.Value) -> str
     else if result.is_empty() { test_code.push("        $call?\n") }
     else { test_code.push("        let reply = $call?\n        assert same_json(std.json.encode(reply), ${quote(std.json.encode(data))}, false)\n") }
     test_code.push("    }\n}\n\n")
-    test_code
+
+    let compat = "priv fn send_$name(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {\n${setup.replace("std.json.decode<", "read<").replace("        ", "    ")}"
+    if binary { compat.push("    let _ = $call { _ => true }?\n    \"\"\n") }
+    else if result.is_empty() { compat.push("    $call?\n    \"\"\n") }
+    else { compat.push("    std.json.encode($call?)\n") }
+    compat.push("}\n\n")
+    Written { test_code, compat, name }
 }

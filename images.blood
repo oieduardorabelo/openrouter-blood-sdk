@@ -14,7 +14,7 @@ pub struct ImageRequest {
     background: str = ""
     output_format: str = ""
     seed: Option<u64> = .None
-    provider: Option<Provider> = .None
+    provider: Option<ImageProvider> = .None
 }
 
 @derive(std.Json)
@@ -41,7 +41,7 @@ priv struct ImagePayload {
     @std.Json(omit_empty) background: str
     @std.Json(omit_empty) output_format: str
     @std.Json(omit_empty) seed: Option<u64>
-    @std.Json(omit_empty) provider: Option<Provider>
+    @std.Json(omit_empty) provider: Option<ImageProvider>
 }
 
 /// Holds base64 data or a URL.

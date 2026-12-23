@@ -29,6 +29,27 @@ pub struct Provider {
     @std.Json(omit_empty) sort: Option<str> = .None
 }
 
+/// Routing for speech, transcription and video. OpenRouter has no price limit for these calls.
+@derive(std.Json)
+pub struct MediaProvider {
+    @std.Json(omit_empty) order: Vec<str> = []
+    @std.Json(omit_empty) only: Vec<str> = []
+    @std.Json(omit_empty) ignore: Vec<str> = []
+    @std.Json(omit_empty) allow_fallbacks: Option<bool> = .None
+    @std.Json(omit_empty) zdr: Option<bool> = .None
+}
+
+/// Routing for images. No price limit here either.
+@derive(std.Json)
+pub struct ImageProvider {
+    @std.Json(omit_empty) order: Vec<str> = []
+    @std.Json(omit_empty) only: Vec<str> = []
+    @std.Json(omit_empty) ignore: Vec<str> = []
+    @std.Json(omit_empty) allow_fallbacks: Option<bool> = .None
+    @std.Json(omit_empty) zdr: Option<bool> = .None
+    @std.Json(omit_empty) sort: Option<str> = .None
+}
+
 /// Models in the order to try, or empty when there is no fallback.
 priv fn model_order(model: str, fallbacks: Vec<str>, reasoning: Option<Reasoning>) -> Vec<str> fails { Error } {
     if model.trim().is_empty() { fail .InvalidConfig }

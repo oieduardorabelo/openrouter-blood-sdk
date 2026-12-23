@@ -316,6 +316,9 @@ pub enum ResponseEvent {
 }
 
 @derive(std.Json)
+priv struct EventKind { @std.Json(rename: "type") kind: Option<str> }
+
+@derive(std.Json)
 priv struct DeltaEvent { delta: str }
 
 @derive(std.Json)
@@ -325,8 +328,8 @@ priv struct ItemEvent { item: std.json.Value }
 priv struct ResponseEnvelope { response: ResponseBody }
 
 priv fn read_event(data: str) -> ResponseEvent fails { Error } {
-    if parse<Envelope>(data)?.error is .Some(problem) { fail .Failed(problem.message.clone()) }
-    let kind = parse<Kind>(data)?.kind.clone()
+    // Only an event without a type, or of type "error", ends the stream. In other events `error` is plain data.
+    let kind = parse<EventKind>(data)?.kind.clone() ?? "error"
     match kind {
         "response.output_text.delta" => .Text { delta: parse<DeltaEvent>(data)?.delta.clone() },
         "response.reasoning_text.delta" | "response.reasoning_summary_text.delta" => .Reasoning { delta: parse<DeltaEvent>(data)?.delta.clone() },
@@ -337,7 +340,11 @@ priv fn read_event(data: str) -> ResponseEvent fails { Error } {
         },
         "response.completed" | "response.incomplete" | "response.failed" =>
             .Done { response: read_response(parse<ResponseEnvelope>(data)?.response, Headers {})? },
-        "error" => fail .Failed(parse<Problem>(data)?.message.clone()),
+        "error" => {
+            let nested = try parse<Envelope>(data)
+            if nested is .Ok(Envelope { error: .Some(problem) }) { fail .Failed(problem.message.clone()) }
+            fail .Failed(parse<Problem>(data)?.message.clone())
+        },
         _ => .Other { kind, json: data.clone() }
     }
 }

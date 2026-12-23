@@ -1,0 +1,814 @@
+// Written by tools/generate. Do not edit.
+namespace compat
+
+priv fn send_get_user_activity(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_user_activity(openrouter.GetUserActivityFilters { date: "a/b c", api_key_hash: "a/b c", user_id: "a/b c", group_by: "workspace", workspace_id: "a/b c" })?)
+}
+
+priv fn send_get_analytics_meta(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_analytics_meta()?)
+}
+
+priv fn send_query_analytics(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.QueryAnalyticsRequest>("{\"dimensions\":[\"model\"],\"granularity\":\"day\",\"limit\":100,\"metrics\":[\"request_count\"],\"time_range\":{\"end\":\"2025-01-08T00:00:00Z\",\"start\":\"2025-01-01T00:00:00Z\"}}")?
+    std.json.encode(c.query_analytics(request)?)
+}
+
+priv fn send_list_api_key_tags(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_api_key_tags()?)
+}
+
+priv fn send_create_api_key_tag(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateApiKeyTagRequest>("{\"allowed_values\":[\"ads\",\"infra\",\"search\"],\"is_values_locked\":true,\"key\":\"team\"}")?
+    std.json.encode(c.create_api_key_tag(request)?)
+}
+
+priv fn send_delete_api_key_tag(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.delete_api_key_tag("a/b c")?)
+}
+
+priv fn send_get_api_key_tag(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_api_key_tag("a/b c")?)
+}
+
+priv fn send_update_api_key_tag(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateApiKeyTagRequest { allowed_values: .Some(read<Vec<str>>("[\"ads\",\"infra\",\"search\",\"billing\"]")?) }
+    std.json.encode(c.update_api_key_tag("a/b c", request)?)
+}
+
+priv fn send_get_benchmarks(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_benchmarks(openrouter.GetBenchmarksFilters { source: .Some(openrouter.GetBenchmarksSource.parse("artificial-analysis")), task_type: .Some(openrouter.GetBenchmarksTaskType.parse("intelligence")), benchmark_type: .Some(openrouter.GetBenchmarksBenchmarkType.parse("gpqa_diamond")), include_run_config: .Some(true), search_engine: "a/b c", search_surface: .Some(openrouter.GetBenchmarksSearchSurface.parse("server-tool")), arena: .Some(openrouter.GetBenchmarksArena.parse("models")), category: "a/b c", max_results: .Some(7) })?)
+}
+
+priv fn send_list_byok_keys(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_byok_keys(openrouter.ListByokKeysFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c", provider: "a/b c" })?)
+}
+
+priv fn send_create_byok_key(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateByokKeyRequest>("{\"key\":\"sk-proj-abc123...\",\"name\":\"Production OpenAI Key\",\"provider\":\"openai\"}")?
+    std.json.encode(c.create_byok_key(request)?)
+}
+
+priv fn send_delete_byok_key(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_byok_key("a/b c")?
+    ""
+}
+
+priv fn send_get_byok_key(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_byok_key("a/b c")?)
+}
+
+priv fn send_update_byok_key(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateByokKeyRequest { disabled: .Some(read<bool>("false")?), name: .Set { value: read<str>("\"Updated OpenAI Key\"")? } }
+    std.json.encode(c.update_byok_key("a/b c", request)?)
+}
+
+priv fn send_get_task_classifications(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_task_classifications(openrouter.GetTaskClassificationsFilters { window: "7d" })?)
+}
+
+priv fn send_list_container_files(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_container_files("a/b c", openrouter.ListContainerFilesFilters { limit: .Some(7), after: "a/b c" })?)
+}
+
+priv fn send_get_container_file(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_container_file("a/b c", "a/b c")?)
+}
+
+priv fn send_download_container_file_content(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let _ = c.download_container_file_content("a/b c", "a/b c") { _ => true }?
+    ""
+}
+
+priv fn send_promote_container_file(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.promote_container_file("a/b c", "a/b c")?)
+}
+
+priv fn send_get_app_rankings(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_app_rankings(openrouter.GetAppRankingsFilters { category: .Some(openrouter.GetAppRankingsCategory.parse("coding")), subcategory: .Some(openrouter.GetAppRankingsSubcategory.parse("cli-agent")), sort: .Some(openrouter.GetAppRankingsSort.parse("popular")), start_date: "a/b c", end_date: "a/b c", limit: .Some(7), offset: .Some(7) })?)
+}
+
+priv fn send_get_rankings_daily(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_rankings_daily(openrouter.GetRankingsDailyFilters { start_date: "a/b c", end_date: "a/b c", period: .Some(openrouter.GetRankingsDailyPeriod.parse("day")), modality: .Some(openrouter.GetRankingsDailyModality.parse("text")), context_bucket: .Some(openrouter.GetRankingsDailyContextBucket.parse("1K")), category: .Some(openrouter.GetRankingsDailyCategory.parse("programming")), language_type: .Some(openrouter.GetRankingsDailyLanguageType.parse("natural")) })?)
+}
+
+priv fn send_get_session_cost(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_session_cost(openrouter.GetSessionCostFilters { app_slug: "a/b c", model: "a/b c", turn_range: .Some(openrouter.GetSessionCostTurnRange.parse("1-turn")), limit: .Some(7), offset: .Some(7) })?)
+}
+
+priv fn send_list_external_users(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_external_users(openrouter.ListExternalUsersFilters { offset: .Some(7), limit: .Some(7), user: "a/b c", include_inactive: .Some(true) })?)
+}
+
+priv fn send_create_external_user(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateExternalUserRequest>("{\"user\":\"employee_123\"}")?
+    std.json.encode(c.create_external_user(request)?)
+}
+
+priv fn send_delete_external_user(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_external_user("a/b c")?
+    ""
+}
+
+priv fn send_get_external_user(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_external_user("a/b c")?)
+}
+
+priv fn send_update_external_user(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateExternalUserRequest { is_active: read<bool>("true")? }
+    std.json.encode(c.update_external_user("a/b c", request)?)
+}
+
+priv fn send_submit_product_feedback(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.ProductFeedbackRequest>("{\"details\":\"I expected a filter in settings.\",\"impact\":\"worked_around\",\"summary\":\"Missing filter\",\"type\":\"friction\"}")?
+    std.json.encode(c.submit_product_feedback(request)?)
+}
+
+priv fn send_list_account_policies(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_account_policies(openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?)
+}
+
+priv fn send_create_account_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<std.json.Value>("{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\",\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}")?
+    std.json.encode(c.create_account_policy(request)?)
+}
+
+priv fn send_delete_account_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.delete_account_policy("a/b c")?)
+}
+
+priv fn send_update_account_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<std.json.Value>("{\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"name\":\"Engineering monthly budget\",\"policy_type\":\"budget\",\"workspace_ids\":[\"0df9e665-d932-5740-b2c7-b52af166bc11\"]}")?
+    std.json.encode(c.update_account_policy("a/b c", request)?)
+}
+
+priv fn send_get_api_key_policy_assignment(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_api_key_policy_assignment("a/b c", openrouter.GuardrailPolicyType.parse("budget"), openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_change_api_key_policy_assignment(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.ChangeGuardrailPolicyAssignmentRequest>("{\"assigned\":true,\"expected_assignment\":{\"opted_out\":false,\"policy_ids\":[],\"workspace_default_policy_ids\":[\"2c6f1a4e-0b7d-4e59-9a61-3f8d2e7c1b90\"]},\"policy_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"policy_type\":\"budget\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+    std.json.encode(c.change_api_key_policy_assignment("a/b c", request)?)
+}
+
+priv fn send_get_member_policy_assignment(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_member_policy_assignment("a/b c", openrouter.GuardrailPolicyType.parse("budget"), openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_change_member_policy_assignment(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.ChangeGuardrailPolicyAssignmentRequest>("{\"assigned\":true,\"expected_assignment\":{\"opted_out\":false,\"policy_ids\":[],\"workspace_default_policy_ids\":[\"2c6f1a4e-0b7d-4e59-9a61-3f8d2e7c1b90\"]},\"policy_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"policy_type\":\"budget\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+    std.json.encode(c.change_member_policy_assignment("a/b c", request)?)
+}
+
+priv fn send_list_scim_group_policy_assignments(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_scim_group_policy_assignments()?)
+}
+
+priv fn send_get_scim_group_policy_assignment(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_scim_group_policy_assignment("a/b c")?)
+}
+
+priv fn send_update_scim_group_policy_assignment(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateScimGroupPolicyAssignmentRequest { budget: .Set { value: read<str>("\"6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f\"")? }, moderation: .Clear }
+    std.json.encode(c.update_scim_group_policy_assignment("a/b c", request)?)
+}
+
+priv fn send_delete_scim_group_policy_opt_out(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_scim_group_policy_opt_out("a/b c", "a/b c", openrouter.GuardrailPolicyType.parse("budget"))?
+    ""
+}
+
+priv fn send_list_scim_group_policy_opt_outs(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_scim_group_policy_opt_outs("a/b c")?)
+}
+
+priv fn send_list_budget_policies(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_budget_policies(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?)
+}
+
+priv fn send_create_budget_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateBudgetGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"budget\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+    std.json.encode(c.create_budget_policy(request)?)
+}
+
+priv fn send_delete_budget_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.delete_budget_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_get_budget_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_budget_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_update_budget_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.UpdateBudgetGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"include_byok_in_budgets\":false,\"limit_usd\":200,\"reset_interval\":\"monthly\"},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+    std.json.encode(c.update_budget_policy("a/b c", request)?)
+}
+
+priv fn send_list_capacity_policies(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_capacity_policies(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?)
+}
+
+priv fn send_create_capacity_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateCapacityGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"rate_limit\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+    std.json.encode(c.create_capacity_policy(request)?)
+}
+
+priv fn send_delete_capacity_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.delete_capacity_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_get_capacity_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_capacity_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_update_capacity_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.UpdateCapacityGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"bucket_by\":[\"member\",\"model\"],\"limits\":[{\"limit\":100000,\"models\":\"all\",\"unit\":\"tokens\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+    std.json.encode(c.update_capacity_policy("a/b c", request)?)
+}
+
+priv fn send_list_model_availability_policies(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_model_availability_policies(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?)
+}
+
+priv fn send_create_model_availability_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateModelAvailabilityGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"model_availability\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+    std.json.encode(c.create_model_availability_policy(request)?)
+}
+
+priv fn send_delete_model_availability_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.delete_model_availability_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_get_model_availability_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_model_availability_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_update_model_availability_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.UpdateModelAvailabilityGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"allowed_models\":[\"openai/gpt-4o\",\"anthropic/claude-sonnet-4\"],\"allowed_providers\":[\"openai\",\"anthropic\"],\"enforce_zdr_anthropic\":true,\"enforce_zdr_openai\":true},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+    std.json.encode(c.update_model_availability_policy("a/b c", request)?)
+}
+
+priv fn send_list_moderation_policies(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_moderation_policies(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?)
+}
+
+priv fn send_create_moderation_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateModerationGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"move_existing_assignments\":true,\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"policy_type\":\"moderation\",\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+    std.json.encode(c.create_moderation_policy(request)?)
+}
+
+priv fn send_delete_moderation_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.delete_moderation_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_get_moderation_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_moderation_policy("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_update_moderation_policy(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.UpdateModerationGuardrailPolicyRequest>("{\"api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"config\":{\"content_filter_builtins\":[{\"action\":\"block\",\"slug\":\"secrets\"}]},\"is_workspace_default\":true,\"member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"name\":\"Engineering monthly budget\",\"opted_out_api_key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"],\"opted_out_member_ids\":[\"user_2abcDEFghiJKLmnoPQRstu\"],\"workspace_id\":\"0df9e665-d932-5740-b2c7-b52af166bc11\"}")?
+    std.json.encode(c.update_moderation_policy("a/b c", request)?)
+}
+
+priv fn send_list_guardrails(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_guardrails(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?)
+}
+
+priv fn send_create_guardrail(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateGuardrailRequest>("{\"allowed_data_regions\":[\"europe\"],\"allowed_models\":null,\"allowed_providers\":[\"openai\",\"anthropic\",\"deepseek\"],\"description\":\"A guardrail for limiting API usage\",\"enforce_zdr_anthropic\":true,\"enforce_zdr_google\":false,\"enforce_zdr_openai\":true,\"enforce_zdr_other\":false,\"enforce_zdr_xai\":false,\"ignored_models\":null,\"ignored_providers\":null,\"limit_usd\":50,\"name\":\"My New Guardrail\",\"reset_interval\":\"monthly\"}")?
+    std.json.encode(c.create_guardrail(request)?)
+}
+
+priv fn send_delete_guardrail(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_guardrail("a/b c")?
+    ""
+}
+
+priv fn send_get_guardrail(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_guardrail("a/b c")?)
+}
+
+priv fn send_update_guardrail(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateGuardrailRequest { description: .Set { value: read<str>("\"Updated description\"")? }, limit_usd: .Set { value: read<f64>("75")? }, name: .Some(read<str>("\"Updated Guardrail Name\"")?), reset_interval: .Set { value: read<openrouter.GuardrailInterval>("\"weekly\"")? } }
+    std.json.encode(c.update_guardrail("a/b c", request)?)
+}
+
+priv fn send_list_guardrail_key_assignments(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_guardrail_key_assignments("a/b c", openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?)
+}
+
+priv fn send_bulk_assign_keys_to_guardrail(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.BulkAssignKeysRequest>("{\"key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"]}")?
+    std.json.encode(c.bulk_assign_keys_to_guardrail("a/b c", request)?)
+}
+
+priv fn send_bulk_unassign_keys_from_guardrail(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.BulkUnassignKeysRequest>("{\"key_hashes\":[\"c56454edb818d6b14bc0d61c46025f1450b0f4012d12304ab40aacb519fcbc93\"]}")?
+    std.json.encode(c.bulk_unassign_keys_from_guardrail("a/b c", request)?)
+}
+
+priv fn send_list_guardrail_member_assignments(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_guardrail_member_assignments("a/b c", openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?)
+}
+
+priv fn send_bulk_assign_members_to_guardrail(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.BulkAssignMembersRequest>("{\"member_user_ids\":[\"user_abc123\",\"user_def456\"]}")?
+    std.json.encode(c.bulk_assign_members_to_guardrail("a/b c", request)?)
+}
+
+priv fn send_bulk_unassign_members_from_guardrail(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.BulkUnassignMembersRequest>("{\"member_user_ids\":[\"user_abc123\",\"user_def456\"]}")?
+    std.json.encode(c.bulk_unassign_members_from_guardrail("a/b c", request)?)
+}
+
+priv fn send_list_key_assignments(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_key_assignments(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?)
+}
+
+priv fn send_list_member_assignments(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_member_assignments(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?)
+}
+
+priv fn send_exchange_auth_code_for_api_key(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.ExchangeAuthCodeForApiKeyRequest>("{\"code\":\"auth_code_abc123def456\",\"code_challenge_method\":\"S256\",\"code_verifier\":\"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk\"}")?
+    std.json.encode(c.exchange_auth_code_for_api_key(request)?)
+}
+
+priv fn send_create_auth_keys_code(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateAuthKeysCodeRequest>("{\"callback_url\":\"https://myapp.com/auth/callback\",\"code_challenge\":\"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM\",\"code_challenge_method\":\"S256\",\"limit\":100}")?
+    std.json.encode(c.create_auth_keys_code(request)?)
+}
+
+priv fn send_list_oauth_jwks(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_oauth_jwks()?)
+}
+
+priv fn send_list_observability_destinations(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_observability_destinations(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?)
+}
+
+priv fn send_create_observability_destination(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateObservabilityDestinationRequest>("{\"config\":{\"baseUrl\":\"https://us.cloud.langfuse.com\",\"publicKey\":\"pk-l...EfGh\",\"secretKey\":\"sk-l...AbCd\"},\"name\":\"Production Langfuse\",\"type\":\"langfuse\"}")?
+    std.json.encode(c.create_observability_destination(request)?)
+}
+
+priv fn send_delete_observability_destination(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_observability_destination("a/b c")?
+    ""
+}
+
+priv fn send_get_observability_destination(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_observability_destination("a/b c")?)
+}
+
+priv fn send_update_observability_destination(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateObservabilityDestinationRequest { enabled: .Some(read<bool>("false")?), name: .Some(read<str>("\"Updated Langfuse\"")?) }
+    std.json.encode(c.update_observability_destination("a/b c", request)?)
+}
+
+priv fn send_list_organization_members(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_organization_members(openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?)
+}
+
+priv fn send_get_organization_settings(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_organization_settings()?)
+}
+
+priv fn send_update_organization_settings(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateOrganizationSettingsRequest { is_filtered_model_catalog_enabled: .Some(read<bool>("true")?) }
+    std.json.encode(c.update_organization_settings(request)?)
+}
+
+priv fn send_list_private_endpoints(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_private_endpoints()?)
+}
+
+priv fn send_create_private_endpoint(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreatePrivateEndpointRequest>("{\"activate\":{\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"},\"base_url\":\"https://contoso.openai.azure.com\",\"declared_parameters\":[\"temperature\",\"seed\"],\"declared_region\":\"us\",\"declared_zdr\":true,\"model_permaslug\":\"openai/gpt-4o-2024-08-06\",\"pricing\":{\"cache_read\":\"0.00000025\",\"cache_write\":\"0.000003125\",\"completion\":\"0.00001\",\"prompt\":\"0.0000025\"},\"provider_slug\":\"azure\",\"settings\":{\"context_length\":128000,\"reasoning\":{\"supported\":true}},\"upstream_model_id\":\"gpt-4o-prod\"}")?
+    std.json.encode(c.create_private_endpoint("a/b c", request)?)
+}
+
+priv fn send_delete_private_endpoint(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.delete_private_endpoint("a/b c", openrouter.DeletePrivateEndpointFilters { draft_only: .Some(openrouter.DeletePrivateEndpointDraftOnly.parse("true")) })?)
+}
+
+priv fn send_get_private_endpoint(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_private_endpoint("a/b c")?)
+}
+
+priv fn send_update_private_endpoint(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdatePrivateEndpointRequest { declared_parameters: .Some(read<Vec<openrouter.PrivateEndpointDeclaredParameter>>("[\"seed\"]")?), settings: .Some(read<openrouter.UpdatePrivateEndpointSettingsRequest>("{\"context_length\":128000}")?) }
+    std.json.encode(c.update_private_endpoint("a/b c", request)?)
+}
+
+priv fn send_activate_private_endpoint(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.activate_private_endpoint("a/b c")?)
+}
+
+priv fn send_disable_private_endpoint(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.disable_private_endpoint("a/b c")?)
+}
+
+priv fn send_enable_private_endpoint(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.enable_private_endpoint("a/b c")?)
+}
+
+priv fn send_validate_private_endpoint(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.PrivateEndpointActivation>("{\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}")?
+    std.json.encode(c.validate_private_endpoint("a/b c", request)?)
+}
+
+priv fn send_list_presets(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_presets(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?)
+}
+
+priv fn send_delete_preset(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.delete_preset("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_get_preset(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_preset("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_restore_preset(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.restore_preset("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_list_preset_versions(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_preset_versions("a/b c", openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?)
+}
+
+priv fn send_get_preset_version(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_preset_version("a/b c", "a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?)
+}
+
+priv fn send_list_private_providers(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_private_providers()?)
+}
+
+priv fn send_create_private_provider(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreatePrivateProviderRequest>("{\"base_url\":\"https://inference.example.com/v1\",\"display_name\":\"Acme\",\"name\":\"Acme\",\"slug\":\"acme\"}")?
+    std.json.encode(c.create_private_provider(request)?)
+}
+
+priv fn send_delete_private_provider(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.delete_private_provider("a/b c")?)
+}
+
+priv fn send_get_private_provider(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_private_provider("a/b c")?)
+}
+
+priv fn send_update_private_provider(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdatePrivateProviderRequest { base_url: .Some(read<str>("\"https://inference.example.com/v1\"")?), display_name: .Some(read<str>("\"Acme\"")?) }
+    std.json.encode(c.update_private_provider("a/b c", request)?)
+}
+
+priv fn send_list_provider_routing_configs(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_provider_routing_configs()?)
+}
+
+priv fn send_delete_provider_routing_config(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.delete_provider_routing_config("a/b c", openrouter.DeleteProviderRoutingConfigFilters { updated_at: "2026-01-02T03:04:05Z" })?)
+}
+
+priv fn send_get_provider_routing_config(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_provider_routing_config("a/b c")?)
+}
+
+priv fn send_update_provider_routing_config(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateProviderRoutingConfigRequest { default: .Set { value: read<Vec<std.json.Value>>("[{\"provider\":\"text\",\"type\":\"public\"}]")? }, models: .Set { value: read<Map<str, Vec<std.json.Value>>>("{}")? }, request_overrides: .Set { value: read<openrouter.ProviderRoutingConfigSummaryRequestOverrides>("{\"default_action\":\"ignore\",\"fields\":{}}")? }, updated_at: .Some(read<str>("\"2026-04-02T15:30:00.000Z\"")?) }
+    std.json.encode(c.update_provider_routing_config("a/b c", request)?)
+}
+
+priv fn send_list_scim_group_mappings(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_scim_group_mappings(openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?)
+}
+
+priv fn send_create_scim_group_mapping(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateScimGroupMappingRequest>("{\"role\":\"admin\",\"scim_group_id\":\"text\",\"workspace_id\":\"text\"}")?
+    std.json.encode(c.create_scim_group_mapping(request)?)
+}
+
+priv fn send_delete_scim_group_mapping(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_scim_group_mapping("a/b c", true)?
+    ""
+}
+
+priv fn send_get_scim_group_mapping(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_scim_group_mapping("a/b c")?)
+}
+
+priv fn send_update_scim_group_mapping(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateScimGroupMappingRequest { role: read<openrouter.WorkspaceRole>("\"admin\"")? }
+    std.json.encode(c.update_scim_group_mapping("a/b c", request)?)
+}
+
+priv fn send_list_scim_groups(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_scim_groups(openrouter.ListScimGroupsFilters { offset: .Some(7), limit: .Some(7), display_name: "a/b c", external_id: "a/b c" })?)
+}
+
+priv fn send_list_scim_organization_role_mappings(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_scim_organization_role_mappings()?)
+}
+
+priv fn send_create_scim_organization_role_mapping(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateScimOrganizationRoleMappingRequest>("{\"role\":\"member\",\"scim_group_id\":\"text\"}")?
+    std.json.encode(c.create_scim_organization_role_mapping(request)?)
+}
+
+priv fn send_delete_scim_organization_role_mapping(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_scim_organization_role_mapping("a/b c")?
+    ""
+}
+
+priv fn send_create_scim_sync_job(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.create_scim_sync_job()?)
+}
+
+priv fn send_get_scim_sync_job(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_scim_sync_job("a/b c")?)
+}
+
+priv fn send_list_shadow_rules(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_shadow_rules("a/b c")?)
+}
+
+priv fn send_create_shadow_rule(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateShadowRuleRequest>("{\"sample_percent\":10,\"source_model\":\"anthropic/claude-opus-5.5-20260921\",\"target_endpoint_id\":\"7f1e2d3c-4b5a-4c6d-8e7f-901234567890\",\"workspace_id\":\"550e8400-e29b-41d4-a716-446655440000\"}")?
+    std.json.encode(c.create_shadow_rule(request)?)
+}
+
+priv fn send_delete_shadow_rule(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_shadow_rule("a/b c")?
+    ""
+}
+
+priv fn send_get_shadow_rule(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_shadow_rule("a/b c")?)
+}
+
+priv fn send_update_shadow_rule(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateShadowRuleRequest { enabled: .Some(read<bool>("false")?), sample_percent: .Set { value: read<u64>("25")? } }
+    std.json.encode(c.update_shadow_rule("a/b c", request)?)
+}
+
+priv fn send_list_shadow_rule_targets(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_shadow_rule_targets("a/b c", openrouter.ListShadowRuleTargetsFilters { model: "a/b c" })?)
+}
+
+priv fn send_list_tools(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_tools(openrouter.ListToolsFilters { offset: .Some(7), limit: .Some(7), api_format: .Some(openrouter.ListToolsApiFormat.parse("responses")) })?)
+}
+
+priv fn send_get_tool(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_tool("a/b c")?)
+}
+
+priv fn send_list_intern_connections(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_intern_connections("a/b c")?)
+}
+
+priv fn send_list_intern_effective_vault_secrets(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_intern_effective_vault_secrets("a/b c", openrouter.ListInternEffectiveVaultSecretsFilters { limit: .Some(7), offset: .Some(7) })?)
+}
+
+priv fn send_list_intern_vault_secrets(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_intern_vault_secrets("a/b c", openrouter.ListInternEffectiveVaultSecretsFilters { limit: .Some(7), offset: .Some(7) })?)
+}
+
+priv fn send_delete_intern_vault_secret(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_intern_vault_secret("a/b c", "a/b c")?
+    ""
+}
+
+priv fn send_store_intern_vault_secret(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.VaultSecretWriteRequest>("{\"hosts\":[\"api.github.com\"],\"value\":\"ghp_exampleTokenValue\"}")?
+    std.json.encode(c.store_intern_vault_secret("a/b c", "a/b c", request)?)
+}
+
+priv fn send_copy_vault_secrets_to_intern(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.VaultSecretCopyRequest>("{\"names\":[\"github_token\"]}")?
+    std.json.encode(c.copy_vault_secrets_to_intern("a/b c", request)?)
+}
+
+priv fn send_list_vault_secrets(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_vault_secrets(openrouter.ListInternEffectiveVaultSecretsFilters { limit: .Some(7), offset: .Some(7) })?)
+}
+
+priv fn send_delete_vault_secret(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_vault_secret("a/b c")?
+    ""
+}
+
+priv fn send_store_vault_secret(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.VaultSecretWriteRequest>("{\"hosts\":[\"api.github.com\"],\"value\":\"ghp_exampleTokenValue\"}")?
+    std.json.encode(c.store_vault_secret("a/b c", request)?)
+}
+
+priv fn send_list_workspaces(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_workspaces(openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?)
+}
+
+priv fn send_create_workspace(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.CreateWorkspaceRequest>("{\"default_image_model\":\"openai/dall-e-3\",\"default_provider_sort\":\"price\",\"default_text_model\":\"openai/gpt-4o\",\"description\":\"Production environment workspace\",\"name\":\"Production\",\"slug\":\"production\"}")?
+    std.json.encode(c.create_workspace(request)?)
+}
+
+priv fn send_delete_workspace(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_workspace("a/b c", openrouter.DeleteWorkspaceFilters { confirm_default_workspace_deletion: .Some(true) })?
+    ""
+}
+
+priv fn send_get_workspace(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_workspace("a/b c")?)
+}
+
+priv fn send_update_workspace(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = openrouter.UpdateWorkspaceRequest { name: .Some(read<str>("\"Updated Workspace\"")?), slug: .Some(read<str>("\"updated-workspace\"")?) }
+    std.json.encode(c.update_workspace("a/b c", request)?)
+}
+
+priv fn send_list_workspace_members(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_workspace_members("a/b c", openrouter.PageFilters { offset: .Some(7), limit: .Some(7) })?)
+}
+
+priv fn send_bulk_add_workspace_members(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.BulkAddWorkspaceMembersRequest>("{\"user_ids\":[\"user_abc123\",\"user_def456\"]}")?
+    std.json.encode(c.bulk_add_workspace_members("a/b c", request)?)
+}
+
+priv fn send_bulk_remove_workspace_members(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.BulkRemoveWorkspaceMembersRequest>("{\"user_ids\":[\"user_abc123\",\"user_def456\"]}")?
+    std.json.encode(c.bulk_remove_workspace_members("a/b c", request)?)
+}
+
+priv fn send_list_workspace_budgets(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.list_workspace_budgets("a/b c")?)
+}
+
+priv fn send_delete_workspace_budget(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    c.delete_workspace_budget("a/b c", "a/b c")?
+    ""
+}
+
+priv fn send_get_workspace_budget(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    std.json.encode(c.get_workspace_budget("a/b c", "a/b c")?)
+}
+
+priv fn send_upsert_workspace_budget(c: openrouter.Client) -> str needs { openrouter.Transport, std.sys.Clock } fails { openrouter.Error } {
+    let request = read<openrouter.UpsertWorkspaceBudgetRequest>("{\"include_byok_in_budgets\":true,\"limit_usd\":100}")?
+    std.json.encode(c.upsert_workspace_budget("a/b c", "a/b c", request)?)
+}
+
+priv fn generated_calls(c: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } {
+    show("get_user_activity", try send_get_user_activity(named(c, "get_user_activity")))
+    show("get_analytics_meta", try send_get_analytics_meta(named(c, "get_analytics_meta")))
+    show("query_analytics", try send_query_analytics(named(c, "query_analytics")))
+    show("list_api_key_tags", try send_list_api_key_tags(named(c, "list_api_key_tags")))
+    show("create_api_key_tag", try send_create_api_key_tag(named(c, "create_api_key_tag")))
+    show("delete_api_key_tag", try send_delete_api_key_tag(named(c, "delete_api_key_tag")))
+    show("get_api_key_tag", try send_get_api_key_tag(named(c, "get_api_key_tag")))
+    show("update_api_key_tag", try send_update_api_key_tag(named(c, "update_api_key_tag")))
+    show("get_benchmarks", try send_get_benchmarks(named(c, "get_benchmarks")))
+    show("list_byok_keys", try send_list_byok_keys(named(c, "list_byok_keys")))
+    show("create_byok_key", try send_create_byok_key(named(c, "create_byok_key")))
+    show("delete_byok_key", try send_delete_byok_key(named(c, "delete_byok_key")))
+    show("get_byok_key", try send_get_byok_key(named(c, "get_byok_key")))
+    show("update_byok_key", try send_update_byok_key(named(c, "update_byok_key")))
+    show("get_task_classifications", try send_get_task_classifications(named(c, "get_task_classifications")))
+    show("list_container_files", try send_list_container_files(named(c, "list_container_files")))
+    show("get_container_file", try send_get_container_file(named(c, "get_container_file")))
+    show("download_container_file_content", try send_download_container_file_content(named(c, "download_container_file_content")))
+    show("promote_container_file", try send_promote_container_file(named(c, "promote_container_file")))
+    show("get_app_rankings", try send_get_app_rankings(named(c, "get_app_rankings")))
+    show("get_rankings_daily", try send_get_rankings_daily(named(c, "get_rankings_daily")))
+    show("get_session_cost", try send_get_session_cost(named(c, "get_session_cost")))
+    show("list_external_users", try send_list_external_users(named(c, "list_external_users")))
+    show("create_external_user", try send_create_external_user(named(c, "create_external_user")))
+    show("delete_external_user", try send_delete_external_user(named(c, "delete_external_user")))
+    show("get_external_user", try send_get_external_user(named(c, "get_external_user")))
+    show("update_external_user", try send_update_external_user(named(c, "update_external_user")))
+    show("submit_product_feedback", try send_submit_product_feedback(named(c, "submit_product_feedback")))
+    show("list_account_policies", try send_list_account_policies(named(c, "list_account_policies")))
+    show("create_account_policy", try send_create_account_policy(named(c, "create_account_policy")))
+    show("delete_account_policy", try send_delete_account_policy(named(c, "delete_account_policy")))
+    show("update_account_policy", try send_update_account_policy(named(c, "update_account_policy")))
+    show("get_api_key_policy_assignment", try send_get_api_key_policy_assignment(named(c, "get_api_key_policy_assignment")))
+    show("change_api_key_policy_assignment", try send_change_api_key_policy_assignment(named(c, "change_api_key_policy_assignment")))
+    show("get_member_policy_assignment", try send_get_member_policy_assignment(named(c, "get_member_policy_assignment")))
+    show("change_member_policy_assignment", try send_change_member_policy_assignment(named(c, "change_member_policy_assignment")))
+    show("list_scim_group_policy_assignments", try send_list_scim_group_policy_assignments(named(c, "list_scim_group_policy_assignments")))
+    show("get_scim_group_policy_assignment", try send_get_scim_group_policy_assignment(named(c, "get_scim_group_policy_assignment")))
+    show("update_scim_group_policy_assignment", try send_update_scim_group_policy_assignment(named(c, "update_scim_group_policy_assignment")))
+    show("delete_scim_group_policy_opt_out", try send_delete_scim_group_policy_opt_out(named(c, "delete_scim_group_policy_opt_out")))
+    show("list_scim_group_policy_opt_outs", try send_list_scim_group_policy_opt_outs(named(c, "list_scim_group_policy_opt_outs")))
+    show("list_budget_policies", try send_list_budget_policies(named(c, "list_budget_policies")))
+    show("create_budget_policy", try send_create_budget_policy(named(c, "create_budget_policy")))
+    show("delete_budget_policy", try send_delete_budget_policy(named(c, "delete_budget_policy")))
+    show("get_budget_policy", try send_get_budget_policy(named(c, "get_budget_policy")))
+    show("update_budget_policy", try send_update_budget_policy(named(c, "update_budget_policy")))
+    show("list_capacity_policies", try send_list_capacity_policies(named(c, "list_capacity_policies")))
+    show("create_capacity_policy", try send_create_capacity_policy(named(c, "create_capacity_policy")))
+    show("delete_capacity_policy", try send_delete_capacity_policy(named(c, "delete_capacity_policy")))
+    show("get_capacity_policy", try send_get_capacity_policy(named(c, "get_capacity_policy")))
+    show("update_capacity_policy", try send_update_capacity_policy(named(c, "update_capacity_policy")))
+    show("list_model_availability_policies", try send_list_model_availability_policies(named(c, "list_model_availability_policies")))
+    show("create_model_availability_policy", try send_create_model_availability_policy(named(c, "create_model_availability_policy")))
+    show("delete_model_availability_policy", try send_delete_model_availability_policy(named(c, "delete_model_availability_policy")))
+    show("get_model_availability_policy", try send_get_model_availability_policy(named(c, "get_model_availability_policy")))
+    show("update_model_availability_policy", try send_update_model_availability_policy(named(c, "update_model_availability_policy")))
+    show("list_moderation_policies", try send_list_moderation_policies(named(c, "list_moderation_policies")))
+    show("create_moderation_policy", try send_create_moderation_policy(named(c, "create_moderation_policy")))
+    show("delete_moderation_policy", try send_delete_moderation_policy(named(c, "delete_moderation_policy")))
+    show("get_moderation_policy", try send_get_moderation_policy(named(c, "get_moderation_policy")))
+    show("update_moderation_policy", try send_update_moderation_policy(named(c, "update_moderation_policy")))
+    show("list_guardrails", try send_list_guardrails(named(c, "list_guardrails")))
+    show("create_guardrail", try send_create_guardrail(named(c, "create_guardrail")))
+    show("delete_guardrail", try send_delete_guardrail(named(c, "delete_guardrail")))
+    show("get_guardrail", try send_get_guardrail(named(c, "get_guardrail")))
+    show("update_guardrail", try send_update_guardrail(named(c, "update_guardrail")))
+    show("list_guardrail_key_assignments", try send_list_guardrail_key_assignments(named(c, "list_guardrail_key_assignments")))
+    show("bulk_assign_keys_to_guardrail", try send_bulk_assign_keys_to_guardrail(named(c, "bulk_assign_keys_to_guardrail")))
+    show("bulk_unassign_keys_from_guardrail", try send_bulk_unassign_keys_from_guardrail(named(c, "bulk_unassign_keys_from_guardrail")))
+    show("list_guardrail_member_assignments", try send_list_guardrail_member_assignments(named(c, "list_guardrail_member_assignments")))
+    show("bulk_assign_members_to_guardrail", try send_bulk_assign_members_to_guardrail(named(c, "bulk_assign_members_to_guardrail")))
+    show("bulk_unassign_members_from_guardrail", try send_bulk_unassign_members_from_guardrail(named(c, "bulk_unassign_members_from_guardrail")))
+    show("list_key_assignments", try send_list_key_assignments(named(c, "list_key_assignments")))
+    show("list_member_assignments", try send_list_member_assignments(named(c, "list_member_assignments")))
+    show("exchange_auth_code_for_api_key", try send_exchange_auth_code_for_api_key(named(c, "exchange_auth_code_for_api_key")))
+    show("create_auth_keys_code", try send_create_auth_keys_code(named(c, "create_auth_keys_code")))
+    show("list_oauth_jwks", try send_list_oauth_jwks(named(c, "list_oauth_jwks")))
+    show("list_observability_destinations", try send_list_observability_destinations(named(c, "list_observability_destinations")))
+    show("create_observability_destination", try send_create_observability_destination(named(c, "create_observability_destination")))
+    show("delete_observability_destination", try send_delete_observability_destination(named(c, "delete_observability_destination")))
+    show("get_observability_destination", try send_get_observability_destination(named(c, "get_observability_destination")))
+    show("update_observability_destination", try send_update_observability_destination(named(c, "update_observability_destination")))
+    show("list_organization_members", try send_list_organization_members(named(c, "list_organization_members")))
+    show("get_organization_settings", try send_get_organization_settings(named(c, "get_organization_settings")))
+    show("update_organization_settings", try send_update_organization_settings(named(c, "update_organization_settings")))
+    show("list_private_endpoints", try send_list_private_endpoints(named(c, "list_private_endpoints")))
+    show("create_private_endpoint", try send_create_private_endpoint(named(c, "create_private_endpoint")))
+    show("delete_private_endpoint", try send_delete_private_endpoint(named(c, "delete_private_endpoint")))
+    show("get_private_endpoint", try send_get_private_endpoint(named(c, "get_private_endpoint")))
+    show("update_private_endpoint", try send_update_private_endpoint(named(c, "update_private_endpoint")))
+    show("activate_private_endpoint", try send_activate_private_endpoint(named(c, "activate_private_endpoint")))
+    show("disable_private_endpoint", try send_disable_private_endpoint(named(c, "disable_private_endpoint")))
+    show("enable_private_endpoint", try send_enable_private_endpoint(named(c, "enable_private_endpoint")))
+    show("validate_private_endpoint", try send_validate_private_endpoint(named(c, "validate_private_endpoint")))
+    show("list_presets", try send_list_presets(named(c, "list_presets")))
+    show("delete_preset", try send_delete_preset(named(c, "delete_preset")))
+    show("get_preset", try send_get_preset(named(c, "get_preset")))
+    show("restore_preset", try send_restore_preset(named(c, "restore_preset")))
+    show("list_preset_versions", try send_list_preset_versions(named(c, "list_preset_versions")))
+    show("get_preset_version", try send_get_preset_version(named(c, "get_preset_version")))
+    show("list_private_providers", try send_list_private_providers(named(c, "list_private_providers")))
+    show("create_private_provider", try send_create_private_provider(named(c, "create_private_provider")))
+    show("delete_private_provider", try send_delete_private_provider(named(c, "delete_private_provider")))
+    show("get_private_provider", try send_get_private_provider(named(c, "get_private_provider")))
+    show("update_private_provider", try send_update_private_provider(named(c, "update_private_provider")))
+    show("list_provider_routing_configs", try send_list_provider_routing_configs(named(c, "list_provider_routing_configs")))
+    show("delete_provider_routing_config", try send_delete_provider_routing_config(named(c, "delete_provider_routing_config")))
+    show("get_provider_routing_config", try send_get_provider_routing_config(named(c, "get_provider_routing_config")))
+    show("update_provider_routing_config", try send_update_provider_routing_config(named(c, "update_provider_routing_config")))
+    show("list_scim_group_mappings", try send_list_scim_group_mappings(named(c, "list_scim_group_mappings")))
+    show("create_scim_group_mapping", try send_create_scim_group_mapping(named(c, "create_scim_group_mapping")))
+    show("delete_scim_group_mapping", try send_delete_scim_group_mapping(named(c, "delete_scim_group_mapping")))
+    show("get_scim_group_mapping", try send_get_scim_group_mapping(named(c, "get_scim_group_mapping")))
+    show("update_scim_group_mapping", try send_update_scim_group_mapping(named(c, "update_scim_group_mapping")))
+    show("list_scim_groups", try send_list_scim_groups(named(c, "list_scim_groups")))
+    show("list_scim_organization_role_mappings", try send_list_scim_organization_role_mappings(named(c, "list_scim_organization_role_mappings")))
+    show("create_scim_organization_role_mapping", try send_create_scim_organization_role_mapping(named(c, "create_scim_organization_role_mapping")))
+    show("delete_scim_organization_role_mapping", try send_delete_scim_organization_role_mapping(named(c, "delete_scim_organization_role_mapping")))
+    show("create_scim_sync_job", try send_create_scim_sync_job(named(c, "create_scim_sync_job")))
+    show("get_scim_sync_job", try send_get_scim_sync_job(named(c, "get_scim_sync_job")))
+    show("list_shadow_rules", try send_list_shadow_rules(named(c, "list_shadow_rules")))
+    show("create_shadow_rule", try send_create_shadow_rule(named(c, "create_shadow_rule")))
+    show("delete_shadow_rule", try send_delete_shadow_rule(named(c, "delete_shadow_rule")))
+    show("get_shadow_rule", try send_get_shadow_rule(named(c, "get_shadow_rule")))
+    show("update_shadow_rule", try send_update_shadow_rule(named(c, "update_shadow_rule")))
+    show("list_shadow_rule_targets", try send_list_shadow_rule_targets(named(c, "list_shadow_rule_targets")))
+    show("list_tools", try send_list_tools(named(c, "list_tools")))
+    show("get_tool", try send_get_tool(named(c, "get_tool")))
+    show("list_intern_connections", try send_list_intern_connections(named(c, "list_intern_connections")))
+    show("list_intern_effective_vault_secrets", try send_list_intern_effective_vault_secrets(named(c, "list_intern_effective_vault_secrets")))
+    show("list_intern_vault_secrets", try send_list_intern_vault_secrets(named(c, "list_intern_vault_secrets")))
+    show("delete_intern_vault_secret", try send_delete_intern_vault_secret(named(c, "delete_intern_vault_secret")))
+    show("store_intern_vault_secret", try send_store_intern_vault_secret(named(c, "store_intern_vault_secret")))
+    show("copy_vault_secrets_to_intern", try send_copy_vault_secrets_to_intern(named(c, "copy_vault_secrets_to_intern")))
+    show("list_vault_secrets", try send_list_vault_secrets(named(c, "list_vault_secrets")))
+    show("delete_vault_secret", try send_delete_vault_secret(named(c, "delete_vault_secret")))
+    show("store_vault_secret", try send_store_vault_secret(named(c, "store_vault_secret")))
+    show("list_workspaces", try send_list_workspaces(named(c, "list_workspaces")))
+    show("create_workspace", try send_create_workspace(named(c, "create_workspace")))
+    show("delete_workspace", try send_delete_workspace(named(c, "delete_workspace")))
+    show("get_workspace", try send_get_workspace(named(c, "get_workspace")))
+    show("update_workspace", try send_update_workspace(named(c, "update_workspace")))
+    show("list_workspace_members", try send_list_workspace_members(named(c, "list_workspace_members")))
+    show("bulk_add_workspace_members", try send_bulk_add_workspace_members(named(c, "bulk_add_workspace_members")))
+    show("bulk_remove_workspace_members", try send_bulk_remove_workspace_members(named(c, "bulk_remove_workspace_members")))
+    show("list_workspace_budgets", try send_list_workspace_budgets(named(c, "list_workspace_budgets")))
+    show("delete_workspace_budget", try send_delete_workspace_budget(named(c, "delete_workspace_budget")))
+    show("get_workspace_budget", try send_get_workspace_budget(named(c, "get_workspace_budget")))
+    show("upsert_workspace_budget", try send_upsert_workspace_budget(named(c, "upsert_workspace_budget")))
+}

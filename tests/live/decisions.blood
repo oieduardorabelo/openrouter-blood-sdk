@@ -19,6 +19,23 @@ priv fn check_decisions(client: openrouter.Client, model: str) needs { openroute
     }
 }
 
+/// Paid, about $0.0001. Run it only on purpose.
+priv fn check_extract(client: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let request = openrouter.ExtractionRequest {
+        model: "cloudflare/clairic", text: "Invoice INV-2291 issued 2026-09-02, net 30. Total $$1080.", reference_date: "2026-10-28"
+    }
+    request.field("number", "text", "The invoice number")?
+    request.field("total", "number", "")?
+    request.field("phone", "text", "A phone number")?
+    let result = client.extract(request)?
+    for (key, wanted) in [("number", "\"INV-2291\""), ("total", "1080")] {
+        let found = result.answers.get(key) ?? fail .Decode
+        if !(found is .Extracted { value: .Some(value), .. } && std.json.encode(value) == wanted) { fail .Decode }
+    }
+    let phone = result.answers.get("phone") ?? fail .Decode
+    std.sys.Stdio.eprintln("extract passed, no answer for a missing field: ${phone is .Extracted { value: .None, .. }}, cost ${result.usage.cost ?? 0.0}")
+}
+
 /// Free reads, then a speech job and a form upload with free models.
 priv fn check_jobs(client: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
     let images = client.list_image_models()?.data

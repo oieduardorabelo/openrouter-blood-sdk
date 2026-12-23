@@ -6,7 +6,7 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 ## Roadmap
 
-**Next up** — Compatibility tests against the Go SDK, then publishing.
+**Next up** — Publishing.
 
 The SDK supports all 216 upstream operations. `Beta.Responses.Send` is an alias of `respond`, and the setup guide is served at two addresses. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
@@ -89,7 +89,7 @@ See the [management guide](management.md). Only `get_current_key` was tested liv
 
 - [x] Generate Blood code from OpenAPI
 - [ ] Automate schema updates
-- [ ] Run compatibility tests against the Go SDK
+- [x] Run compatibility tests against the Go SDK
 - [x] Cover all 216 upstream operations
 - [ ] Publish the SDK
 
@@ -166,5 +166,17 @@ First regenerate the models and chat subset and rerun the same fixtures. Expand 
 | 4 | Alpha and every remaining inventory row | Server selection, status mapping and complete inventory comparison |
 
 For each row, capture a Go request with a fake HTTP client and return a synthetic success or error. Compare Blood method, URL, relevant headers, normalized body and decoded result. Ignore volatile headers and multipart boundary values. Exercise destructive operations only against fakes.
+
+### Compatibility tests
+
+`tests/compat` compares both SDKs on this machine only. It needs Go, no key and no network after the first build. A Blood program makes every call to a local server, eight times each. A Go program turns each request back into Go arguments and sends it through the Go SDK. Method, path, query, headers and body must match. Replies are built from the Go types with all fields, few fields and other enum values, and both SDKs must read them.
+
+```sh
+"$B" build compat.main -o .blood/compat
+(cd tests/compat && go build -o ../../.blood/compat-go .)
+.blood/compat-go    # from the repository root, takes a few seconds
+```
+
+Accepted differences and their reasons are in `intended` in `main.go`. An entry that no longer happens fails the run. Error replies, retries and fields that Blood does not offer are not compared.
 
 Run Blood check, test and lint from the package root in CI. Compile examples and verify regeneration leaves a clean tree. Require a fixture for every method and error tests per response family. Report missing methods by resource and operation. Count 216 methods and 214 distinct method/path pairs at this tag. On upgrades, diff the schema and inventory before updating these counts.

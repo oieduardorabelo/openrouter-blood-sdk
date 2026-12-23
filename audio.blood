@@ -10,7 +10,7 @@ pub struct SpeechRequest {
     @std.Json(omit_empty) response_format: str = ""
     @std.Json(omit_empty) speed: Option<f64> = .None
     @std.Json(omit_empty) instructions: str = ""
-    @std.Json(omit_empty) provider: Option<Provider> = .None
+    @std.Json(omit_empty) provider: Option<MediaProvider> = .None
 }
 
 /// Calls `receive` with audio as it arrives. Return false to stop early. Returns the response headers.
@@ -92,7 +92,7 @@ pub struct TranscriptionRequest {
     verbose: bool = false
     /// Label speakers.
     diarize: Option<bool> = .None
-    provider: Option<Provider> = .None
+    provider: Option<MediaProvider> = .None
 }
 
 @derive(std.Json)
@@ -110,7 +110,7 @@ priv struct TranscriptionPayload {
     @std.Json(omit_empty) prompt: str
     @std.Json(omit_empty) response_format: str
     @std.Json(omit_empty) diarize: Option<bool>
-    @std.Json(omit_empty) provider: Option<Provider>
+    @std.Json(omit_empty) provider: Option<MediaProvider>
 }
 
 /// Times are in seconds. Providers name speakers by number or by label.

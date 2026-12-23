@@ -119,8 +119,54 @@ pub struct Usage {
     cost: Option<f64>
 }
 
-@derive(std.Json)
 pub struct Reply { role: str, content: Option<str>, reasoning: Option<str>, tool_calls: Option<Vec<ToolCall>> = .None }
+
+/// `content` arrives as text or as a list of parts.
+@derive(std.Json)
+priv struct ReplyBody { role: str, content: Option<std.json.Value>, reasoning: Option<str>, tool_calls: Option<Vec<ToolCall>> }
+
+@derive(std.Json)
+priv struct ReplyPart { text: Option<str> }
+
+priv fn read_reply(json: str) -> Reply fails { std.json.Bad } {
+    let body = std.json.decode<ReplyBody>(json)?
+    let content: Option<str> = match body.content {
+        .None | .Some(.Null) => .None,
+        .Some(.List { items }) => {
+            // Parts such as images have no text.
+            let text = ""
+            for i in 0..items.len() { text.push(std.json.decode<ReplyPart>(std.json.encode(items.get(i)))?.text ?? "") }
+            .Some(text)
+        },
+        .Some(value) => .Some(std.json.decode<str>(std.json.encode(value))?)
+    }
+    Reply { role: body.role.clone(), content, reasoning: body.reasoning.clone(), tool_calls: body.tool_calls.clone() }
+}
+
+impl std.Json for Reply {
+    fn to_json(x: Reply, mut out: [u8], mut at: u64) {
+        let content: Option<std.json.Value> = if x.content is .Some(text) { .Some(.Str { value: text.clone() }) } else { .None }
+        std.json.put(mut out, mut at, std.json.encode(ReplyBody {
+            role: x.role.clone(), content, reasoning: x.reasoning.clone(), tool_calls: x.tool_calls.clone()
+        }))
+    }
+    fn from_json(bytes: [u8], mut at: u64) -> Reply fails { std.json.Bad } { read_reply(std.json.raw_value_at(bytes, mut at, 0)?)? }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> Reply fails { std.json.Bad } { read_reply(std.json.raw_value_at(bytes, mut at, depth)?)? }
+    fn absent() -> Reply fails { std.json.Bad } { read_reply("null")? }
+}
+
+test "reply text comes as a string or as parts" {
+    for (content, wanted) in [
+        ("\"Hi\"", Option.Some("Hi")), ("null", .None)
+        (r#"[{"type":"text","text":"H"},{"type":"image_url","image_url":{"url":"x"}},{"type":"text","text":"i"}]"#, .Some("Hi"))
+    ] {
+        let reply = std.json.decode<Reply>("{\"role\":\"assistant\",\"content\":$content}")?
+        assert reply.content == wanted
+        assert std.json.decode<Reply>(std.json.encode(reply))?.content == wanted
+    }
+    assert (try std.json.decode<Reply>(r#"{"role":"assistant","content":7}"#)).is_err()
+    assert (try std.json.decode<Choice>(r#"{"index":0,"finish_reason":null}"#)).is_err()
+}
 
 @derive(std.Json)
 pub struct Choice { index: u64, message: Reply, finish_reason: Option<str> }

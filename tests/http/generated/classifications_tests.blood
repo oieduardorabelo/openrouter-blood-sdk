@@ -3,8 +3,8 @@ namespace http_tests
 
 test "get_task_classifications" {
     let c = openrouter.Client {}
-    provide { std.sys.Clock.Test, Checked("GET classifications/task?window=a%2Fb%20c", "", false, "{\"data\":{\"as_of\":\"2026-06-17\",\"classifications\":[{\"category_token_share\":0.48,\"category_usage_share\":0.51,\"display_name\":\"Code Generation\",\"macro_category\":\"code\",\"models\":[{\"id\":\"openai/gpt-4.1-mini\",\"tag_token_share\":0.75,\"tag_usage_share\":0.55}],\"tag\":\"code:general_impl\",\"token_share\":0.31,\"usage_share\":0.23}],\"macro_categories\":[{\"key\":\"code\",\"label\":\"Code\",\"token_share\":0.52,\"usage_share\":0.45}],\"window_days\":7}}") } {
-        let reply = c.get_task_classifications(openrouter.GetTaskClassificationsFilters { window: "a/b c" })?
+    provide { std.sys.Clock.Test, Checked("GET classifications/task?window=7d", "", false, "{\"data\":{\"as_of\":\"2026-06-17\",\"classifications\":[{\"category_token_share\":0.48,\"category_usage_share\":0.51,\"display_name\":\"Code Generation\",\"macro_category\":\"code\",\"models\":[{\"id\":\"openai/gpt-4.1-mini\",\"tag_token_share\":0.75,\"tag_usage_share\":0.55}],\"tag\":\"code:general_impl\",\"token_share\":0.31,\"usage_share\":0.23}],\"macro_categories\":[{\"key\":\"code\",\"label\":\"Code\",\"token_share\":0.52,\"usage_share\":0.45}],\"window_days\":7}}") } {
+        let reply = c.get_task_classifications(openrouter.GetTaskClassificationsFilters { window: "7d" })?
         assert same_json(std.json.encode(reply), "{\"as_of\":\"2026-06-17\",\"classifications\":[{\"category_token_share\":0.48,\"category_usage_share\":0.51,\"display_name\":\"Code Generation\",\"macro_category\":\"code\",\"models\":[{\"id\":\"openai/gpt-4.1-mini\",\"tag_token_share\":0.75,\"tag_usage_share\":0.55}],\"tag\":\"code:general_impl\",\"token_share\":0.31,\"usage_share\":0.23}],\"macro_categories\":[{\"key\":\"code\",\"label\":\"Code\",\"token_share\":0.52,\"usage_share\":0.45}],\"window_days\":7}", false)
     }
 }
