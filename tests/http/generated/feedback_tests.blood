@@ -1,0 +1,11 @@
+// Written by tools/generate. Do not edit.
+namespace http_tests
+
+test "submit_product_feedback" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST feedback", "{\"details\":\"I expected a filter in settings.\",\"impact\":\"worked_around\",\"summary\":\"Missing filter\",\"type\":\"friction\"}", false, "{\"data\":{\"feedback_item_id\":\"9773cfad-42de-446b-b1b0-f3370d5e18e3\",\"review_required\":true,\"success\":true}}") } {
+        let request = std.json.decode<openrouter.ProductFeedbackRequest>("{\"details\":\"I expected a filter in settings.\",\"impact\":\"worked_around\",\"summary\":\"Missing filter\",\"type\":\"friction\"}")?
+        let reply = c.submit_product_feedback(request)?
+        assert same_json(std.json.encode(reply), "{\"feedback_item_id\":\"9773cfad-42de-446b-b1b0-f3370d5e18e3\",\"review_required\":true,\"success\":true}", false)
+    }
+}

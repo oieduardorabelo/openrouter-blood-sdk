@@ -6,9 +6,9 @@ Target the public API of [Go SDK v0.9.270](https://github.com/OpenRouterTeam/go-
 
 ## Roadmap
 
-**Next up** — The last 25 operations: presets, OAuth tokens, job lists for media, credit guides, Decisions and Alpha.
+**Next up** — Compatibility tests against the Go SDK, then publishing.
 
-The SDK supports 191 of 216 upstream operations. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
+The SDK supports all 216 upstream operations. `Beta.Responses.Send` is an alias of `respond`, and the setup guide is served at two addresses. Both regular and streaming chat use `Chat.Send`. A checked item means the feature works in the current SDK. Full parity requires the checks in the [implementation notes](#implementation-notes).
 
 ### Phase 1 — Foundation
 
@@ -75,12 +75,12 @@ See the [media guide](media.md) for examples and gaps.
 ### Phase 6 — Management APIs
 
 - [x] API keys
-- [ ] OAuth, all but `create_oauth_token`
+- [x] OAuth
 - [x] Organizations
 - [x] Workspaces
 - [x] Guardrails
 - [x] Analytics
-- [ ] Presets
+- [x] Presets
 - [x] Remaining management resources
 
 See the [management guide](management.md). Only `get_current_key` was tested live. The other calls need a management key and were tested against fakes.
@@ -90,7 +90,7 @@ See the [management guide](management.md). Only `get_current_key` was tested liv
 - [x] Generate Blood code from OpenAPI
 - [ ] Automate schema updates
 - [ ] Run compatibility tests against the Go SDK
-- [ ] Cover all 216 upstream operations
+- [x] Cover all 216 upstream operations
 - [ ] Publish the SDK
 
 ## Source of truth
@@ -146,7 +146,7 @@ Build a deterministic development tool that reads the pinned schema, resolves re
 
 First regenerate the models and chat subset and rerun the same fixtures. Expand chat to tools, multimodal content, structured output and provider routing. Test tagged and untagged unions, numeric ranges, recursive types and unknown response fields. Require two runs to produce identical output.
 
-`tools/generate` does this for 142 management calls. It writes `generated/` and `tests/http/generated/` from the pinned `tools/generate/openapi.json`. Never edit those by hand.
+`tools/generate` does this for 149 calls, mostly management. It writes `generated/` and `tests/http/generated/` from the pinned `tools/generate/openapi.json`. Never edit those by hand.
 
 ```sh
 "$B" build generate.main -o .blood/generate

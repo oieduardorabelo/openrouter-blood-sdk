@@ -8,6 +8,8 @@ Every call takes a `Client` and fails with `openrouter.Error`. Most of these cal
 | `client.speak(request)?` | `Speech` with the whole audio file |
 | `client.stream_speech(request) { part => ... }?` | Headers. Audio goes to the callback as it arrives |
 | `client.transcribe(request)?` | `Transcription` |
+| `client.create_image_job(request, key)?`, `client.get_image_job(id)?` | `ImageJob` |
+| `client.create_speech_job(request, key)?`, `client.get_speech_job(id)?` | `SpeechJob` |
 | `client.create_video(request)?`, `client.get_video(id)?` | `VideoJob` |
 | `client.download_video(id, 0) { part => ... }?` | Headers. The video goes to the callback |
 | `client.upload_file(name, bytes)?`, `client.get_file(id)?` | `FileInfo` |
@@ -18,6 +20,8 @@ Every call takes a `Client` and fails with `openrouter.Error`. Most of these cal
 | `client.list_batches("")?`, `client.get_batch_results(id, "")?` | One page |
 | `client.delete_batch(id)?` | Nothing |
 | `client.list_image_models()?`, also `speech`, `transcription` and `video` | `MediaModels` |
+
+`get_speech_model(id)` and `get_transcription_model(id)` add each provider's limits. `list_image_endpoints(id)` also has prices.
 
 Return true from a callback to go on, or false to stop. The SDK never retries once the first part has arrived.
 
@@ -52,7 +56,11 @@ let result = client.transcribe(openrouter.TranscriptionRequest {
 std.sys.Stdio.eprintln(result.text)
 ```
 
-Use `.Link { url }` for audio on the web. Set `verbose` for duration, segments and words, and `diarize` to label speakers.
+Use `.File { filename, bytes }` to send a file as it is, which is about a quarter smaller than `Data`. Use `.Link { url }` for audio on the web. Set `verbose` for duration, segments and words, and `diarize` to label speakers.
+
+## Image and speech jobs
+
+Jobs take the same request as the direct call and return at once. Poll like a video below. When the state is `Completed`, download the file from `urls` for images or `url` for speech before `expires_at`. The links work without a key, so treat them as secrets. Pass a unique idempotency key when you use retries, or `""`. OpenRouter refuses jobs for accounts or requests with zero data retention.
 
 ## Video
 
@@ -111,4 +119,4 @@ Match results by `custom_id`, which must be unique. For other endpoints set `end
 
 ## Not supported yet
 
-Background jobs for images and speech, partial images while one is generated, multipart transcription (`transcribe` sends JSON), batch input from a URI, and webhook signature checks. Uploads and JSON replies are held in memory.
+Partial images while one is generated, batch input from a URI, and webhook signature checks. Uploads and JSON replies are held in memory.

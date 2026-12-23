@@ -1,0 +1,34 @@
+namespace openrouter
+
+// The other preset calls are in `generated/presets.blood`.
+
+/// `kind` is the end of the path that reads this body.
+priv struct PresetSource { kind: str, body: str }
+
+priv fn save_preset(c: Client, slug: str, workspace_id: str, source: PresetSource) -> PresetWithDesignatedVersion
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "presets/${segment(slug)?}/${source.kind}"
+    param(mut path, "workspace_id", workspace_id)
+    fetch<PresetWithDesignatedVersion>(without_retries(c), path, source.body)?
+}
+
+/// Creates a preset from the settings of a chat, or adds a version when `slug` exists. Runs no model.
+/// OpenRouter keeps settings such as the model, system prompt and temperature, and ignores the other messages.
+/// `workspace_id` may be "". Needs a management key. Never retried.
+pub fn Client.save_preset_from_chat(c: Client, slug: str, chat: Chat, workspace_id: str) -> PresetWithDesignatedVersion
+    needs { Transport, std.sys.Clock } fails { Error } {
+    save_preset(c, slug, workspace_id, PresetSource { kind: "chat/completions", body: payload(chat, false)? })?
+}
+
+/// Same as `save_preset_from_chat`, with a Responses API request.
+pub fn Client.save_preset_from_response(c: Client, slug: str, request: ResponseRequest, workspace_id: str) -> PresetWithDesignatedVersion
+    needs { Transport, std.sys.Clock } fails { Error } {
+    save_preset(c, slug, workspace_id, PresetSource { kind: "responses", body: response_payload(request, false)? })?
+}
+
+/// Same as `save_preset_from_chat`, with the JSON body of an Anthropic Messages request.
+pub fn Client.save_preset_from_messages(c: Client, slug: str, body: str, workspace_id: str) -> PresetWithDesignatedVersion
+    needs { Transport, std.sys.Clock } fails { Error } {
+    if !object_json(body) { fail .InvalidConfig }
+    save_preset(c, slug, workspace_id, PresetSource { kind: "messages", body: body.clone() })?
+}

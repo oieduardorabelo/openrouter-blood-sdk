@@ -1,0 +1,158 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub enum ProductFeedbackRequestImpact {
+    Blocked
+    WorkedAround
+    Friction
+    None
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ProductFeedbackRequestImpact.text(x: ProductFeedbackRequestImpact) -> str {
+    match x {
+        .Blocked => "blocked",
+        .WorkedAround => "worked_around",
+        .Friction => "friction",
+        .None => "none",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ProductFeedbackRequestImpact.parse(text: str) -> ProductFeedbackRequestImpact {
+    match text {
+        "blocked" => .Blocked,
+        "worked_around" => .WorkedAround,
+        "friction" => .Friction,
+        "none" => .None,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ProductFeedbackRequestImpact {
+    fn to_json(x: ProductFeedbackRequestImpact, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ProductFeedbackRequestImpact fails { std.json.Bad } { ProductFeedbackRequestImpact.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ProductFeedbackRequestImpact fails { std.json.Bad } { ProductFeedbackRequestImpact.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ProductFeedbackRequestImpact fails { std.json.Bad } { ProductFeedbackRequestImpact.parse(json_missing()?) }
+}
+
+pub enum ProductFeedbackRequestSource {
+    Api
+    Ori
+    Web
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ProductFeedbackRequestSource.text(x: ProductFeedbackRequestSource) -> str {
+    match x {
+        .Api => "api",
+        .Ori => "ori",
+        .Web => "web",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ProductFeedbackRequestSource.parse(text: str) -> ProductFeedbackRequestSource {
+    match text {
+        "api" => .Api,
+        "ori" => .Ori,
+        "web" => .Web,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ProductFeedbackRequestSource {
+    fn to_json(x: ProductFeedbackRequestSource, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ProductFeedbackRequestSource fails { std.json.Bad } { ProductFeedbackRequestSource.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ProductFeedbackRequestSource fails { std.json.Bad } { ProductFeedbackRequestSource.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ProductFeedbackRequestSource fails { std.json.Bad } { ProductFeedbackRequestSource.parse(json_missing()?) }
+}
+
+pub enum ProductFeedbackRequestType {
+    Bug
+    Friction
+    Feature
+    Docs
+    Praise
+    Other
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn ProductFeedbackRequestType.text(x: ProductFeedbackRequestType) -> str {
+    match x {
+        .Bug => "bug",
+        .Friction => "friction",
+        .Feature => "feature",
+        .Docs => "docs",
+        .Praise => "praise",
+        .Other => "other",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn ProductFeedbackRequestType.parse(text: str) -> ProductFeedbackRequestType {
+    match text {
+        "bug" => .Bug,
+        "friction" => .Friction,
+        "feature" => .Feature,
+        "docs" => .Docs,
+        "praise" => .Praise,
+        "other" => .Other,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for ProductFeedbackRequestType {
+    fn to_json(x: ProductFeedbackRequestType, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> ProductFeedbackRequestType fails { std.json.Bad } { ProductFeedbackRequestType.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> ProductFeedbackRequestType fails { std.json.Bad } { ProductFeedbackRequestType.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> ProductFeedbackRequestType fails { std.json.Bad } { ProductFeedbackRequestType.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct ProductFeedbackRequest {
+    /// What happened instead.
+    @std.Json(omit_empty) actual: Option<str> = .None
+    /// Explain what happened without including secrets or personal data.
+    details: str
+    /// What you expected to happen.
+    @std.Json(omit_empty) expected: Option<str> = .None
+    impact: ProductFeedbackRequestImpact
+    /// A custom category of one to three whitespace-separated words after trimming.
+    @std.Json(omit_empty) other_type: Option<str> = .None
+    /// The surface the feedback came from; defaults to api.
+    @std.Json(omit_empty) source: Option<ProductFeedbackRequestSource> = .None
+    /// Idempotency UUID
+    @std.Json(omit_empty) submission_id: Option<str> = .None
+    /// Summarize your feedback.
+    summary: str
+    /// What you were trying to do.
+    @std.Json(omit_empty) task: Option<str> = .None
+    /// A tool name or API path, up to 120 characters after trimming.
+    @std.Json(omit_empty) tool: Option<str> = .None
+    /// Use ori for Ori feedback.
+    @std.Json(omit_empty) topic: Option<str> = .None
+    r#type: ProductFeedbackRequestType
+    /// Legacy explicit consent flag
+    @std.Json(omit_empty) user_consented: Option<bool> = .None
+}
+
+@derive(std.Json)
+pub struct SubmitProductFeedbackReply {
+    feedback_item_id: str
+    review_required: bool
+    success: bool
+}
+
+/// Send feedback about OpenRouter.
+/// Never retried.
+pub fn Client.submit_product_feedback(c: Client, request: ProductFeedbackRequest) -> SubmitProductFeedbackReply
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "feedback"
+    let body = std.json.encode(request)
+    let received = perform(without_retries(c), Call { method: .Post, path, body: std.bytes.of_str(body) })?
+    parse<Data<SubmitProductFeedbackReply>>(received.text)?.data.clone()
+}

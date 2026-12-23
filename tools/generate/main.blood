@@ -1,9 +1,9 @@
 namespace generate
 
 /// Resources from docs/operations.csv that this tool writes. The others are written by hand.
-const SCOPE: str = "Analytics APIKeyTags Benchmarks BYOK Classifications Containers Datasets ExternalUsers GuardrailPolicies Guardrails OAuth Observability Organization PrivateEndpoints PrivateProviders ProviderRouting Scim ShadowRouting Tools Vault Workspaces"
-/// Sends a form, not JSON.
-const SKIP: str = "createOauthToken"
+const SCOPE: str = "Analytics APIKeyTags Benchmarks BYOK Classifications Containers Datasets ExternalUsers Feedback GuardrailPolicies Guardrails OAuth Observability Organization PrivateEndpoints Presets PrivateProviders ProviderRouting Scim ShadowRouting Tools Vault Workspaces"
+/// Written by hand. One sends a form. The others take the chat and response types this SDK already has.
+const SKIP: str = "createOauthToken createPresetsChatCompletions createPresetsMessages createPresetsResponses"
 const SPEC: str = "tools/generate/openapi.json"
 const HEADER: str = "// Written by tools/generate. Do not edit.\n"
 
@@ -64,6 +64,7 @@ priv fn pin(from: str) needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoErr
             std.sys.Stdio.eprintln("missing ${row.method} ${row.path}")
             continue
         }
+        if SKIP.split(" ").contains(text(op, "operationId")) { continue }
         let small = Vec.new<str>()
         for (key, value) in members(op) {
             if " operationId description parameters requestBody ".contains(" $key ") { small.push(pair(key, value)) }
@@ -98,7 +99,6 @@ priv fn generate() needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, 
         for row in rows()? {
             if row.resource != resource { continue }
             let .Some(op) = get(operations, "${row.method} ${row.path}") else { continue }
-            if SKIP.split(" ").contains(text(op, "operationId")) { continue }
             tests.push(operation(mut g, row.path, row.method, op))
             count = count + 1
         }

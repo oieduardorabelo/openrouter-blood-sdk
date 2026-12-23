@@ -22,6 +22,44 @@ pub fn Client.stream_speech(c: Client, request: SpeechRequest, receive: [u8] -> 
     }, receive)?
 }
 
+@derive(std.Json, Copy)
+pub struct SpeechUsage { cost: Option<f64>, input_characters: Option<u64> }
+
+@derive(std.Json)
+pub struct SpeechJob {
+    id: str
+    /// Raw status from OpenRouter. `state()` is easier to use.
+    status: str
+    error: Option<str>
+    generation_id: Option<str>
+    /// Works without a key until `expires_at`, in Unix seconds. Treat it as a secret.
+    url: Option<str>
+    expires_at: Option<u64>
+    media_type: Option<str>
+    usage: Option<SpeechUsage>
+}
+
+pub fn SpeechJob.state(job: SpeechJob) -> JobState { job_state(job.status) }
+
+/// Starts a job and returns at once. Poll it with `get_speech_job`. It cannot run with zero data retention.
+/// Set a unique `idempotency_key` to make retries safe, or pass "".
+pub fn Client.create_speech_job(c: Client, request: SpeechRequest, idempotency_key: str) -> SpeechJob
+    needs { Transport, std.sys.Clock } fails { Error } {
+    if request.model.trim().is_empty() || request.input.is_empty() { fail .InvalidConfig }
+    let received = perform(c, Call {
+        method: .Post, path: "audio/speech/jobs", body: std.bytes.of_str(std.json.encode(request)), idempotency_key: idempotency_key.clone()
+    })?
+    parse<SpeechJob>(received.text)?
+}
+
+pub fn Client.get_speech_job(c: Client, id: str) -> SpeechJob needs { Transport, std.sys.Clock } fails { Error } {
+    parse<SpeechJob>(send(c, "audio/speech/jobs/${segment(id)?}", "")?.text)?
+}
+
+pub fn Client.get_speech_model(c: Client, id: str) -> MediaModelDetails needs { Transport, std.sys.Clock } fails { Error } {
+    fetch_media_details(c, "audio/speech/models/${model_path(id)?}")?
+}
+
 /// A whole audio file. `media_type` is empty when the server sent none.
 pub struct Speech { audio: Vec<u8>, media_type: str, headers: Headers }
 
@@ -38,6 +76,8 @@ pub fn Client.list_speech_models(c: Client) -> MediaModels needs { Transport, st
 pub enum AudioSource {
     /// A file's bytes and format, such as "wav" or "mp3".
     Data { bytes: Vec<u8>, format: str }
+    /// A whole file, sent as a form. The name's ending gives the format. Smaller to send than `Data`.
+    File { filename: str, bytes: Vec<u8> }
     /// The provider downloads the URL. Only some providers support it.
     Link { url: str }
 }
@@ -102,7 +142,13 @@ pub fn base64(bytes: [u8]) -> str {
 }
 
 pub fn Client.transcribe(c: Client, request: TranscriptionRequest) -> Transcription needs { Transport, std.sys.Clock } fails { Error } {
+    if request.model.trim().is_empty() { fail .InvalidConfig }
+    if request.audio is .File { filename, bytes } {
+        if filename.is_empty() || bytes.is_empty() { fail .InvalidConfig }
+        return read_transcription(send_form(c, "audio/transcriptions", transcription_fields(request), filename, bytes)?)?
+    }
     let audio = match request.audio {
+        .File { .. } => AudioData {},
         .Data { bytes, format } => {
             if bytes.is_empty() || format.is_empty() { fail .InvalidConfig }
             AudioData { data: base64(bytes), format: format.clone() }
@@ -112,19 +158,38 @@ pub fn Client.transcribe(c: Client, request: TranscriptionRequest) -> Transcript
             AudioData { url: url.clone() }
         }
     }
-    if request.model.trim().is_empty() { fail .InvalidConfig }
-    let received = send(c, "audio/transcriptions", std.json.encode(TranscriptionPayload {
+    read_transcription(send(c, "audio/transcriptions", std.json.encode(TranscriptionPayload {
         model: request.model.clone()
         input_audio: audio
         language: request.language.clone()
         prompt: request.prompt.clone()
-        response_format: if request.verbose { "verbose_json" } else { "" }
+        response_format: transcription_format(request)
         diarize: request.diarize
         provider: request.provider.clone()
-    }))?
+    }))?)?
+}
+
+priv fn transcription_format(request: TranscriptionRequest) -> str { if request.verbose { "verbose_json" } else { "" } }
+
+priv fn read_transcription(received: Received) -> Transcription fails { Error } {
     let result = parse<Transcription>(received.text)?
     result.headers = received.headers.clone()
     result
+}
+
+/// Form fields. Empty ones are left out.
+priv fn transcription_fields(request: TranscriptionRequest) -> Vec<(str, str)> {
+    let all = [
+        ("model", request.model.clone()), ("language", request.language.clone()), ("prompt", request.prompt.clone())
+        ("response_format", transcription_format(request))
+        ("diarize", if request.diarize is .Some(on) { "$on" } else { "" })
+        ("provider", if request.provider is .Some(found) { std.json.encode(found) } else { "" })
+    ]
+    [(name.clone(), value.clone()) for (name, value) in all if !value.is_empty()]
+}
+
+pub fn Client.get_transcription_model(c: Client, id: str) -> MediaModelDetails needs { Transport, std.sys.Clock } fails { Error } {
+    fetch_media_details(c, "audio/transcriptions/models/${model_path(id)?}")?
 }
 
 pub fn Client.list_transcription_models(c: Client) -> MediaModels needs { Transport, std.sys.Clock } fails { Error } {

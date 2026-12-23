@@ -1,0 +1,39 @@
+namespace openrouter
+
+/// Trades a JWT from an issuer your organization trusts for a short-lived OpenRouter key.
+pub struct WorkloadToken {
+    /// The JWT. Treat it as a secret.
+    subject_token: str
+    federation_policy_id: str = ""
+    resource: str = ""
+    /// "inference" or "management". The policy decides when empty.
+    scope: str = ""
+}
+
+/// `access_token` works as `Client.key` for `expires_in` seconds. Treat it as a secret.
+@derive(std.Json)
+pub struct AccessToken { access_token: str, expires_in: u64, scope: str }
+
+/// The client needs no key for this call. Never retried.
+pub fn Client.create_oauth_token(c: Client, request: WorkloadToken) -> AccessToken needs { Transport, std.sys.Clock } fails { Error } {
+    if request.subject_token.is_empty() { fail .InvalidConfig }
+    let form = ""
+    for (name, value) in [
+        ("grant_type", "urn:ietf:params:oauth:grant-type:token-exchange")
+        ("subject_token_type", "urn:ietf:params:oauth:token-type:jwt")
+        ("requested_token_type", "urn:ietf:params:oauth:token-type:access_token")
+        ("subject_token", request.subject_token.clone())
+        ("federation_policy_id", request.federation_policy_id.clone())
+        ("resource", request.resource.clone())
+        ("scope", request.scope.clone())
+    ] {
+        if value.is_empty() { continue }
+        if !form.is_empty() { form.push("&") }
+        form.push("$name=")
+        encode(mut form, value)
+    }
+    let received = perform(without_retries(c), Call {
+        method: .Post, path: "oauth/token", body: std.bytes.of_str(form), content_type: "application/x-www-form-urlencoded"
+    })?
+    parse<AccessToken>(received.text)?
+}

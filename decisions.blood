@@ -1,0 +1,256 @@
+namespace openrouter
+
+/// Where a decision runs. All three take the same request.
+@derive(Copy, std.Eq)
+pub enum DecisionRoute {
+    Decisions
+    /// For System One models. Also accepts their short names, such as "jev-latest".
+    SystemOne
+    /// The older address. Its shape may change.
+    Alpha
+}
+
+pub enum DecisionState {
+    Text { text: str }
+    /// An object, or a list of parts such as images.
+    Json { json: str }
+}
+
+/// An image or PDF that questions and fields can name by its key.
+@derive(std.Json)
+pub struct Asset { data_base64: str, format: str }
+
+/// Asks a model typed questions about `state`. Add questions with the methods below.
+pub struct DecisionRequest {
+    model: str
+    state: DecisionState
+    /// JSON by key. The answers use the same keys.
+    questions: Map<str, std.json.Value> = Map.new<str, std.json.Value>()
+    assets: Map<str, Asset> = Map.new<str, Asset>()
+    /// The day that "today" means, such as "2026-10-28".
+    reference_date: str = ""
+    provider: Option<Provider> = .None
+    route: DecisionRoute = .Decisions
+}
+
+pub fn DecisionRequest.about(model: str, text: str) -> DecisionRequest {
+    DecisionRequest { model: model.clone(), state: .Text { text: text.clone() } }
+}
+
+/// What each answer means.
+@derive(std.Json)
+pub struct YesNo { @std.Json(rename: "true") yes: str, @std.Json(rename: "false") no: str }
+
+@derive(std.Json)
+priv struct YesNoQuestion { @std.Json(rename: "type") kind: str = "noul", instructions: str, criteria: YesNo }
+
+@derive(std.Json)
+priv struct ChoiceQuestion { @std.Json(rename: "type") kind: str = "choice", instructions: str, criteria: Map<str, str> }
+
+@derive(std.Json)
+priv struct ScoreQuestion { @std.Json(rename: "type") kind: str = "score", instructions: str, criteria: Vec<str> }
+
+/// Any question as a JSON object, such as an `extract_number`. Replaces a question with the same key.
+pub fn DecisionRequest.question(mut request: DecisionRequest, key: str, json: str) fails { Error } {
+    let _ = request.questions.insert(key.clone(), json_object(json)?)
+}
+
+pub fn DecisionRequest.yes_no(mut request: DecisionRequest, key: str, instructions: str, meaning: YesNo) fails { Error } {
+    request.question(key, std.json.encode(YesNoQuestion {
+        instructions: instructions.clone(), criteria: meaning.clone()
+    }))?
+}
+
+/// `options` maps each possible answer to its meaning.
+pub fn DecisionRequest.choice(mut request: DecisionRequest, key: str, instructions: str, options: Map<str, str>) fails { Error } {
+    if options.len() == 0 { fail .InvalidConfig }
+    request.question(key, std.json.encode(ChoiceQuestion { instructions: instructions.clone(), criteria: options.clone() }))?
+}
+
+/// `levels` go from score 0 up.
+pub fn DecisionRequest.score(mut request: DecisionRequest, key: str, instructions: str, levels: Vec<str>) fails { Error } {
+    if levels.is_empty() { fail .InvalidConfig }
+    request.question(key, std.json.encode(ScoreQuestion { instructions: instructions.clone(), criteria: levels.clone() }))?
+}
+
+/// `format` is "png", "jpg", "webp" or "pdf".
+pub fn DecisionRequest.asset(mut request: DecisionRequest, key: str, bytes: [u8], format: str) {
+    let _ = request.assets.insert(key.clone(), Asset { data_base64: base64(bytes), format: format.clone() })
+}
+
+/// Reads typed values out of a text or an image. Alpha: the shape may change.
+pub struct ExtractionRequest {
+    model: str
+    text: str = ""
+    /// JSON by key. The answers use the same keys.
+    fields: Map<str, std.json.Value> = Map.new<str, std.json.Value>()
+    assets: Map<str, Asset> = Map.new<str, Asset>()
+    /// The day that "today" means, such as "2026-10-28".
+    reference_date: str = ""
+    provider: Option<Provider> = .None
+}
+
+@derive(std.Json)
+priv struct SimpleField { @std.Json(rename: "type") kind: str, @std.Json(omit_empty) instructions: str }
+
+/// `kind` is "text", "number", "date", "time", "datetime" or "duration". `instructions` may be "".
+pub fn ExtractionRequest.field(mut request: ExtractionRequest, key: str, kind: str, instructions: str) fails { Error } {
+    if kind.is_empty() { fail .InvalidConfig }
+    request.field_json(key, std.json.encode(SimpleField { kind: kind.clone(), instructions: instructions.clone() }))?
+}
+
+/// Any field as a JSON object, for lists, estimates, forecasts and extra settings.
+pub fn ExtractionRequest.field_json(mut request: ExtractionRequest, key: str, json: str) fails { Error } {
+    let _ = request.fields.insert(key.clone(), json_object(json)?)
+}
+
+/// `format` is "png", "jpg", "webp" or "pdf".
+pub fn ExtractionRequest.asset(mut request: ExtractionRequest, key: str, bytes: [u8], format: str) {
+    let _ = request.assets.insert(key.clone(), Asset { data_base64: base64(bytes), format: format.clone() })
+}
+
+priv fn json_object(json: str) -> std.json.Value fails { Error } {
+    if !object_json(json) { fail .InvalidConfig }
+    parse<std.json.Value>(json)?
+}
+
+/// Edges of a box in an image.
+@derive(std.Json, Copy)
+pub struct Bounds { top: f64, left: f64, bottom: f64, right: f64 }
+
+pub enum Answer {
+    /// How likely "yes" is, from 0 to 1.
+    YesNo { probability: f64 }
+    Choice { key: str, probabilities: Map<str, f64> }
+    Choices { keys: Vec<str>, probabilities: Map<str, f64> }
+    Score { score: f64, probabilities: Map<str, f64> }
+    Box { bounds: Bounds }
+    /// A text, number, date, list or estimate. `value` is `None` when the model found no answer.
+    Extracted { kind: str, value: Option<std.json.Value> }
+    /// The model refused.
+    Refusal
+    /// A type this SDK does not know. Read it in `Decision.raw`.
+    Unrecognized { kind: str }
+}
+
+pub struct Decision {
+    /// Empty when OpenRouter sent none.
+    id: str
+    model: str
+    answers: Map<str, Answer>
+    /// Each answer as JSON, with extras such as `confidence`, `evidence`, `span` and `quantiles`.
+    raw: Map<str, std.json.Value>
+    /// True when the input was too long and was cut.
+    truncated: bool
+    usage: Usage
+    headers: Headers
+}
+
+@derive(std.Json)
+priv struct AnswerBody {
+    @std.Json(rename: "type") kind: str
+    noul: Option<f64>
+    choice: Option<str>
+    choices: Option<Vec<str>>
+    score: Option<f64>
+    probabilities: Option<Map<str, f64>>
+    @std.Json(rename: "box") bounds: Option<Bounds>
+    value: Option<std.json.Value>
+}
+
+const EXTRACTED: str = " text number date time datetime duration list estimate forecast "
+
+priv fn read_answer(json: str) -> Answer fails { Error } {
+    let body = parse<AnswerBody>(json)?
+    let probabilities = body.probabilities.clone() ?? Map.new<str, f64>()
+    match body.kind {
+        "noul" | "predicate" => .YesNo { probability: body.noul ?? fail .Decode },
+        "choice" => .Choice { key: body.choice.clone() ?? fail .Decode, probabilities },
+        "multi_choice" => .Choices { keys: body.choices.clone() ?? fail .Decode, probabilities },
+        "score" => .Score { score: body.score ?? fail .Decode, probabilities },
+        "box" => .Box { bounds: body.bounds ?? fail .Decode },
+        "refusal" => .Refusal,
+        _ => {
+            let base = body.kind.replace("multi_", "").replace("extract_", "")
+            if EXTRACTED.contains(" $base ") { .Extracted { kind: body.kind.clone(), value: body.value.clone() } }
+            else { .Unrecognized { kind: body.kind.clone() } }
+        }
+    }
+}
+
+@derive(std.Json, Copy)
+priv struct DecisionUsage { input_tokens: u64, output_tokens: u64, cost: Option<f64> }
+
+@derive(std.Json)
+priv struct DecisionBody {
+    id: Option<str>
+    model: str
+    answers: Map<str, std.json.Value>
+    truncated: Option<bool>
+    usage: DecisionUsage
+}
+
+priv fn read_decision(received: Received) -> Decision fails { Error } {
+    let body = parse<DecisionBody>(received.text)?
+    let answers = body.answers.clone().map_values({ move value => read_answer(std.json.encode(value))? })
+    let used = body.usage
+    Decision {
+        id: body.id.clone() ?? "", model: body.model.clone(), answers, raw: body.answers.clone(), truncated: body.truncated ?? false
+        usage: Usage {
+            prompt_tokens: used.input_tokens, completion_tokens: used.output_tokens
+            total_tokens: used.input_tokens + used.output_tokens, cost: used.cost
+        }
+        headers: received.headers.clone()
+    }
+}
+
+@derive(std.Json)
+priv struct DecisionPayload {
+    model: str
+    @std.Json(omit_empty, raw) state: str
+    @std.Json(omit_empty) questions: Map<str, std.json.Value> = Map.new<str, std.json.Value>()
+    @std.Json(omit_empty) fields: Map<str, std.json.Value> = Map.new<str, std.json.Value>()
+    @std.Json(omit_empty) assets: Map<str, Asset>
+    @std.Json(omit_empty) reference_date: str
+    @std.Json(omit_empty) provider: Option<Provider>
+}
+
+/// The alpha calls live next to the versioned API: ".../api/v1" becomes ".../api".
+priv fn alpha(c: Client) -> Client fails { Error } {
+    let base = c.base_url.clone()
+    if base.ends_with("/") { base = base[..base.len() - 1].clone() }
+    if !base.ends_with("/v1") { fail .InvalidConfig }
+    let other = c.clone()
+    other.base_url = base[..base.len() - 3].clone()
+    other
+}
+
+/// The model answers every question, or the whole call fails.
+pub fn Client.decide(c: Client, request: DecisionRequest) -> Decision needs { Transport, std.sys.Clock } fails { Error } {
+    let state = match request.state {
+        .Text { text } => if text.is_empty() { "" } else { std.json.encode(text) },
+        .Json { json } => { let _ = parse<std.json.Value>(json) ?? fail .InvalidConfig; json.clone() }
+    }
+    if request.model.trim().is_empty() || request.questions.len() == 0 { fail .InvalidConfig }
+    if state.is_empty() && request.assets.len() == 0 { fail .InvalidConfig }
+    let body = std.json.encode(DecisionPayload {
+        model: request.model.clone(), state, questions: request.questions.clone(), assets: request.assets.clone()
+        reference_date: request.reference_date.clone(), provider: request.provider.clone()
+    })
+    read_decision(match request.route {
+        .Decisions => send(c, "decisions", body)?,
+        .SystemOne => send(c, "systemone", body)?,
+        .Alpha => send(alpha(c)?, "alpha/decisions", body)?
+    })?
+}
+
+pub fn Client.extract(c: Client, request: ExtractionRequest) -> Decision needs { Transport, std.sys.Clock } fails { Error } {
+    if request.model.trim().is_empty() || request.fields.len() == 0 { fail .InvalidConfig }
+    if request.text.is_empty() && request.assets.len() == 0 { fail .InvalidConfig }
+    let body = std.json.encode(DecisionPayload {
+        model: request.model.clone(), state: if request.text.is_empty() { "" } else { std.json.encode(request.text) }
+        fields: request.fields.clone(), assets: request.assets.clone()
+        reference_date: request.reference_date.clone(), provider: request.provider.clone()
+    })
+    read_decision(send(alpha(c)?, "alpha/extractions", body)?)?
+}

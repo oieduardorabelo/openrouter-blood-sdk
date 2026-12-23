@@ -81,8 +81,17 @@ pub fn Client.get_purchase(c: Client, id: str) -> CreditPurchase needs { Transpo
 
 /// OpenRouter's guide to wallets and payments, in Markdown.
 pub fn Client.get_purchase_guide(c: Client) -> str needs { Transport, std.sys.Clock } fails { Error } {
+    markdown(c, "credits/purchases/setup")?
+}
+
+/// The same topic as a skill file for coding agents.
+pub fn Client.get_purchase_skill(c: Client) -> str needs { Transport, std.sys.Clock } fails { Error } {
+    markdown(c, "credits/purchases/SKILL.md")?
+}
+
+priv fn markdown(c: Client, path: str) -> str needs { Transport, std.sys.Clock } fails { Error } {
     let data = std.bytes.Bytes.new()
-    let _ = download(c, Call { path: "credits/purchases/setup", expect: .Bytes { kind: "text" } }) { part => data.push_bytes(part); true }?
+    let _ = download(c, Call { path: path.clone(), expect: .Bytes { kind: "text" } }) { part => data.push_bytes(part); true }?
     try { data.to_str()? } catch { std.Malformed { .. } => fail .Decode }
 }
 

@@ -18,19 +18,25 @@ pub struct FileList { data: Vec<FileInfo>, has_more: bool, cursor: Option<str> }
 @derive(std.Json, Copy)
 pub struct StorageUsage { used_bytes: u64, limit_bytes: Option<u64> }
 
-/// A line that starts each part. It must not appear in the file itself.
-priv fn boundary_for(bytes: [u8]) -> str {
+/// A line that starts each part. It must not appear in the file or in a field.
+priv fn boundary_for(fields: Vec<(str, str)>, bytes: [u8]) -> str {
+    let texts = [value.clone() for (_, value) in fields]
     let n: u64 = 0
     loop {
         let boundary = "openrouter-blood-$n"
-        if std.bytes.find(bytes, 0, bytes.len(), std.bytes.of_str(boundary)) >= bytes.len() { return boundary }
+        let used = std.bytes.find(bytes, 0, bytes.len(), std.bytes.of_str(boundary)) < bytes.len()
+        for text in texts { if text.contains(boundary) { used = true } }
+        if !used { return boundary }
         n = n + 1
     }
 }
 
-priv fn multipart(boundary: str, filename: str, bytes: [u8]) -> Vec<u8> {
+priv fn multipart(boundary: str, fields: Vec<(str, str)>, filename: str, bytes: [u8]) -> Vec<u8> {
     let name = filename.replace("\"", "%22").replace("\r", "%0D").replace("\n", "%0A")
     let body = std.bytes.Bytes.with_capacity(bytes.len() + 256)
+    for (field, value) in fields {
+        body.push_str("--$boundary\r\nContent-Disposition: form-data; name=\"$field\"\r\n\r\n$value\r\n")
+    }
     body.push_str("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"$name\"\r\n")
     body.push_str("Content-Type: application/octet-stream\r\n\r\n")
     body.push_bytes(bytes)
@@ -38,15 +44,19 @@ priv fn multipart(boundary: str, filename: str, bytes: [u8]) -> Vec<u8> {
     std.bytes.Bytes.into_vec(move body)
 }
 
+priv fn send_form(c: Client, path: str, fields: Vec<(str, str)>, filename: str, bytes: [u8]) -> Received
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let boundary = boundary_for(fields, bytes)
+    perform(c, Call {
+        method: .Post, path: path.clone(), body: multipart(boundary, fields, filename, bytes)
+        content_type: "multipart/form-data; boundary=$boundary"
+    })?
+}
+
 /// Up to 100 MB. OpenRouter detects the type from the contents. Raise `Client.timeout_ms` for large files.
 pub fn Client.upload_file(c: Client, filename: str, bytes: [u8]) -> FileInfo needs { Transport, std.sys.Clock } fails { Error } {
     if filename.is_empty() || bytes.is_empty() { fail .InvalidConfig }
-    let boundary = boundary_for(bytes)
-    let received = perform(c, Call {
-        method: .Post, path: "files", body: multipart(boundary, filename, bytes)
-        content_type: "multipart/form-data; boundary=$boundary"
-    })?
-    parse<FileInfo>(received.text)?
+    parse<FileInfo>(send_form(c, "files", [], filename, bytes)?.text)?
 }
 
 /// Pass "" as `cursor` for the first page.
@@ -78,12 +88,12 @@ pub fn Client.get_storage_usage(c: Client) -> StorageUsage needs { Transport, st
 
 test "upload bodies keep raw bytes and safe headers" {
     let bytes: Vec<u8> = [0, 255, 13, 10, 45, 45]
-    let body = multipart("b", "a\"\r\nX: y.txt", bytes)
-    let head = "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a%22%0D%0AX: y.txt\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+    let body = multipart("b", [("model", "m")], "a\"\r\nX: y.txt", bytes)
+    let head = "--b\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nm\r\n--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a%22%0D%0AX: y.txt\"\r\nContent-Type: application/octet-stream\r\n\r\n"
     let expected = std.bytes.Bytes.new()
     expected.push_str(head)
     expected.push_bytes(bytes)
     expected.push_str("\r\n--b--\r\n")
     assert body == std.bytes.Bytes.into_vec(move expected)
-    assert boundary_for(std.bytes.of_str("x openrouter-blood-0 y")) == "openrouter-blood-1"
+    assert boundary_for([("prompt", "openrouter-blood-1")], std.bytes.of_str("x openrouter-blood-0 y")) == "openrouter-blood-2"
 }

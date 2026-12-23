@@ -57,9 +57,9 @@ pub fn Image.bytes(image: Image) -> Vec<u8> fails { Error } {
 @derive(std.Json)
 pub struct Images { data: Vec<Image>, usage: Option<Usage>, headers: Headers = Headers {} }
 
-pub fn Client.generate_image(c: Client, request: ImageRequest) -> Images needs { Transport, std.sys.Clock } fails { Error } {
+priv fn image_payload(request: ImageRequest) -> str fails { Error } {
     if request.model.trim().is_empty() || request.prompt.is_empty() || request.n is .Some(0) { fail .InvalidConfig }
-    let received = send(c, "images", std.json.encode(ImagePayload {
+    std.json.encode(ImagePayload {
         model: request.model.clone()
         prompt: request.prompt.clone()
         input_references: image_parts(request.references)
@@ -72,7 +72,11 @@ pub fn Client.generate_image(c: Client, request: ImageRequest) -> Images needs {
         output_format: request.output_format.clone()
         seed: request.seed
         provider: request.provider.clone()
-    }))?
+    })
+}
+
+pub fn Client.generate_image(c: Client, request: ImageRequest) -> Images needs { Transport, std.sys.Clock } fails { Error } {
+    let received = send(c, "images", image_payload(request)?)?
     let images = parse<Images>(received.text)?
     images.headers = received.headers.clone()
     images
@@ -80,4 +84,57 @@ pub fn Client.generate_image(c: Client, request: ImageRequest) -> Images needs {
 
 pub fn Client.list_image_models(c: Client) -> MediaModels needs { Transport, std.sys.Clock } fails { Error } {
     fetch_media_models(c, "images/models")?
+}
+
+@derive(std.Json)
+pub struct ImageJob {
+    id: str
+    /// Raw status from OpenRouter. `state()` is easier to use.
+    status: str
+    error: Option<str>
+    generation_id: Option<str>
+    /// Links that work without a key until `expires_at`, in Unix seconds. Treat them as secrets.
+    urls: Option<Vec<str>>
+    expires_at: Option<u64>
+    usage: Option<Usage>
+}
+
+pub fn ImageJob.state(job: ImageJob) -> JobState { job_state(job.status) }
+
+/// Starts a job and returns at once. Poll it with `get_image_job`. It cannot run with zero data retention.
+/// Set a unique `idempotency_key` to make retries safe, or pass "".
+pub fn Client.create_image_job(c: Client, request: ImageRequest, idempotency_key: str) -> ImageJob
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let received = perform(c, Call {
+        method: .Post, path: "images/jobs", body: std.bytes.of_str(image_payload(request)?), idempotency_key: idempotency_key.clone()
+    })?
+    parse<ImageJob>(received.text)?
+}
+
+pub fn Client.get_image_job(c: Client, id: str) -> ImageJob needs { Transport, std.sys.Clock } fails { Error } {
+    parse<ImageJob>(send(c, "images/jobs/${segment(id)?}", "")?.text)?
+}
+
+/// `billable` is what costs money, such as "output_image". `unit` is "request", "image", "megapixel" or "token".
+@derive(std.Json)
+pub struct ImagePrice { billable: str, unit: str, cost_usd: f64, variant: Option<str> }
+
+/// One provider that serves an image model.
+@derive(std.Json)
+pub struct ImageEndpoint {
+    provider_name: str
+    provider_slug: str
+    provider_tag: Option<str>
+    supported_parameters: Map<str, ParameterRule>
+    pricing: Vec<ImagePrice>
+    supports_streaming: bool
+    /// Options you can pass to the provider as they are.
+    allowed_passthrough_parameters: Vec<str>
+}
+
+@derive(std.Json)
+priv struct ImageEndpoints { endpoints: Vec<ImageEndpoint> }
+
+pub fn Client.list_image_endpoints(c: Client, model: str) -> Vec<ImageEndpoint> needs { Transport, std.sys.Clock } fails { Error } {
+    parse<ImageEndpoints>(send(c, "images/models/${model_path(model)?}/endpoints", "")?.text)?.endpoints.clone()
 }

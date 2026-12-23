@@ -1,0 +1,58 @@
+namespace live
+
+/// Free models only.
+priv fn check_decisions(client: openrouter.Client, model: str) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let free = if model.is_empty() { "perplexity/pplx-decider-flash-v1.3:free" } else { model.clone() }
+    if !free.ends_with(":free") { fail .InvalidConfig }
+    let request = openrouter.DecisionRequest.about(free, "The checkout page is blank after I click Pay.")
+    request.yes_no("bug", "Is the customer reporting a defect?", openrouter.YesNo { yes: "Something is broken.", no: "It is a question." })?
+    for (name, route) in [("decisions", openrouter.DecisionRoute.Decisions), ("systemone", openrouter.DecisionRoute.SystemOne), ("alpha", openrouter.DecisionRoute.Alpha)] {
+        request.route = route
+        match (try client.decide(request)) {
+            .Ok(result) => {
+                let found = result.answers.get("bug") ?? fail .Decode
+                if !(found is .YesNo { probability } && probability > 0.5) { fail .Decode }
+                std.sys.Stdio.eprintln("$name passed, cost ${result.usage.cost ?? 0.0}")
+            },
+            .Err(e) => skip(name, e)?
+        }
+    }
+}
+
+/// Free reads, then a speech job and a form upload with free models.
+priv fn check_jobs(client: openrouter.Client) needs { openrouter.Transport, std.sys.Clock, std.sys.Stdio } fails { openrouter.Error } {
+    let images = client.list_image_models()?.data
+    let speech = client.list_speech_models()?.data
+    let heard = client.list_transcription_models()?.data
+    if images.is_empty() || speech.is_empty() || heard.is_empty() { fail .Decode }
+    for model in images { let _ = client.list_image_endpoints(model.id)? }
+    if client.get_speech_model(speech[0].id)?.endpoints.is_empty() { fail .Decode }
+    if client.get_transcription_model(heard[0].id)?.endpoints.is_empty() { fail .Decode }
+    if !client.get_purchase_skill()?.contains("credits") { fail .Decode }
+    std.sys.Stdio.eprintln("model details and purchase skill passed, ${images.len()} image models")
+
+    let request = openrouter.SpeechRequest { model: "fish-audio/s3-pro:free", input: "The third planet is Earth.", response_format: "mp3" }
+    match (try client.speak(request)) {
+        .Ok(spoken) => {
+            let result = client.transcribe(openrouter.TranscriptionRequest {
+                model: "fish-audio/transcribe-2-pro:free", audio: .File { filename: "speech.mp3", bytes: spoken.audio }
+            })?
+            if !std.text.ascii_lower_str(result.text).contains("earth") { fail .Decode }
+            std.sys.Stdio.eprintln("form transcription passed")
+        },
+        .Err(e) => skip("form transcription", e)?
+    }
+    match (try client.create_speech_job(request, "")) {
+        .Ok(first) => {
+            let job = first.clone()
+            for _ in 0..20 {
+                if !(job.state() is .Running) { break }
+                std.sys.Clock.sleep(std.time.millis(2000))
+                job = client.get_speech_job(job.id)?
+            }
+            if !(job.state() is .Completed) || job.url.is_none() { fail .Decode }
+            std.sys.Stdio.eprintln("speech job passed")
+        },
+        .Err(e) => skip("speech job", e)?
+    }
+}

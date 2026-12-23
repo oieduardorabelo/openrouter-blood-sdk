@@ -1,0 +1,149 @@
+// Written by tools/generate. Do not edit.
+namespace openrouter
+
+pub enum PresetStatus {
+    Active
+    Disabled
+    Archived
+    /// A value this SDK does not know.
+    Unrecognized { value: str }
+}
+
+pub fn PresetStatus.text(x: PresetStatus) -> str {
+    match x {
+        .Active => "active",
+        .Disabled => "disabled",
+        .Archived => "archived",
+        .Unrecognized { value } => value.clone()
+    }
+}
+
+pub fn PresetStatus.parse(text: str) -> PresetStatus {
+    match text {
+        "active" => .Active,
+        "disabled" => .Disabled,
+        "archived" => .Archived,
+        _ => .Unrecognized { value: text.clone() }
+    }
+}
+
+impl std.Json for PresetStatus {
+    fn to_json(x: PresetStatus, mut out: [u8], mut at: u64) { std.json.put(mut out, mut at, std.json.encode(x.text())) }
+    fn from_json(bytes: [u8], mut at: u64) -> PresetStatus fails { std.json.Bad } { PresetStatus.parse(json_text(bytes, mut at, 0)?) }
+    fn from_json_at(bytes: [u8], mut at: u64, depth: u64) -> PresetStatus fails { std.json.Bad } { PresetStatus.parse(json_text(bytes, mut at, depth)?) }
+    fn absent() -> PresetStatus fails { std.json.Bad } { PresetStatus.parse(json_missing()?) }
+}
+
+@derive(std.Json)
+pub struct Preset {
+    created_at: str
+    creator_user_id: Option<str>
+    description: Option<str>
+    designated_version_id: Option<str>
+    id: str
+    name: str
+    slug: str
+    status: PresetStatus
+    status_updated_at: Option<str>
+    updated_at: str
+    workspace_id: Option<str>
+}
+
+@derive(std.Json)
+pub struct ListPresetsResponse {
+    data: Vec<Preset>
+    total_count: i64
+}
+
+/// Lists all presets for the authenticated user, ordered by most recently updated first.
+pub fn Client.list_presets(c: Client, filters: WorkspacePageFilters) -> ListPresetsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "presets"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListPresetsResponse>(received.text)?
+}
+
+@derive(std.Json)
+pub struct PresetDesignatedVersion {
+    config: std.json.Value
+    created_at: str
+    creator_id: str
+    id: str
+    preset_id: str
+    system_prompt: Option<str>
+    updated_at: str
+    version: i64
+}
+
+@derive(std.Json)
+pub struct PresetWithDesignatedVersion {
+    created_at: str
+    creator_user_id: Option<str>
+    description: Option<str>
+    designated_version_id: Option<str>
+    id: str
+    name: str
+    slug: str
+    status: PresetStatus
+    status_updated_at: Option<str>
+    updated_at: str
+    workspace_id: Option<str>
+    designated_version: Option<PresetDesignatedVersion>
+}
+
+/// Archives a preset: it no longer resolves for inference and is hidden from get and list.
+pub fn Client.delete_preset(c: Client, slug: str, filters: WorkspaceFilter) -> PresetWithDesignatedVersion
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "presets/${segment(slug)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Delete, path })?
+    parse<Data<PresetWithDesignatedVersion>>(received.text)?.data.clone()
+}
+
+/// Retrieves a preset by its slug with its currently designated version inline.
+pub fn Client.get_preset(c: Client, slug: str, filters: WorkspaceFilter) -> PresetWithDesignatedVersion
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "presets/${segment(slug)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<PresetWithDesignatedVersion>>(received.text)?.data.clone()
+}
+
+/// Re-activates an archived preset so it resolves for inference again.
+/// Never retried.
+pub fn Client.restore_preset(c: Client, slug: str, filters: WorkspaceFilter) -> PresetWithDesignatedVersion
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "presets/${segment(slug)?}/restore"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(without_retries(c), Call { method: .Post, path })?
+    parse<Data<PresetWithDesignatedVersion>>(received.text)?.data.clone()
+}
+
+@derive(std.Json)
+pub struct ListPresetVersionsResponse {
+    data: Vec<Option<PresetDesignatedVersion>>
+    total_count: i64
+}
+
+/// Lists all versions of a preset, ordered by version number ascending (oldest first).
+pub fn Client.list_preset_versions(c: Client, slug: str, filters: WorkspacePageFilters) -> ListPresetVersionsResponse
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "presets/${segment(slug)?}/versions"
+    if filters.offset is .Some(value) { param(mut path, "offset", "${value}") }
+    if filters.limit is .Some(value) { param(mut path, "limit", "${value}") }
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<ListPresetVersionsResponse>(received.text)?
+}
+
+/// Retrieves a specific version of a preset by its slug and version number.
+pub fn Client.get_preset_version(c: Client, slug: str, version: str, filters: WorkspaceFilter) -> Option<PresetDesignatedVersion>
+    needs { Transport, std.sys.Clock } fails { Error } {
+    let path = "presets/${segment(slug)?}/versions/${segment(version)?}"
+    param(mut path, "workspace_id", filters.workspace_id)
+    let received = perform(c, Call { method: .Get, path })?
+    parse<Data<Option<PresetDesignatedVersion>>>(received.text)?.data.clone()
+}

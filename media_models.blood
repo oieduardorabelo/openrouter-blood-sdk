@@ -51,6 +51,26 @@ priv fn fetch_media_models(c: Client, path: str) -> MediaModels needs { Transpor
     models
 }
 
+/// One provider that serves a speech or transcription model.
+@derive(std.Json)
+pub struct MediaEndpoint {
+    provider_name: str
+    provider_slug: str
+    output_modalities: Vec<MediaOutput>
+    /// JSON, because each kind of input has its own limits.
+    input_modalities: Vec<std.json.Value>
+}
+
+pub struct MediaModelDetails { model: MediaModel, endpoints: Vec<MediaEndpoint> }
+
+@derive(std.Json)
+priv struct MediaEndpoints { endpoints: Vec<MediaEndpoint> }
+
+priv fn fetch_media_details(c: Client, path: str) -> MediaModelDetails needs { Transport, std.sys.Clock } fails { Error } {
+    let text = send(c, path, "")?.text
+    MediaModelDetails { model: parse<MediaModel>(text)?, endpoints: parse<MediaEndpoints>(text)?.endpoints.clone() }
+}
+
 test "media model options" {
     let models = std.json.decode<MediaModels>(r#"{"data":[{"id":"a/b","name":"B","supported_parameters":{"n":{"type":"range"}},"endpoints":"/x","output_modalities":[{"type":"video","supported_parameters":{"size":{"type":"enum","values":["1x1"],"default":"1x1"},"duration":{"type":"enum","values":[4,8]},"speed":{"type":"number","min":0.5,"max":2},"seed":{"type":"boolean"}}}],"pricing_skus":{"duration_seconds":"0.1"}},{"id":"c","name":"C","output_modalities":[{"type":"speech"}]}]}"#)?
     let model = models.data[0]

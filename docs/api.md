@@ -22,7 +22,7 @@ Every call takes a `Client` and fails with `openrouter.Error`. Retries, timeouts
 
 ## Buy credits
 
-This spends real money. It needs a management key with billing access and a wallet that signs payments. The SDK does not sign or pay. Read `client.get_purchase_guide()?` for wallets, fees and recovery.
+This spends real money. It needs a management key with billing access and a wallet that signs payments. The SDK does not sign or pay. Read `client.get_purchase_guide()?` for wallets, fees and recovery. `get_purchase_skill` has the same topic as a skill file for coding agents.
 
 1. Call `buy_credits` without a payment. It returns `Quote` with the ways to pay. Nothing is charged.
 2. Pay one challenge with your wallet, which gives a signed credential.
@@ -73,3 +73,22 @@ let best = ranked.results[0].index
 ```
 
 Results are ordered by score. `index` is the position in `documents`. Only text documents work for now.
+
+## Decisions
+
+Some models answer typed questions instead of writing text. They return a yes or no, a choice or a score, with probabilities.
+
+```blood
+let request = openrouter.DecisionRequest.about("perplexity/pplx-decider-flash-v1.3:free", "The page is blank after I click Pay.")
+request.yes_no("bug", "Is the customer reporting a defect?", openrouter.YesNo { yes: "Something is broken.", no: "It is a question." })?
+request.score("urgency", "How urgent is this?", ["Can wait", "This week", "Now"])?
+let result = client.decide(request)?
+if result.answers.get("bug")? is .YesNo { probability } && probability > 0.5 { std.sys.Stdio.eprintln("bug") }
+```
+
+- `choice` picks one key from a map. `question` takes any other type as JSON, such as `extract_number`.
+- `Extracted` has a `value`, or `None` when the model found no answer. `raw` has each answer as JSON with every extra field.
+- Use `asset` to add an image or PDF. For a list of parts as input, set `state` to `.Json { json }`.
+- `route` selects the address: `Decisions` by default, `SystemOne`, or the older `Alpha`.
+
+`client.extract(request)?` reads typed values with an extraction model. Add them to an `ExtractionRequest` with `field(key, "date", "")` or `field_json`. It is alpha, so its shape may change. It was only tested against a fake.

@@ -1,0 +1,166 @@
+namespace http_tests
+
+const DECIDED: str = r#"{"id":"g","model":"m","answers":{"bug":{"type":"noul","noul":0.96},"team":{"type":"choice","choice":"pay","probabilities":{"pay":0.84}},"tags":{"type":"multi_choice","choices":["a","b"]},"urgency":{"type":"score","score":1.99},"where":{"type":"box","box":{"top":1,"left":2,"bottom":3,"right":4}},"no":{"type":"refusal"},"total":{"type":"extract_number","value":1080},"due":{"type":"date","value":null},"names":{"type":"multi_extract_text","value":["x"],"spans":[[1,2]]},"new":{"type":"dance"}},"truncated":true,"usage":{"input_tokens":476,"output_tokens":70,"cost":0.00002}}"#
+
+/// Compares the whole request and its content type.
+priv layer Form(expected: str, kind: str, body: str): openrouter.Transport {
+    fn send(request: openrouter.Request, receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        let got = "${request.method.name()} ${request.url.replace(API, "")} ${std.text.from_utf8_lossy(request.body)}"
+        if got != expected { fail .Failed(got) }
+        if (request.headers.get("Content-Type") ?? "") != kind { fail .Failed("content type") }
+        let head = json_head(200)
+        let _ = receive(head, std.bytes.of_str(body))
+        head
+    }
+}
+
+/// Fails with the URL the SDK called.
+priv layer Refuse(): openrouter.Transport {
+    fn send(request: openrouter.Request, _receive: (openrouter.Head, [u8]) -> bool) -> openrouter.Head fails { openrouter.Error } {
+        fail .Failed(request.url.clone())
+    }
+}
+
+test "decide" {
+    let c = openrouter.Client {}
+    let request = openrouter.DecisionRequest.about("m", "Blank page")
+    request.yes_no("bug", "A defect?", openrouter.YesNo { yes: "Broken", no: "A question" })?
+    request.score("urgency", "How urgent?", ["Later", "Now"])?
+    let options = Map.new<str, str>()
+    let _ = options.insert("pay", "Payments")
+    request.choice("team", "Who?", options)?
+    request.question("total", r#"{"type":"extract_number"}"#)?
+    request.asset("page", [0, 255], "png")
+    let sent = r#"{"model":"m","state":"Blank page","questions":{"bug":{"type":"noul","instructions":"A defect?","criteria":{"true":"Broken","false":"A question"}},"urgency":{"type":"score","instructions":"How urgent?","criteria":["Later","Now"]},"team":{"type":"choice","instructions":"Who?","criteria":{"pay":"Payments"}},"total":{"type":"extract_number"}},"assets":{"page":{"data_base64":"AP8=","format":"png"}}}"#
+    provide { std.sys.Clock.Test, Canned("POST decisions $sent", DECIDED) } {
+        let result = c.decide(request)?
+        assert result.answers.get("bug")? is .YesNo { probability } && probability == 0.96
+        assert result.answers.get("team")? is .Choice { key, probabilities } && key == "pay" && probabilities.get("pay")? == 0.84
+        assert result.answers.get("tags")? is .Choices { keys, .. } && keys == ["a", "b"]
+        assert result.answers.get("urgency")? is .Score { score, .. } && score == 1.99
+        assert result.answers.get("where")? is .Box { bounds } && bounds.right == 4.0
+        assert result.answers.get("no")? is .Refusal
+        assert result.answers.get("total")? is .Extracted { value: .Some(value), .. } && std.json.encode(value) == "1080"
+        assert result.answers.get("due")? is .Extracted { value: .None, .. }
+        assert result.answers.get("names")? is .Extracted { kind, .. } && kind == "multi_extract_text"
+        assert result.answers.get("new")? is .Unrecognized { kind } && kind == "dance"
+        assert std.json.encode(result.raw.get("names")?).contains("spans")
+        assert result.truncated && result.usage.total_tokens == 546
+    }
+    // A known type without its value is a broken reply.
+    provide { std.sys.Clock.Test, Canned("POST decisions $sent", r#"{"model":"m","answers":{"bug":{"type":"noul"}},"usage":{"input_tokens":1,"output_tokens":0}}"#) } {
+        assert (try c.decide(request)) is .Err(.Decode)
+    }
+}
+
+test "decision routes and bad requests" {
+    let c = openrouter.Client {}
+    let request = openrouter.DecisionRequest { model: "m", state: .Json { json: r#"{"a":1}"# } }
+    provide { std.sys.Clock.Test, Refuse } {
+        assert (try c.decide(request)) is .Err(.InvalidConfig)
+        request.question("q", r#"{"type":"box","instructions":"Cat"}"#)?
+        for (route, url) in [(openrouter.DecisionRoute.Decisions, "v1/decisions"), (openrouter.DecisionRoute.SystemOne, "v1/systemone"), (openrouter.DecisionRoute.Alpha, "alpha/decisions")] {
+            request.route = route
+            assert (try c.decide(request)) is .Err(.Failed { message }) && message == "https://openrouter.ai/api/$url"
+        }
+        for base in ["https://proxy.test/api/v1/", "https://proxy.test/api/v1"] {
+            let other = openrouter.Client { base_url: base.clone() }
+            assert (try other.decide(request)) is .Err(.Failed { message }) && message == "https://proxy.test/api/alpha/decisions"
+        }
+        assert (try (openrouter.Client { base_url: "https://proxy.test" }).decide(request)) is .Err(.InvalidConfig)
+        assert (try request.question("q", "[1]")) is .Err(.InvalidConfig)
+        request.state = .Json { json: "{" }
+        assert (try c.decide(request)) is .Err(.InvalidConfig)
+        request.state = .Text { text: "" }
+        assert (try c.decide(request)) is .Err(.InvalidConfig)
+        assert (try c.extract(openrouter.ExtractionRequest { model: "m", text: "t" })) is .Err(.InvalidConfig)
+    }
+}
+
+test "extract" {
+    let c = openrouter.Client {}
+    let request = openrouter.ExtractionRequest { model: "m", text: "Due in 3 days", reference_date: "2026-10-28" }
+    request.field("due", "date", "")?
+    request.field_json("who", r#"{"type":"list","items":"text"}"#)?
+    let sent = r#"{"model":"m","state":"Due in 3 days","fields":{"due":{"type":"date"},"who":{"type":"list","items":"text"}},"reference_date":"2026-10-28"}"#
+    provide { std.sys.Clock.Test, Canned("POST https://openrouter.ai/api/alpha/extractions $sent", DECIDED) } {
+        assert c.extract(request)?.answers.get("due")? is .Extracted { value: .None, .. }
+    }
+}
+
+test "image and speech jobs" {
+    let c = openrouter.Client {}
+    let image = openrouter.ImageRequest { model: "m", prompt: "A cat" }
+    provide { std.sys.Clock.Test, Canned(r#"POST images/jobs {"model":"m","prompt":"A cat"}"#, r#"{"id":"j","polling_url":"/x","status":"pending"}"#) } {
+        let job = c.create_image_job(image, "")?
+        assert job.state() == .Running && job.urls.is_none()
+        assert (try c.create_image_job(openrouter.ImageRequest { model: "", prompt: "x" }, "")) is .Err(.InvalidConfig)
+    }
+    provide { std.sys.Clock.Test, Keyed("k") } {
+        assert (try c.create_image_job(image, "k")) is .Err(.Failed { message }) && message == "key sent"
+        assert (try c.create_speech_job(openrouter.SpeechRequest { model: "m", input: "Hi" }, "k")) is .Err(.Failed { message }) && message == "key sent"
+    }
+    provide { std.sys.Clock.Test, Canned("GET images/jobs/a%2Fb", r#"{"id":"j","polling_url":"/x","status":"completed","urls":["https://x"],"expires_at":9,"usage":{"prompt_tokens":1,"completion_tokens":2,"total_tokens":3,"cost":0.1}}"#) } {
+        let job = c.get_image_job("a/b")?
+        assert job.state() == .Completed && job.urls == .Some(["https://x"]) && job.expires_at == .Some(9)
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST audio/speech/jobs {"model":"m","input":"Hi"}"#, r#"{"id":"j","generation_id":"g","polling_url":"/x","status":"in_progress"}"#) } {
+        assert c.create_speech_job(openrouter.SpeechRequest { model: "m", input: "Hi" }, "")?.state() == .Running
+    }
+    provide { std.sys.Clock.Test, Canned("GET audio/speech/jobs/j", r#"{"id":"j","generation_id":"g","polling_url":"/x","status":"failed","error":"No","usage":{"cost":null,"input_characters":2}}"#) } {
+        let job = c.get_speech_job("j")?
+        assert job.state() == .Failed && job.error == .Some("No")
+    }
+}
+
+test "media model details" {
+    let c = openrouter.Client {}
+    let reply = r#"{"id":"a/b","name":"B","created":1,"description":"","input_modalities":[{"type":"text"}],"output_modalities":[{"type":"speech","supported_parameters":{"voice":{"type":"enum","values":["v"]}}}],"endpoints":[{"provider_name":"P","provider_slug":"p","input_modalities":[{"type":"text","max_characters":9}],"output_modalities":[{"type":"speech"}]}]}"#
+    provide { std.sys.Clock.Test, Canned("GET audio/speech/models/a/b", reply) } {
+        let details = c.get_speech_model("a/b")?
+        assert details.model.options("voice") == ["v"] && details.endpoints[0].provider_slug == "p"
+    }
+    provide { std.sys.Clock.Test, Canned("GET audio/transcriptions/models/a/b", reply) } { assert c.get_transcription_model("a/b")?.endpoints.len() == 1 }
+    provide { std.sys.Clock.Test, Canned("GET images/models/a/b/endpoints", r#"{"id":"a/b","endpoints":[{"provider_name":"P","provider_slug":"p","provider_tag":null,"supported_parameters":{"n":{"type":"range","min":1,"max":4}},"pricing":[{"billable":"output_image","unit":"image","cost_usd":0.04}],"supports_streaming":false,"allowed_passthrough_parameters":[]}]}"#) } {
+        let endpoints = c.list_image_endpoints("a/b")?
+        assert endpoints[0].pricing[0].cost_usd == 0.04 && endpoints[0].supported_parameters.get("n")?.max == .Some(4.0)
+    }
+}
+
+test "transcribe a file as a form" {
+    let c = openrouter.Client {}
+    let request = openrouter.TranscriptionRequest { model: "m", audio: .File { filename: "a.wav", bytes: [104, 105] }, prompt: "openrouter-blood-0", diarize: .Some(true) }
+    let b = "--openrouter-blood-1\r\nContent-Disposition: form-data; name="
+    let sent = "POST audio/transcriptions $b\"model\"\r\n\r\nm\r\n$b\"prompt\"\r\n\r\nopenrouter-blood-0\r\n$b\"diarize\"\r\n\r\ntrue\r\n$b\"file\"; filename=\"a.wav\"\r\nContent-Type: application/octet-stream\r\n\r\nhi\r\n--openrouter-blood-1--\r\n"
+    provide { std.sys.Clock.Test, Form(sent, "multipart/form-data; boundary=openrouter-blood-1", r#"{"text":"Hi"}"#) } {
+        assert c.transcribe(request)?.text == "Hi"
+        request.audio = .File { filename: "", bytes: [1] }
+        assert (try c.transcribe(request)) is .Err(.InvalidConfig)
+    }
+}
+
+test "exchange a workload token" {
+    let c = openrouter.Client {}
+    let sent = "POST oauth/token grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Atoken-exchange&subject_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Ajwt&requested_token_type=urn%3Aietf%3Aparams%3Aoauth%3Atoken-type%3Aaccess_token&subject_token=a.b%2Bc%26d&scope=inference"
+    provide { std.sys.Clock.Test, Form(sent, "application/x-www-form-urlencoded", r#"{"access_token":"t","expires_in":900,"issued_token_type":"x","scope":"inference","token_type":"Bearer"}"#) } {
+        let token = c.create_oauth_token(openrouter.WorkloadToken { subject_token: "a.b+c&d", scope: "inference" })?
+        assert token.access_token == "t" && token.expires_in == 900
+        assert (try c.create_oauth_token(openrouter.WorkloadToken { subject_token: "" })) is .Err(.InvalidConfig)
+    }
+}
+
+test "save presets" {
+    let c = openrouter.Client {}
+    let reply = r#"{"data":{"id":"p","slug":"s","name":"S","status":"active","description":null,"creator_user_id":null,"designated_version_id":"v","status_updated_at":null,"workspace_id":null,"created_at":"","updated_at":"","designated_version":{"config":{"model":"m"},"created_at":"","creator_id":"u","id":"v","preset_id":"p","system_prompt":null,"updated_at":"","version":2}}}"#
+    provide { std.sys.Clock.Test, Canned(r#"POST presets/a%2Fb/chat/completions?workspace_id=w {"model":"m","messages":[{"role":"user","content":"Hi"}],"stream":false}"#, reply) } {
+        let saved = c.save_preset_from_chat("a/b", openrouter.Chat.prompt("m", "Hi"), "w")?
+        assert saved.status is .Active && saved.designated_version is .Some(version) && version.version == 2
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST presets/s/responses {"model":"m","input":[{"role":"user","content":"Hi"}],"stream":false}"#, reply) } {
+        assert c.save_preset_from_response("s", openrouter.ResponseRequest.prompt("m", "Hi"), "")?.id == "p"
+    }
+    provide { std.sys.Clock.Test, Canned(r#"POST presets/s/messages {"model":"m","messages":[]}"#, reply) } {
+        assert c.save_preset_from_messages("s", r#"{"model":"m","messages":[]}"#, "")?.id == "p"
+        assert (try c.save_preset_from_messages("s", "[]", "")) is .Err(.InvalidConfig)
+    }
+}

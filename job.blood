@@ -1,6 +1,6 @@
 namespace openrouter
 
-/// Videos, batches and credit purchases run in the background. Poll until the state is no longer `Running`.
+/// Images, speech, videos, batches and credit purchases run in the background. Poll until the state is no longer `Running`.
 @derive(Copy, std.Eq)
 pub enum JobState {
     Running

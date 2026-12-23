@@ -50,7 +50,7 @@ See the [example package](examples/chat/package.blood) for a workspace dependenc
 | `client.chat(chat)?` | `Chat` with a model and a list of text messages | `Completion` with choices, optional text, reasoning, finish reasons and usage |
 | `client.stream(chat) { chunk => true }?` | Same chat plus a callback | Calls the callback for each JSON event, including usage-only events. Returns the response `Headers` |
 
-See [other endpoints](docs/api.md) for models, providers, credits, generations, embeddings and rerank. See the [Responses API](docs/responses.md) guide. See [management calls](docs/management.md) for API keys, workspaces, guardrails, analytics and more. See [media, files and batches](docs/media.md) for images, speech, transcription, video, uploads and batches.
+See [other endpoints](docs/api.md) for models, providers, credits, generations, embeddings, rerank and decisions. See the [Responses API](docs/responses.md) guide. See [management calls](docs/management.md) for API keys, workspaces, guardrails, analytics and more. See [media, files and batches](docs/media.md) for images, speech, transcription, video, uploads and batches.
 
 Set `limit` and `offset` to `.None` to omit pagination, for example with category filters. Defaults are 500 and 0. Set `Client.title`, `Client.referer` and `Chat.metadata` for optional OpenRouter headers.
 

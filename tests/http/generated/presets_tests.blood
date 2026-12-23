@@ -1,0 +1,50 @@
+// Written by tools/generate. Do not edit.
+namespace http_tests
+
+test "list_presets" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET presets?offset=7&limit=7&workspace_id=a%2Fb%20c", "", false, "{\"data\":[{\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_user_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"description\":null,\"designated_version_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"id\":\"650e8400-e29b-41d4-a716-446655440001\",\"name\":\"my-preset\",\"slug\":\"my-preset\",\"status\":\"active\",\"status_updated_at\":null,\"updated_at\":\"2026-04-20T10:00:00Z\",\"workspace_id\":\"750e8400-e29b-41d4-a716-446655440002\"}],\"total_count\":1}") } {
+        let reply = c.list_presets(openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_user_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"description\":null,\"designated_version_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"id\":\"650e8400-e29b-41d4-a716-446655440001\",\"name\":\"my-preset\",\"slug\":\"my-preset\",\"status\":\"active\",\"status_updated_at\":null,\"updated_at\":\"2026-04-20T10:00:00Z\",\"workspace_id\":\"750e8400-e29b-41d4-a716-446655440002\"}],\"total_count\":1}", false)
+    }
+}
+
+test "delete_preset" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("DELETE presets/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":{\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_user_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"description\":null,\"designated_version_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"id\":\"650e8400-e29b-41d4-a716-446655440001\",\"name\":\"my-preset\",\"slug\":\"my-preset\",\"status\":\"active\",\"status_updated_at\":null,\"updated_at\":\"2026-04-20T10:00:00Z\",\"workspace_id\":\"750e8400-e29b-41d4-a716-446655440002\",\"designated_version\":{\"config\":{\"model\":\"openai/gpt-4o\",\"temperature\":0.7},\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"preset_id\":\"650e8400-e29b-41d4-a716-446655440001\",\"system_prompt\":\"You are a helpful assistant.\",\"updated_at\":\"2026-04-20T10:00:00Z\",\"version\":1}}}") } {
+        let reply = c.delete_preset("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_user_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"description\":null,\"designated_version_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"id\":\"650e8400-e29b-41d4-a716-446655440001\",\"name\":\"my-preset\",\"slug\":\"my-preset\",\"status\":\"active\",\"status_updated_at\":null,\"updated_at\":\"2026-04-20T10:00:00Z\",\"workspace_id\":\"750e8400-e29b-41d4-a716-446655440002\",\"designated_version\":{\"config\":{\"model\":\"openai/gpt-4o\",\"temperature\":0.7},\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"preset_id\":\"650e8400-e29b-41d4-a716-446655440001\",\"system_prompt\":\"You are a helpful assistant.\",\"updated_at\":\"2026-04-20T10:00:00Z\",\"version\":1}}", false)
+    }
+}
+
+test "get_preset" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET presets/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":{\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_user_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"description\":null,\"designated_version_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"id\":\"650e8400-e29b-41d4-a716-446655440001\",\"name\":\"my-preset\",\"slug\":\"my-preset\",\"status\":\"active\",\"status_updated_at\":null,\"updated_at\":\"2026-04-20T10:00:00Z\",\"workspace_id\":\"750e8400-e29b-41d4-a716-446655440002\",\"designated_version\":{\"config\":{\"model\":\"openai/gpt-4o\",\"temperature\":0.7},\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"preset_id\":\"650e8400-e29b-41d4-a716-446655440001\",\"system_prompt\":\"You are a helpful assistant.\",\"updated_at\":\"2026-04-20T10:00:00Z\",\"version\":1}}}") } {
+        let reply = c.get_preset("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_user_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"description\":null,\"designated_version_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"id\":\"650e8400-e29b-41d4-a716-446655440001\",\"name\":\"my-preset\",\"slug\":\"my-preset\",\"status\":\"active\",\"status_updated_at\":null,\"updated_at\":\"2026-04-20T10:00:00Z\",\"workspace_id\":\"750e8400-e29b-41d4-a716-446655440002\",\"designated_version\":{\"config\":{\"model\":\"openai/gpt-4o\",\"temperature\":0.7},\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"preset_id\":\"650e8400-e29b-41d4-a716-446655440001\",\"system_prompt\":\"You are a helpful assistant.\",\"updated_at\":\"2026-04-20T10:00:00Z\",\"version\":1}}", false)
+    }
+}
+
+test "restore_preset" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("POST presets/a%2Fb%20c/restore?workspace_id=a%2Fb%20c", "", false, "{\"data\":{\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_user_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"description\":null,\"designated_version_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"id\":\"650e8400-e29b-41d4-a716-446655440001\",\"name\":\"my-preset\",\"slug\":\"my-preset\",\"status\":\"active\",\"status_updated_at\":null,\"updated_at\":\"2026-04-20T10:00:00Z\",\"workspace_id\":\"750e8400-e29b-41d4-a716-446655440002\",\"designated_version\":{\"config\":{\"model\":\"openai/gpt-4o\",\"temperature\":0.7},\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"preset_id\":\"650e8400-e29b-41d4-a716-446655440001\",\"system_prompt\":\"You are a helpful assistant.\",\"updated_at\":\"2026-04-20T10:00:00Z\",\"version\":1}}}") } {
+        let reply = c.restore_preset("a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_user_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"description\":null,\"designated_version_id\":\"550e8400-e29b-41d4-a716-446655440000\",\"id\":\"650e8400-e29b-41d4-a716-446655440001\",\"name\":\"my-preset\",\"slug\":\"my-preset\",\"status\":\"active\",\"status_updated_at\":null,\"updated_at\":\"2026-04-20T10:00:00Z\",\"workspace_id\":\"750e8400-e29b-41d4-a716-446655440002\",\"designated_version\":{\"config\":{\"model\":\"openai/gpt-4o\",\"temperature\":0.7},\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"preset_id\":\"650e8400-e29b-41d4-a716-446655440001\",\"system_prompt\":\"You are a helpful assistant.\",\"updated_at\":\"2026-04-20T10:00:00Z\",\"version\":1}}", false)
+    }
+}
+
+test "list_preset_versions" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET presets/a%2Fb%20c/versions?offset=7&limit=7&workspace_id=a%2Fb%20c", "", false, "{\"data\":[{\"config\":{\"model\":\"openai/gpt-4o\",\"temperature\":0.7},\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"preset_id\":\"650e8400-e29b-41d4-a716-446655440001\",\"system_prompt\":\"You are a helpful assistant.\",\"updated_at\":\"2026-04-20T10:00:00Z\",\"version\":1}],\"total_count\":1}") } {
+        let reply = c.list_preset_versions("a/b c", openrouter.WorkspacePageFilters { offset: .Some(7), limit: .Some(7), workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"data\":[{\"config\":{\"model\":\"openai/gpt-4o\",\"temperature\":0.7},\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"preset_id\":\"650e8400-e29b-41d4-a716-446655440001\",\"system_prompt\":\"You are a helpful assistant.\",\"updated_at\":\"2026-04-20T10:00:00Z\",\"version\":1}],\"total_count\":1}", false)
+    }
+}
+
+test "get_preset_version" {
+    let c = openrouter.Client {}
+    provide { std.sys.Clock.Test, Checked("GET presets/a%2Fb%20c/versions/a%2Fb%20c?workspace_id=a%2Fb%20c", "", false, "{\"data\":{\"config\":{\"model\":\"openai/gpt-4o\",\"temperature\":0.7},\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"preset_id\":\"650e8400-e29b-41d4-a716-446655440001\",\"system_prompt\":\"You are a helpful assistant.\",\"updated_at\":\"2026-04-20T10:00:00Z\",\"version\":1}}") } {
+        let reply = c.get_preset_version("a/b c", "a/b c", openrouter.WorkspaceFilter { workspace_id: "a/b c" })?
+        assert same_json(std.json.encode(reply), "{\"config\":{\"model\":\"openai/gpt-4o\",\"temperature\":0.7},\"created_at\":\"2026-04-20T10:00:00Z\",\"creator_id\":\"user_2dHFtVWx2n56w6HkM0000000000\",\"id\":\"550e8400-e29b-41d4-a716-446655440000\",\"preset_id\":\"650e8400-e29b-41d4-a716-446655440001\",\"system_prompt\":\"You are a helpful assistant.\",\"updated_at\":\"2026-04-20T10:00:00Z\",\"version\":1}", false)
+    }
+}
