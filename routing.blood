@@ -9,7 +9,17 @@ pub struct Reasoning {
 }
 
 @derive(std.Json)
+pub struct MaxPrice {
+    @std.Json(omit_empty) prompt: str = ""
+    @std.Json(omit_empty) completion: str = ""
+    @std.Json(omit_empty) request: str = ""
+    @std.Json(omit_empty) image: str = ""
+    @std.Json(omit_empty) audio: str = ""
+}
+
+@derive(std.Json)
 pub struct Provider {
+    @std.Json(omit_empty) max_price: Option<MaxPrice> = .None
     @std.Json(omit_empty) order: Vec<str> = []
     @std.Json(omit_empty) only: Vec<str> = []
     @std.Json(omit_empty) ignore: Vec<str> = []

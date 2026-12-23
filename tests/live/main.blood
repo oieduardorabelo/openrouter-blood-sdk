@@ -1,0 +1,77 @@
+namespace live
+
+@derive(std.Json)
+priv struct Planet { name: str }
+
+priv fn schema() -> str {
+    "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"}},\"required\":[\"name\"],\"additionalProperties\":false}"
+}
+
+pub fn main() fails { openrouter.Error, dotenv.Error } {
+    provide { std.sys.Host, openrouter.Http } {
+        let .Some(key) = dotenv.var("OPENROUTER_API_KEY")? else { fail openrouter.Error.InvalidConfig }
+        let client = openrouter.Client { key }
+        let mode = std.sys.Env.arg(0) ?? "schema"
+        let default_model = if mode == "image" { "openrouter/free" } else { "liquid/lfm-3-1.7b:free" }
+        let model = std.sys.Env.arg(1) ?? default_model
+        let allowed: Vec<str> = ["openrouter/free", "liquid/lfm-3-1.7b:free", "prime-intellect/intellect-4:free",
+            "nvidia/nemotron-3.5-super-vl:free", "particle-ai/particle-1:free",
+            "google/gemma-4-26b-a4b-it:free", "google/gemma-4-31b-it:free",
+            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"]
+        if !allowed.contains(model) { fail openrouter.Error.InvalidConfig }
+        let chat = openrouter.Chat.new(model)
+        chat.max_tokens = .Some(512)
+        chat.provider = .Some(openrouter.Provider {
+            allow_fallbacks: .Some(model == "openrouter/free")
+            max_price: .Some(openrouter.MaxPrice { prompt: "0", completion: "0", image: "0", request: "0" })
+        })
+        let totals = openrouter.UsageTotals {}
+        if mode == "stream" {
+            chat.user("Say hello.")
+            chat.reasoning = .Some(openrouter.Reasoning { exclude: .Some(true) })
+            let text = ""
+            let usage = try { client.stream_usage(chat) { chunk =>
+                for choice in chunk.choices {
+                    if choice.delta.content is .Some(s) { text.push(s) }
+                }
+                true
+            }? } catch {
+                openrouter.Error.Api { status, .. } => fail openrouter.Error.Api { status, body: "hidden" }
+                _ => ?
+            }
+            if text.is_empty() || usage.is_none() { fail openrouter.Error.Decode }
+            totals.record(usage)
+        } else {
+            if mode == "tools" {
+                chat.user("Call lookup with name set to Earth.")
+                chat.tool("lookup", "Look up a planet by name", schema())
+                chat.tool_choice = .Some("required")
+            } else if mode == "image" {
+                chat.user_parts([
+                    .Text("Describe this solid color in one word."),
+                    .Image(openrouter.MediaURL { url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" })
+                ])
+            } else if mode == "schema" {
+                chat.user("Return a JSON object with name set to Earth.")
+                chat.json_schema("planet", schema())
+            } else { fail openrouter.Error.InvalidConfig }
+            let response = try { client.chat(chat)? } catch {
+                openrouter.Error.Api { status, .. } => fail openrouter.Error.Api { status, body: "hidden" }
+                _ => ?
+            }
+            totals.record(response.usage)
+            if mode == "tools" {
+                if response.choices.is_empty() { fail openrouter.Error.Decode }
+                let calls = response.choices[0].message.tool_calls ?? []
+                if calls.is_empty() || calls[0].function.name != "lookup" { fail openrouter.Error.Decode }
+                let planet = calls[0].decode<Planet>()?
+                if planet.name != "Earth" { fail openrouter.Error.Decode }
+            } else if mode == "schema" {
+                let planet = response.decode<Planet>()?
+                if planet.name != "Earth" { fail openrouter.Error.Decode }
+            } else if response.text().is_none() { fail openrouter.Error.Decode }
+        }
+        if totals.reported_cost != 0.0 { fail openrouter.Error.InvalidConfig }
+        std.sys.Stdio.eprintln("$mode passed, ${totals.total_tokens} tokens, ${totals.missing_cost} missing cost reports")
+    }
+}
