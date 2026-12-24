@@ -249,8 +249,15 @@ priv struct CallItem { call_id: str, name: str, arguments: str }
 @derive(std.Json)
 priv struct Incomplete { reason: Option<str> }
 
-@derive(std.Json, Copy)
-priv struct ResponseUsage { input_tokens: u64, output_tokens: u64, total_tokens: u64, cost: Option<f64> }
+@derive(std.Json)
+priv struct ResponseUsage {
+    input_tokens: u64
+    output_tokens: u64
+    total_tokens: u64
+    cost: Option<f64>
+    input_tokens_details: Option<PromptTokensDetails>
+    output_tokens_details: Option<CompletionTokensDetails>
+}
 
 @derive(std.Json)
 priv struct ResponseBody {
@@ -277,7 +284,14 @@ priv fn read_response(body: ResponseBody, headers: Headers) -> Response fails { 
         _ => fail .Decode
     }
     let usage: Option<Usage> = if body.usage is .Some(found) {
-        .Some(Usage { prompt_tokens: found.input_tokens, completion_tokens: found.output_tokens, total_tokens: found.total_tokens, cost: found.cost })
+        .Some(Usage {
+            prompt_tokens: found.input_tokens
+            completion_tokens: found.output_tokens
+            total_tokens: found.total_tokens
+            cost: found.cost
+            prompt_tokens_details: found.input_tokens_details
+            completion_tokens_details: found.output_tokens_details
+        })
     } else { .None }
     let response = Response {
         id: body.id.clone(), model: body.model.clone(), text: "", reasoning: "", refusal: "", tool_calls: [], incomplete

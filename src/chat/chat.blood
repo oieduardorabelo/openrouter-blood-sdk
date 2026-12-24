@@ -111,13 +111,35 @@ priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
     })
 }
 
+/// Parts of `prompt_tokens`, so do not add them again.
 @derive(Copy, std.Json)
+pub struct PromptTokensDetails {
+    cached_tokens: Option<u64> = .None
+    cache_write_tokens: Option<u64> = .None
+}
+
+/// A part of `completion_tokens`, so do not add it again.
+@derive(Copy, std.Json)
+pub struct CompletionTokensDetails { reasoning_tokens: Option<u64> = .None }
+
+@derive(std.Json)
 pub struct Usage {
     prompt_tokens: u64
     completion_tokens: u64
     total_tokens: u64
     cost: Option<f64>
+    prompt_tokens_details: Option<PromptTokensDetails> = .None
+    completion_tokens_details: Option<CompletionTokensDetails> = .None
 }
+
+/// 0 when the server does not say it.
+pub fn Usage.cached_tokens(u: Usage) -> u64 { if u.prompt_tokens_details is .Some(d) { d.cached_tokens ?? 0 } else { 0 } }
+
+/// 0 when the server does not say it.
+pub fn Usage.cache_write_tokens(u: Usage) -> u64 { if u.prompt_tokens_details is .Some(d) { d.cache_write_tokens ?? 0 } else { 0 } }
+
+/// 0 when the server does not say it.
+pub fn Usage.reasoning_tokens(u: Usage) -> u64 { if u.completion_tokens_details is .Some(d) { d.reasoning_tokens ?? 0 } else { 0 } }
 
 pub struct Reply { role: str, content: Option<str>, reasoning: Option<str>, tool_calls: Option<Vec<ToolCall>> = .None }
 

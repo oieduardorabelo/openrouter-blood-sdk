@@ -91,6 +91,8 @@ let usage = client.stream_usage(chat) { chunk =>
 totals.record(usage)
 ```
 
+`cached_tokens()` and `cache_write_tokens()` of a usage are parts of `prompt_tokens`, and `reasoning_tokens()` is a part of `completion_tokens`, so do not add them again. They are 0 when the server does not say them. `UsageTotals` sums them too.
+
 Record each request once. `stream_usage` requests usage and returns the last available snapshot. Early cancellation can leave it missing or incomplete. `reported_cost` sums known costs. Check `missing_cost` and `missing_usage` before treating totals as complete. Use provider billing records for reconciliation.
 
 ## Response headers and router metadata

@@ -4,12 +4,16 @@ namespace openrouter
 priv struct StreamOptions { include_usage: bool }
 
 /// Add one final usage report per request. Missing data is counted separately.
-@derive(Copy)
 pub struct UsageTotals {
     requests: u64 = 0
     prompt_tokens: u64 = 0
     completion_tokens: u64 = 0
     total_tokens: u64 = 0
+    /// Parts of `prompt_tokens`.
+    cached_tokens: u64 = 0
+    cache_write_tokens: u64 = 0
+    /// A part of `completion_tokens`.
+    reasoning_tokens: u64 = 0
     reported_cost: f64 = 0.0
     missing_usage: u64 = 0
     missing_cost: u64 = 0
@@ -21,6 +25,9 @@ pub fn UsageTotals.record(mut totals: UsageTotals, report: Option<Usage>) {
         totals.prompt_tokens = totals.prompt_tokens + usage.prompt_tokens
         totals.completion_tokens = totals.completion_tokens + usage.completion_tokens
         totals.total_tokens = totals.total_tokens + usage.total_tokens
+        totals.cached_tokens = totals.cached_tokens + usage.cached_tokens()
+        totals.cache_write_tokens = totals.cache_write_tokens + usage.cache_write_tokens()
+        totals.reasoning_tokens = totals.reasoning_tokens + usage.reasoning_tokens()
         if usage.cost is .Some(amount) {
             totals.reported_cost = totals.reported_cost + amount
             return

@@ -5,7 +5,7 @@ const CALL: str = r#"{"id":"fc_1","type":"function_call","status":"completed","c
 const MESSAGE: str = r#"{"id":"m_1","type":"message","role":"assistant","status":"completed","content":[{"type":"output_text","text":"Earth has ","annotations":[]},{"type":"output_text","text":"one moon."}]}"#
 
 priv fn response_json(status: str, output: str, extra: str) -> str {
-    "{\"id\":\"gen-1\",\"object\":\"response\",\"model\":\"m\",\"status\":\"$status\",\"output\":[$output],\"usage\":{\"input_tokens\":289,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens\":77,\"total_tokens\":366,\"cost\":0.5}$extra}"
+    "{\"id\":\"gen-1\",\"object\":\"response\",\"model\":\"m\",\"status\":\"$status\",\"output\":[$output],\"usage\":{\"input_tokens\":289,\"input_tokens_details\":{\"cached_tokens\":256,\"cache_write_tokens\":null},\"output_tokens\":77,\"output_tokens_details\":{\"reasoning_tokens\":60},\"total_tokens\":366,\"cost\":0.5}$extra}"
 }
 
 /// Sends each text as one part of an event stream.
@@ -43,7 +43,7 @@ test "responses run a tool call and send every item back" {
         assert first.text == "" && first.reasoning == "Use the tool."
         assert first.tool_calls.len() == 1 && first.tool_calls[0].id == "call_1" && first.tool_calls[0].function.name == "lookup"
         assert first.output.len() == 3 && first.incomplete.is_none()
-        assert first.usage is .Some(usage) && usage.prompt_tokens == 289 && usage.completion_tokens == 77 && usage.cost == .Some(0.5)
+        assert first.usage is .Some(usage) && usage.prompt_tokens == 289 && usage.completion_tokens == 77 && usage.cost == .Some(0.5) && usage.cached_tokens() == 256 && usage.cache_write_tokens() == 0 && usage.reasoning_tokens() == 60
         assert first.headers.get("content-type").is_some()
         request.append(first)
         request.tool_result(first.tool_calls[0].id, "1 moon")

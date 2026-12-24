@@ -173,7 +173,7 @@ test "media, routing, streamed tool calls and final usage" {
             events.push("data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[$part]}}]}\n\n")
         }
         for count in [1u64, 2] {
-            events.push("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":$count,\"total_tokens\":${9 + count},\"cost\":0.25}}\n\n")
+            events.push("data: {\"choices\":[],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":$count,\"total_tokens\":${9 + count},\"cost\":0.25,\"prompt_tokens_details\":{\"cached_tokens\":7,\"cache_write_tokens\":1},\"completion_tokens_details\":{\"reasoning_tokens\":$count,\"audio_tokens\":null}}}\n\n")
         }
         events.push("data: {\"choices\":[],\"openrouter_metadata\":{\"strategy\":\"fallback\"}}\n\n")
         events.push("data: [DONE]\n\n")
@@ -202,6 +202,7 @@ test "media, routing, streamed tool calls and final usage" {
             let totals = openrouter.UsageTotals {}
             totals.record(usage)
             assert totals.total_tokens == 11
+            assert totals.cached_tokens == 7 && totals.cache_write_tokens == 1 && totals.reasoning_tokens == 2
             assert totals.reported_cost == 0.25
             check_post(seen[0], "text/event-stream", std.text.join([
                 r#"{"models":["test/vision","test/backup"],"provider":{"only":["test"],"require_parameters":true},"#,
