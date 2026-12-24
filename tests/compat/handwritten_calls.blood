@@ -19,8 +19,8 @@ priv fn chat() -> openrouter.Chat {
     chat.system("Be brief.")
     chat.user("Hi")
     chat.user_parts([
-        .Text("See"), .Image(openrouter.MediaURL { url: "https://example.org/a.png" }), .Video(openrouter.MediaURL { url: "https://example.org/a.mp4" })
-        .Audio(openrouter.AudioInput { data: "AA==", format: "wav" }), .File(openrouter.FileInput { filename: "a.pdf", file_data: "data:application/pdf;base64,AA==" })
+        .Text("See"), .Image(openrouter.MediaURL { url: "https://example.org/a.png", detail: .Some("high") }), .Video(openrouter.MediaURL { url: "https://example.org/a.mp4" })
+        .Audio(openrouter.AudioInput { data: "AA==", format: "wav" }), .File(openrouter.FileInput { filename: "a.pdf", file_data: "data:application/pdf;base64,AA==", file_id: "f1" })
     ])
     chat.assistant_calls([openrouter.ToolCall { id: "c1", function: openrouter.Invocation { name: "count", arguments: "{}" } }])
     chat.tool_result("c1", "2")
@@ -37,6 +37,14 @@ priv fn chat() -> openrouter.Chat {
     chat.top_p = .Some(0.9)
     chat.stop = ["x"]
     chat.json_schema("planet", r#"{"type":"object"}"#)
+    chat.seed = .Some(7)
+    chat.frequency_penalty = .Some(-0.5)
+    chat.presence_penalty = .Some(1.5)
+    chat.top_k = .Some(40)
+    chat.service_tier = "flex"
+    chat.user = "u1"
+    chat.session_id = "s1"
+    chat.cache_control = .Some(openrouter.CacheControl { ttl: "1h" })
     chat
 }
 
@@ -45,8 +53,9 @@ priv fn response() -> openrouter.ResponseRequest {
     request.instructions = "Be brief."
     request.assistant("Hello")
     request.user_parts([
-        .Text("See"), .Image(openrouter.MediaURL { url: "https://example.org/a.png" }), .Video(openrouter.MediaURL { url: "https://example.org/a.mp4" })
-        .Audio(openrouter.AudioInput { data: "AA==", format: "wav" }), .File(openrouter.FileInput { file_id: "f1" })
+        .Text("See"), .Image(openrouter.MediaURL { url: "https://example.org/a.png", detail: .Some("high") }), .Video(openrouter.MediaURL { url: "https://example.org/a.mp4" })
+        .Audio(openrouter.AudioInput { data: "AA==", format: "wav" }), .File(openrouter.FileInput { file_id: "f1" }), .File(openrouter.FileInput { filename: "a.pdf", file_url: "https://example.org/a.pdf" })
+        .File(openrouter.FileInput { filename: "a.pdf", file_data: "data:application/pdf;base64,AA==" })
     ])
     request.tool_result("c1", "2")
     request.tool("count", "Count", r#"{"type":"object"}"#)
@@ -58,6 +67,13 @@ priv fn response() -> openrouter.ResponseRequest {
     request.reasoning_summary = "auto"
     request.store = .Some(false)
     request.include = ["reasoning.encrypted_content"]
+    request.frequency_penalty = .Some(-0.5)
+    request.presence_penalty = .Some(1.5)
+    request.top_k = .Some(40)
+    request.service_tier = "flex"
+    request.user = "u1"
+    request.session_id = "s1"
+    request.cache_control = .Some(openrouter.CacheControl { ttl: "1h" })
     request.metadata = "enabled"
     request.temperature = .Some(0.5)
     request.max_output_tokens = .Some(9)

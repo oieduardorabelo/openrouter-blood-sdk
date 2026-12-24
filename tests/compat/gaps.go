@@ -1,13 +1,49 @@
 package main
 
 import (
+	"os"
 	"reflect"
 	"sort"
 	"strings"
 )
 
 // Every call of the Blood program sets all options that the SDK has. So a Go field that is always empty is one that Blood does not offer.
+// Some generated calls do not set all of them, so their entries can also mean "not tested".
 type gaps map[string]bool
+
+const gapsFile = "tests/compat/gaps.txt"
+
+// checkGaps compares with the known list. With `write` it makes the list new.
+func checkGaps(write bool) []string {
+	var now []string
+	for _, key := range options.missing() {
+		now = append(now, "option "+key)
+	}
+	for _, key := range fields.missing() {
+		now = append(now, "field "+key)
+	}
+	if write {
+		check(os.WriteFile(gapsFile, []byte(strings.Join(now, "\n")+"\n"), 0o644))
+		return nil
+	}
+	old, err := os.ReadFile(gapsFile)
+	check(err)
+	known := map[string]bool{}
+	for _, line := range strings.Split(strings.TrimSpace(string(old)), "\n") {
+		known[line] = true
+	}
+	var bad []string
+	for _, line := range now {
+		if !known[line] {
+			bad = append(bad, "new gap: "+line)
+		}
+		delete(known, line)
+	}
+	for line := range known {
+		bad = append(bad, "no gap any more, remove it from "+gapsFile+": "+line)
+	}
+	return bad
+}
 
 func (g gaps) see(key string, used bool) { g[key] = g[key] || used }
 
@@ -79,6 +115,10 @@ func (g gaps) read(at string, blood, sent any) {
 		}
 		for k := range y {
 			_, found := x[k]
+			if inner, ok := y[k].(map[string]any); ok && !found && k == "data" {
+				g.read(at, blood, inner) // Blood returns what is inside.
+				continue
+			}
 			g.see(at+"."+k, found)
 			g.read(at+"."+k, x[k], y[k])
 		}

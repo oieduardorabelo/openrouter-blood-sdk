@@ -79,6 +79,19 @@ Use either reasoning effort or a reasoning token budget (`max_tokens`). Set `ena
 
 Provider options include `order`, `only`, `ignore`, `sort`, `zdr` and `max_price`. Provider fallback controls alternate providers for one model. Model fallback sends the primary model first in `models`, followed by your ordered alternatives. Each model can have different prices and capabilities. The server handles selection within a single request.
 
+## Prompt cache
+
+```blood
+chat.cache_control = .Some(openrouter.CacheControl {})    // or { ttl: "1h" }
+chat.session_id = "chat-7"
+```
+
+The provider keeps the long, equal start of your requests. Reading it again costs less, and writing it can cost more. Some models need `cache_control`, and others cache without it. Requests with the same `session_id` go to the same provider. `Usage.cached_tokens` and `Usage.cache_write_tokens` show if it works. Both fields are in `ResponseRequest` too.
+
+## More options
+
+`seed`, `top_k`, `frequency_penalty`, `presence_penalty`, `service_tier` and `user` are sent as they are, and a provider can ignore them. Penalties go from -2 to 2. `ResponseRequest` has all of them but `seed`.
+
 ## Usage across requests
 
 ```blood

@@ -59,4 +59,4 @@ A reply that failed raises `Failed`, with or without streaming. A stream that en
 
 ## Not supported yet
 
-Built-in server tools such as web search, plugins, annotations as typed data, and the background, cache and trace settings. Annotations stay in `output`.
+Built-in server tools such as web search, plugins, annotations as typed data, tool results with pictures or files, pictures by `file_id`, and the background and trace settings. The [full list](PLAN.md#missing-options) comes from a test. Annotations stay in `output`.

@@ -25,6 +25,27 @@ pub struct Chat {
     top_p: Option<f64> = .None
     stop: Vec<str> = []
     response_format: Option<ResponseFormat> = .None
+    /// The same seed gives similar replies, when the provider supports it.
+    seed: Option<i64> = .None
+    frequency_penalty: Option<f64> = .None
+    presence_penalty: Option<f64> = .None
+    top_k: Option<u64> = .None
+    /// "auto", "default", "flex", "priority" and others. Prices differ.
+    service_tier: str = ""
+    /// A stable ID of the end user, not a name or an email address.
+    user: str = ""
+    /// Requests with the same ID go to the same provider, which helps its prompt cache.
+    session_id: str = ""
+    cache_control: Option<CacheControl> = .None
+}
+
+/// Lets the provider keep the long, equal start of your requests, so that reading it again costs less. Writing it can cost more.
+/// Some models need this, and others cache without it. `Usage.cached_tokens` shows if it works.
+@derive(std.Json)
+pub struct CacheControl {
+    @std.Json(rename: "type") kind: str = "ephemeral"
+    /// "5m" or "1h". Empty for the default of the provider.
+    @std.Json(omit_empty) ttl: str = ""
 }
 
 pub fn Chat.new(model: str) -> Chat {
@@ -74,12 +95,24 @@ priv struct Payload {
     @std.Json(omit_empty) top_p: Option<f64>
     @std.Json(omit_empty) stop: Vec<str>
     @std.Json(omit_empty) response_format: Option<ResponseFormat>
+    @std.Json(omit_empty) seed: Option<i64>
+    @std.Json(omit_empty) frequency_penalty: Option<f64>
+    @std.Json(omit_empty) presence_penalty: Option<f64>
+    @std.Json(omit_empty) top_k: Option<u64>
+    @std.Json(omit_empty) service_tier: str
+    @std.Json(omit_empty) user: str
+    @std.Json(omit_empty) session_id: str
+    @std.Json(omit_empty) cache_control: Option<CacheControl>
 }
 
 priv fn check_sampling(temperature: Option<f64>, top_p: Option<f64>, max_tokens: Option<u64>, stop: Vec<str>) fails { Error } {
     if temperature is .Some(t) && !(t >= 0.0 && t <= 2.0) { fail .InvalidConfig }
     if top_p is .Some(p) && !(p >= 0.0 && p <= 1.0) { fail .InvalidConfig }
     if max_tokens is .Some(0) || stop.len() > 4 { fail .InvalidConfig }
+}
+
+priv fn check_penalties(frequency: Option<f64>, presence: Option<f64>) fails { Error } {
+    for penalty in [frequency, presence] { if penalty is .Some(p) && !(p >= -2.0 && p <= 2.0) { fail .InvalidConfig } }
 }
 
 priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
@@ -91,6 +124,7 @@ priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
     if chat.response_format is .Some(format) { check_format(format)? }
     if chat.messages.is_empty() { fail .InvalidConfig }
     check_sampling(chat.temperature, chat.top_p, chat.max_tokens, chat.stop)?
+    check_penalties(chat.frequency_penalty, chat.presence_penalty)?
     let models = model_order(chat.model, chat.fallbacks, chat.reasoning)?
     std.json.encode(Payload {
         model: if models.is_empty() { chat.model.clone() } else { "" }
@@ -108,6 +142,14 @@ priv fn payload(chat: Chat, stream: bool) -> str fails { Error } {
         top_p: chat.top_p
         stop: chat.stop.clone()
         response_format: chat.response_format.clone()
+        seed: chat.seed
+        frequency_penalty: chat.frequency_penalty
+        presence_penalty: chat.presence_penalty
+        top_k: chat.top_k
+        service_tier: chat.service_tier.clone()
+        user: chat.user.clone()
+        session_id: chat.session_id.clone()
+        cache_control: chat.cache_control.clone()
     })
 }
 

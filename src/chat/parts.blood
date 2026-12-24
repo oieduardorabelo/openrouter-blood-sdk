@@ -11,6 +11,8 @@ pub struct FileInput {
     @std.Json(omit_empty) filename: str = ""
     @std.Json(omit_empty) file_data: str = ""
     @std.Json(omit_empty) file_id: str = ""
+    /// Only for the Responses API. In a chat, `file_data` takes the link.
+    @std.Json(omit_empty) file_url: str = ""
 }
 
 @derive(std.Json)
@@ -40,6 +42,7 @@ priv fn wire_messages(chat: Chat) -> Vec<WireMessage> fails { Error } {
     for m in chat.messages {
         let content = if m.parts is .Some(parts) {
             if parts.is_empty() || !m.content.is_empty() || m.role != "user" { fail .InvalidConfig }
+            for part in parts { if part is .File { file } && file.file_url != "" { fail .InvalidConfig } }
             std.json.encode(parts)
         } else { std.json.encode(m.content) }
         result.push(WireMessage {

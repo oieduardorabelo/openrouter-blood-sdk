@@ -85,7 +85,7 @@ See the [media guide](media.md) for examples and gaps.
 
 See the [management guide](management.md). Only `get_current_key` was tested live. The other calls need a management key and were tested against fakes.
 
-### Phase 7 — Full SDK parity
+### Phase 7 — All operations
 
 - [x] Generate Blood code from OpenAPI
 - [ ] Automate schema updates
@@ -148,7 +148,13 @@ blood build compat.main -o .blood/compat
 .blood/compat-go    # from the repository root, takes a few seconds
 ```
 
-Accepted differences and their reasons are in `intended` in `main.go`. An entry that no longer happens fails the run. Error replies, retries and fields that Blood does not offer are not compared.
+Accepted differences and their reasons are in `intended` in `main.go`. An entry that no longer happens fails the run. Error replies and retries are not compared.
+
+### Missing options
+
+Every operation is there, but not every option. [`tests/compat/gaps.txt`](../tests/compat/gaps.txt) lists each Go option that our calls never send and each reply field that Blood does not read. For the generated calls an entry can also mean that the option exists, but no call tests it.
+
+A new gap fails the comparison. After you add an option, set it in `handwritten_calls.blood`. When you accept a gap, write the list again with `.blood/compat-go gaps` and read the diff.
 
 ## Before a release
 

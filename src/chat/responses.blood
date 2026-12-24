@@ -25,6 +25,16 @@ pub struct ResponseRequest {
     store: Option<bool> = .None
     /// More to return, such as "reasoning.encrypted_content".
     include: Vec<str> = []
+    frequency_penalty: Option<f64> = .None
+    presence_penalty: Option<f64> = .None
+    top_k: Option<u64> = .None
+    /// "auto", "default", "flex", "priority" and others. Prices differ.
+    service_tier: str = ""
+    /// A stable ID of the end user, not a name or an email address.
+    user: str = ""
+    /// Requests with the same ID go to the same provider, which helps its prompt cache.
+    session_id: str = ""
+    cache_control: Option<CacheControl> = .None
 }
 
 @derive(std.Json)
@@ -46,6 +56,7 @@ priv struct InputFile {
     @std.Json(omit_empty) filename: str
     @std.Json(omit_empty) file_data: str
     @std.Json(omit_empty) file_id: str
+    @std.Json(omit_empty) file_url: str
 }
 
 @derive(std.Json)
@@ -97,7 +108,7 @@ priv fn input_part(part: Part) -> str {
         .Video { video_url } => std.json.encode(InputPart.Video { video_url: video_url.url.clone() }),
         .Audio { input_audio } => std.json.encode(InputPart.Audio { input_audio: input_audio.clone() }),
         .File { file } => std.json.encode(InputFile {
-            filename: file.filename.clone(), file_data: file.file_data.clone(), file_id: file.file_id.clone()
+            filename: file.filename.clone(), file_data: file.file_data.clone(), file_id: file.file_id.clone(), file_url: file.file_url.clone()
         })
     }
 }
@@ -163,6 +174,13 @@ priv struct ResponsePayload {
     @std.Json(omit_empty) text: Option<TextOptions>
     @std.Json(omit_empty) store: Option<bool>
     @std.Json(omit_empty) include: Vec<str>
+    @std.Json(omit_empty) frequency_penalty: Option<f64>
+    @std.Json(omit_empty) presence_penalty: Option<f64>
+    @std.Json(omit_empty) top_k: Option<u64>
+    @std.Json(omit_empty) service_tier: str
+    @std.Json(omit_empty) user: str
+    @std.Json(omit_empty) session_id: str
+    @std.Json(omit_empty) cache_control: Option<CacheControl>
 }
 
 priv fn flat_format(format: ResponseFormat) -> TextOptions fails { Error } {
@@ -188,6 +206,7 @@ priv fn response_payload(request: ResponseRequest, stream: bool) -> str fails { 
     for function in request.tools { check_function(function)? }
     check_tool_choice(request.tool_choice, request.tools.len())?
     check_sampling(request.temperature, request.top_p, request.max_output_tokens, request.stop)?
+    check_penalties(request.frequency_penalty, request.presence_penalty)?
     let models = model_order(request.model, request.fallbacks, request.reasoning)?
     let text: Option<TextOptions> = if request.response_format is .Some(format) { .Some(flat_format(format)?) } else { .None }
     std.json.encode(ResponsePayload {
@@ -210,6 +229,13 @@ priv fn response_payload(request: ResponseRequest, stream: bool) -> str fails { 
         text
         store: request.store
         include: request.include.clone()
+        frequency_penalty: request.frequency_penalty
+        presence_penalty: request.presence_penalty
+        top_k: request.top_k
+        service_tier: request.service_tier.clone()
+        user: request.user.clone()
+        session_id: request.session_id.clone()
+        cache_control: request.cache_control.clone()
     })
 }
 
@@ -425,4 +451,38 @@ test "responses reject bad settings before sending" {
     let hot = good.clone()
     hot.temperature = .Some(3.0)
     assert (try response_payload(hot, true)) is .Err(.InvalidConfig)
+}
+
+test "both APIs send the cache, the session and the sampling options" {
+    let chat = Chat.prompt("m", "Hi")
+    let plain = payload(chat, false)?
+    for name in ["seed", "penalty", "top_k", "service_tier", "user\":", "session_id", "cache_control"] { assert !plain.contains(name) }
+    chat.seed = .Some(7)
+    chat.top_k = .Some(40)
+    chat.frequency_penalty = .Some(-2.0)
+    chat.service_tier = "flex"
+    chat.user = "u1"
+    chat.session_id = "s1"
+    chat.cache_control = .Some(CacheControl {})
+    assert payload(chat, false)?.ends_with(r#""seed":7,"frequency_penalty":-2.0,"top_k":40,"service_tier":"flex","user":"u1","session_id":"s1","cache_control":{"type":"ephemeral"}}"#)
+    let request = ResponseRequest.prompt("m", "Hi")
+    request.presence_penalty = .Some(2.0)
+    request.cache_control = .Some(CacheControl { ttl: "1h" })
+    assert response_payload(request, false)?.ends_with(r#""presence_penalty":2.0,"cache_control":{"type":"ephemeral","ttl":"1h"}}"#)
+    for wrong in [-2.1f64, 2.1] {
+        chat.frequency_penalty = .Some(wrong)
+        request.presence_penalty = .Some(wrong)
+        assert try { let _ = payload(chat, false)?; false } catch { Error.InvalidConfig => true, _ => false }
+        assert try { let _ = response_payload(request, false)?; false } catch { Error.InvalidConfig => true, _ => false }
+    }
+}
+
+test "a file by link is for the Responses API" {
+    let file = Part.File(FileInput { filename: "a.pdf", file_url: "https://example.org/a.pdf" })
+    let request = ResponseRequest { model: "m" }
+    request.user_parts([file.clone()])
+    assert request.input[0].contains(r#"{"type":"input_file","filename":"a.pdf","file_url":"https://example.org/a.pdf"}"#)
+    let chat = Chat.new("m")
+    chat.user_parts([file])
+    assert try { let _ = payload(chat, false)?; false } catch { Error.InvalidConfig => true, _ => false }
 }

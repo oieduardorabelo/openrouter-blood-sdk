@@ -986,12 +986,6 @@ func main() {
 		}
 	}
 
-	for _, key := range options.missing() {
-		fmt.Println("option", key)
-	}
-	for _, key := range fields.missing() {
-		fmt.Println("field", key)
-	}
 	accepted := map[string]bool{}
 	var bad []string
 	for text := range problems {
@@ -1010,6 +1004,7 @@ func main() {
 			bad = append(bad, "no longer true, remove it: "+pattern)
 		}
 	}
+	bad = append(bad, checkGaps(len(os.Args) > 1 && os.Args[1] == "gaps")...)
 	sort.Strings(bad)
 	for _, line := range bad {
 		fmt.Println(line)
