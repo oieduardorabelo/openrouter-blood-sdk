@@ -657,6 +657,9 @@ func replay(sdk *openrouter.OpenRouter, r *recorder, e *exchange) []string {
 		}
 		args = append(args, arg)
 	}
+	for _, arg := range args[1:] {
+		options.sent(arg)
+	}
 	out := e.op.call.Call(args)
 	var problems []string
 	if err, ok := out[len(out)-1].Interface().(error); ok && err != nil {
@@ -876,6 +879,8 @@ func checkDecoded(line string, body []byte) []string {
 
 // ---- Running
 
+var options, fields = gaps{}, gaps{}
+
 func main() {
 	where, err := exec.Command("go", "-C", "tests/compat", "list", "-m", "-f", "{{.Dir}}", "github.com/OpenRouterTeam/go-sdk").Output()
 	check(err)
@@ -961,6 +966,10 @@ func main() {
 			}
 		}
 		if printed := lines[e.call]; e.round < len(printed) && e.reply.kind == "application/json" {
+			var got, sent any
+			if json.Unmarshal([]byte(printed[e.round]), &got) == nil && json.Unmarshal(e.reply.body, &sent) == nil {
+				fields.read(e.op.label(), got, sent)
+			}
 			for _, p := range checkDecoded(printed[e.round], e.reply.body) {
 				note(e.call, e.round, p)
 			}
@@ -977,6 +986,12 @@ func main() {
 		}
 	}
 
+	for _, key := range options.missing() {
+		fmt.Println("option", key)
+	}
+	for _, key := range fields.missing() {
+		fmt.Println("field", key)
+	}
 	accepted := map[string]bool{}
 	var bad []string
 	for text := range problems {
