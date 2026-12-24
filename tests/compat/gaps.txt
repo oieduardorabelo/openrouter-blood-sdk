@@ -663,7 +663,6 @@ field Chat.Send.choices[].message.images
 field Chat.Send.choices[].message.model
 field Chat.Send.choices[].message.name
 field Chat.Send.choices[].message.reasoning_details
-field Chat.Send.choices[].message.refusal
 field Chat.Send.created
 field Chat.Send.object
 field Chat.Send.openrouter_metadata.endpoints

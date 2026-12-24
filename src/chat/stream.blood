@@ -1,7 +1,7 @@
 namespace openrouter
 
 @derive(std.Json)
-pub struct Delta { role: Option<str>, content: Option<str>, reasoning: Option<str>, tool_calls: Option<Vec<ToolDelta>> = .None }
+pub struct Delta { role: Option<str>, content: Option<str>, reasoning: Option<str>, refusal: Option<str> = .None, tool_calls: Option<Vec<ToolDelta>> = .None }
 
 @derive(std.Json)
 pub struct StreamChoice { index: u64, delta: Delta, finish_reason: Option<str> }
@@ -50,6 +50,17 @@ test "split UTF-8, CRLF, comments, multiline data and done" {
         assert more == (i + 1 < bytes.len())
     }
     assert seen
+}
+
+test "a refusal is not lost" {
+    let seen = ""
+    let _ = read_chunk(r#"{"choices":[{"index":0,"delta":{"refusal":"I cannot help."},"finish_reason":null}]}"#) { chunk =>
+        seen.push(chunk.choices[0].delta.refusal ?? "")
+        true
+    }?
+    assert seen == "I cannot help."
+    let reply = std.json.decode<Reply>(r#"{"role":"assistant","content":null,"refusal":"No."}"#)?
+    assert reply.refusal == .Some("No.") && std.json.decode<Reply>(std.json.encode(reply))?.refusal == .Some("No.")
 }
 
 test "provider failure inside stream" {

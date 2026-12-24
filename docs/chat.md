@@ -77,6 +77,8 @@ chat.fallbacks = ["another/model"]
 
 Use either reasoning effort or a reasoning token budget (`max_tokens`). Set `enabled` to explicitly request or disable reasoning. Read returned reasoning from `message.reasoning` or `delta.reasoning`.
 
+When the model refuses, its words come in `message.refusal` or `delta.refusal`, and `content` is empty. The finish reason can still be `stop`.
+
 Provider options include `order`, `only`, `ignore`, `sort`, `zdr` and `max_price`. Provider fallback controls alternate providers for one model. Model fallback sends the primary model first in `models`, followed by your ordered alternatives. Each model can have different prices and capabilities. The server handles selection within a single request.
 
 ## Prompt cache
