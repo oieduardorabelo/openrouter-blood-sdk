@@ -1,0 +1,88 @@
+namespace openrouter
+
+@derive(std.Json)
+priv struct DetailHead { @std.Json(rename: "type") kind: Option<str>, index: Option<u64> }
+
+priv struct Detail { kind: str, index: Option<u64>, fields: Vec<(str, std.json.Value)> }
+
+/// Joins the parts of a stream to the blocks that the model can read again.
+pub struct ReasoningDetails { priv blocks: Vec<Detail> = [], priv broken: bool = false }
+
+pub fn ReasoningDetails.new() -> ReasoningDetails { ReasoningDetails {} }
+
+/// Add one item of `choice.delta.reasoning_details`, in arrival order. `finish` reports a broken one.
+pub fn ReasoningDetails.push(mut state: ReasoningDetails, part: std.json.Value) {
+    let .Object { keys, values } = part else {
+        state.broken = true
+        return
+    }
+    let head = std.json.decode<DetailHead>(std.json.encode(part)) catch { std.json.Bad { .. } => {
+        state.broken = true
+        return
+    } }
+    let kind = head.kind ?? ""
+    let last = state.blocks.len()
+    // Without an index it is a whole block.
+    if last == 0 || head.index.is_none() || state.blocks[last - 1].index != head.index || state.blocks[last - 1].kind != kind {
+        state.blocks.push(Detail { kind, index: head.index, fields: [] })
+    } else { last -= 1 }
+    for i in 0..keys.len() { put_field(mut state.blocks[last].fields, keys.get(i), values.get(i)) }
+}
+
+/// Text grows. All other fields, like the signature, take the newest value.
+priv fn put_field(mut fields: Vec<(str, std.json.Value)>, key: str, value: std.json.Value) {
+    for i in 0..fields.len() {
+        if fields[i].0 != key { continue }
+        if value is .Null { return }
+        if (key == "text" || key == "summary") && fields[i].1 is .Str { value: before } && value is .Str { value: more } {
+            fields[i].1 = .Str { value: "$before$more" }
+        } else { fields[i].1 = value.clone() }
+        return
+    }
+    fields.push((key.clone(), value.clone()))
+}
+
+/// For `Message.reasoning_details`.
+pub fn ReasoningDetails.finish(state: ReasoningDetails) -> Vec<std.json.Value> fails { Error } {
+    if state.broken { fail .Decode }
+    let out = Vec<std.json.Value>.new()
+    for block in state.blocks {
+        let object = std.json.object()
+        for (key, value) in block.fields { object.push(key, value) }
+        out.push(object.finish())
+    }
+    out
+}
+
+test "streamed reasoning becomes whole blocks, and goes back with the calls" {
+    let state = ReasoningDetails.new()
+    for text in [
+        r#"{"type":"reasoning.text","index":0,"text":"The user ","signature":null}"#
+        r#"{"type":"reasoning.text","index":0,"text":"wants a lamp."}"#
+        r#"{"type":"reasoning.text","index":0,"text":"","signature":"abc"}"#
+        r#"{"type":"reasoning.summary","index":0,"summary":"Short"}"#
+        r#"{"type":"reasoning.encrypted","index":1,"data":"xyz","id":"rs_1"}"#
+        r#"{"type":"reasoning.encrypted","data":"1"}"#
+        r#"{"type":"reasoning.encrypted","data":"2"}"#
+    ] { state.push(std.json.decode<std.json.Value>(text)?) }
+    let whole = [std.json.encode(d) for d in state.finish()?]
+    assert whole == [
+        r#"{"type":"reasoning.text","index":0,"text":"The user wants a lamp.","signature":"abc"}"#
+        r#"{"type":"reasoning.summary","index":0,"summary":"Short"}"#
+        r#"{"type":"reasoning.encrypted","index":1,"data":"xyz","id":"rs_1"}"#
+        r#"{"type":"reasoning.encrypted","data":"1"}"#
+        r#"{"type":"reasoning.encrypted","data":"2"}"#
+    ]
+    let chat = Chat.prompt("test", "Hi")
+    assert !payload(chat, false)?.contains("reasoning_details")
+    chat.messages.push(Message { role: "assistant", content: "", reasoning_details: state.finish()? })
+    assert payload(chat, true)?.contains("\"reasoning_details\":[${std.text.join(whole, ",")}]")
+    state.push(.Null)
+    assert (try state.finish()) is .Err(.Decode)
+}
+
+test "reasoning details of a reply survive a round trip" {
+    let reply = std.json.decode<Reply>(r#"{"role":"assistant","content":null,"reasoning_details":[{"type":"reasoning.encrypted","data":"xyz"}]}"#)?
+    assert (reply.reasoning_details ?? []).len() == 1
+    assert std.json.decode<Reply>(std.json.encode(reply))?.reasoning_details == reply.reasoning_details
+}

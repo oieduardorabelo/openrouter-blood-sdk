@@ -23,6 +23,11 @@ priv fn chat() -> openrouter.Chat {
         .Audio(openrouter.AudioInput { data: "AA==", format: "wav" }), .File(openrouter.FileInput { filename: "a.pdf", file_data: "data:application/pdf;base64,AA==", file_id: "f1" })
     ])
     chat.assistant_calls([openrouter.ToolCall { id: "c1", function: openrouter.Invocation { name: "count", arguments: "{}" } }])
+    let thought = std.json.object()
+    thought.push("type", .Str { value: "reasoning.text" })
+    thought.push("text", .Str { value: "I count." })
+    thought.push("signature", .Str { value: "s" })
+    chat.messages[chat.messages.len() - 1].reasoning_details = [thought.finish()]
     chat.tool_result("c1", "2")
     chat.tool("count", "Count", r#"{"type":"object"}"#)
     chat.tool_choice = .Some("auto")

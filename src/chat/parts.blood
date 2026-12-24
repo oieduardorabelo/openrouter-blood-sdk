@@ -35,6 +35,7 @@ priv struct WireMessage {
     @std.Json(raw) content: str
     @std.Json(omit_empty) tool_calls: Vec<ToolCall>
     @std.Json(omit_empty) tool_call_id: str
+    @std.Json(omit_empty) reasoning_details: Vec<std.json.Value>
 }
 
 priv fn wire_messages(chat: Chat) -> Vec<WireMessage> fails { Error } {
@@ -47,6 +48,7 @@ priv fn wire_messages(chat: Chat) -> Vec<WireMessage> fails { Error } {
         } else { std.json.encode(m.content) }
         result.push(WireMessage {
             role: m.role.clone(), content, tool_calls: m.tool_calls.clone(), tool_call_id: m.tool_call_id.clone()
+            reasoning_details: m.reasoning_details.clone()
         })
     }
     result

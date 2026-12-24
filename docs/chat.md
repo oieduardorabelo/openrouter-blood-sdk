@@ -50,6 +50,8 @@ if !calls.is_empty() {
 
 The application decides which functions to execute. Validate the name and arguments before taking action. For streamed calls, create one `openrouter.ToolCalls.new()` per choice. Push each item in `choice.delta.tool_calls` in arrival order. Call `finish()?` after the stream. It reports incomplete or out-of-order calls. The [chat tests](../tests/http/chat_tests.blood) show this pattern.
 
+A thinking model works better when it gets its thoughts back with its tool calls. Put `reasoning_details` of the reply into the assistant `Message`, unchanged. In a stream, push each item of `choice.delta.reasoning_details` to one `openrouter.ReasoningDetails.new()` and use its `finish()?`. Other models may refuse them.
+
 ## Multimodal input
 
 ```blood
